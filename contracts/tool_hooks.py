@@ -1,0 +1,223 @@
+"""도구 실행 hook (docs/tool_hooks_plan.md) — H0: 설정 파일 읽기 + 실행 전 권한 판정.
+
+규칙 형식 (config/tool_settings.json):
+- "도구이름"            → 그 도구 전부
+- "도구이름:인자패턴"    → 인자(JSON 문자열)가 glob 패턴과 맞을 때만 (예: "run_python:*subprocess*")
+- "*"                   → 모든 도구
+판정 순서: deny 규칙에 맞으면 거부 → allow 규칙에 맞으면 허용 → 아니면 default.
+설정에 없는 agent는 default를 따른다. 설정 파일은 수정 시각이 바뀌면 다시 읽는다.
+"""
+import fnmatch
+import json
+import os
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+_lock = threading.Lock()
+_cache: dict[str, Any] = {"path": None, "mtime": None, "data": None}
+
+
+def settings_path() -> Path:
+    return Path(os.environ.get("TOOL_SETTINGS_PATH", ROOT / "config" / "tool_settings.json"))
+
+
+def load_settings() -> dict:
+    """설정 파일을 읽는다 (수정 시각이 같으면 캐시). 파일이 없거나 깨졌으면 전부 거부하는 설정."""
+    path = settings_path()
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return {"permissions": {"default": "deny"}, "_error": f"설정 파일 없음: {path}"}
+    with _lock:
+        if _cache["path"] == path and _cache["mtime"] == mtime:
+            return _cache["data"]
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            data = {"permissions": {"default": "deny"}, "_error": f"설정 파일 읽기 실패: {e}"}
+        _cache.update(path=path, mtime=mtime, data=data)
+        return data
+
+
+@dataclass(frozen=True)
+class Decision:
+    allowed: bool
+    rule: str      # 맞은 규칙 (default면 "default:allow" / "default:deny")
+    reason: str    # LLM과 로그에 남길 설명
+
+
+def args_text(args: Any) -> str:
+    if isinstance(args, str):
+        return args
+    try:
+        return json.dumps(args, ensure_ascii=False, default=str, sort_keys=True)
+    except (TypeError, ValueError):
+        return str(args)
+
+
+def matches(rule: str, tool: str, args: Any) -> bool:
+    """도구 이름은 대소문자 구분, 인자 패턴은 구분하지 않는다 (OS와 무관하게 같은 결과)."""
+    name, sep, pattern = rule.partition(":")
+    if not fnmatch.fnmatchcase(tool, name):
+        return False
+    return not sep or fnmatch.fnmatchcase(args_text(args).lower(), pattern.lower())
+
+
+def check_permission(agent: str, tool: str, args: Any = None, settings: dict | None = None) -> Decision:
+    perms = (settings or load_settings()).get("permissions", {})
+    default = str(perms.get("default", "deny")).lower()
+    conf = perms.get(agent) or {}
+    for rule in conf.get("deny", []):
+        if matches(rule, tool, args):
+            return Decision(False, f"deny:{rule}", f"'{agent}' agent의 '{tool}' 실행은 금지 규칙 '{rule}'에 걸렸다.")
+    for rule in conf.get("allow", []):
+        if matches(rule, tool, args):
+            return Decision(True, f"allow:{rule}", "허용")
+    if default == "allow":
+        return Decision(True, "default:allow", "허용 (기본값)")
+    return Decision(False, "default:deny", f"'{agent}' agent에 '{tool}' 실행 권한이 설정되어 있지 않다.")
+
+
+# ---------------- H1: 부서별 권한 ----------------
+ANONYMOUS = "_anonymous"
+
+
+def check_department(dept: str | None, agent: str, tool: str, args: Any = None, settings: dict | None = None) -> Decision:
+    """부서 규칙 'agent:도구[:인자패턴]'. dept가 None이면 '_anonymous'(사용자 없이 들어온 요청)."""
+    deps = (settings or load_settings()).get("departments", {})
+    key = dept or ANONYMOUS
+    who = f"부서 '{dept}'" if dept else "사용자 정보 없는 요청"
+    conf = deps.get(key)
+    if not isinstance(conf, dict):
+        if str(deps.get("default", "deny")).lower() == "allow":
+            return Decision(True, "dept-default:allow", "허용 (부서 기본값)")
+        return Decision(False, "dept-default:deny", f"{who}에는 도구 권한이 설정되어 있지 않다.")
+    for rule in conf.get("deny", []):
+        a, _, rest = rule.partition(":")
+        if fnmatch.fnmatchcase(agent, a) and matches(rest or "*", tool, args):
+            return Decision(False, f"dept-deny:{rule}", f"{who}은(는) '{agent}' agent의 '{tool}' 도구를 쓸 수 없다.")  # 규칙 이름은 로그(rule)에만
+    for rule in conf.get("allow", []):
+        a, _, rest = rule.partition(":")
+        if fnmatch.fnmatchcase(agent, a) and matches(rest or "*", tool, args):
+            return Decision(True, f"dept-allow:{rule}", "허용")
+    return Decision(False, "dept:not-allowed", f"{who}에는 '{agent}' agent의 '{tool}' 도구 권한이 없다.")
+
+
+def authorize(agent: str, tool: str, args: Any = None, user: Any = None, settings: dict | None = None) -> Decision:
+    """부서 규칙과 agent 규칙을 둘 다 통과해야 허용. user는 UserInfo(또는 dept 속성이 있는 것) 또는 None."""
+    s = settings or load_settings()
+    d = check_department(getattr(user, "dept", None), agent, tool, args, s)
+    if not d.allowed:
+        return d
+    return check_permission(agent, tool, args, s)
+
+
+# ---------------- 사용자 목록 ----------------
+def users_path() -> Path:
+    return Path(os.environ.get("USERS_PATH", ROOT / "config" / "users.json"))
+
+
+def resolve_user(user_id: str | None):
+    """서버가 user_id로 부서를 찾는다 (화면이 보낸 부서는 믿지 않음). 없는 ID면 None → 호출한 쪽이 거부."""
+    from contracts.schemas import UserInfo
+
+    try:
+        data = json.loads(users_path().read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    uid = user_id or data.get("default_user")
+    u = data.get("users", {}).get(uid or "")
+    return UserInfo(user_id=uid, dept=u["dept"]) if u else None
+
+
+def list_users() -> list[dict]:
+    try:
+        data = json.loads(users_path().read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    return [{"user_id": k, "name": v.get("name", k), "dept": v.get("dept", "")} for k, v in data.get("users", {}).items()]
+
+
+# ---------------- 감사 로그 ----------------
+_SECRET_KEY = ("key", "token", "password", "secret")
+_audit_lock = threading.Lock()
+
+
+def _mask(args: Any) -> Any:
+    if isinstance(args, dict):
+        return {k: ("***" if any(s in str(k).lower() for s in _SECRET_KEY) else _mask(v)) for k, v in args.items()}
+    if isinstance(args, list):
+        return [_mask(v) for v in args]
+    if isinstance(args, str) and "sk-ant-" in args:
+        return "***"
+    return args
+
+
+def audit(event: dict) -> None:
+    """shared/logs/tool_audit.jsonl에 한 줄. 인자는 비밀 가리고 길이 자름. 로그 실패가 도구 실행을 막지는 않는다."""
+    s = load_settings().get("logging", {})
+    limit = int(s.get("max_arg_chars", 300))
+    path = Path(os.environ.get("TOOL_AUDIT_PATH") or s.get("path", "shared/logs/tool_audit.jsonl"))  # 환경변수 우선(테스트)
+    if not path.is_absolute():
+        path = ROOT / path
+    if "args" in event:
+        text = args_text(_mask(event["args"]))
+        event["args"] = text if len(text) <= limit else text[:limit] + f"…(+{len(text) - limit}자)"
+    line = json.dumps({"ts": round(time.time(), 3), **event}, ensure_ascii=False, default=str)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with _audit_lock, path.open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
+
+def guarded_run(agent: str, tool: str, args: Any, run):
+    """도구 실행 한 번을 감싼다: 권한 확인 → 실행 → 로그. 거부면 run을 부르지 않고 (False, 사유)를 돌려준다.
+    반환: (실행했나, 결과 또는 거부 사유). run 안의 예외는 로그를 남기고 다시 던진다."""
+    from contracts.context import _trace_id, get_user
+
+    user = get_user()
+    base = {"agent": agent, "tool": tool, "trace_id": _trace_id.get(),
+            "user_id": getattr(user, "user_id", None), "dept": getattr(user, "dept", None), "args": args}
+    d = authorize(agent, tool, args, user)
+    if not d.allowed:
+        audit({**base, "decision": "deny", "rule": d.rule, "reason": d.reason})
+        return False, d.reason
+    t0 = time.perf_counter()
+    try:
+        out = run()
+    except Exception as e:
+        audit({**base, "decision": "allow", "rule": d.rule, "outcome": "exception",
+               "error": f"{type(e).__name__}: {e}"[:300], "elapsed_ms": round((time.perf_counter() - t0) * 1000)})
+        raise
+    status = getattr(out, "status", None)
+    audit({**base, "decision": "allow", "rule": d.rule, "outcome": "error" if status == "error" else "ok",
+           "elapsed_ms": round((time.perf_counter() - t0) * 1000)})
+    return True, out
+
+
+# ---------------- LangChain 미들웨어 ----------------
+def tool_hook_middleware(agent: str):
+    """create_agent(..., middleware=[tool_hook_middleware("db")]) — 모든 도구 호출 직전·직후에 끼어든다."""
+    from langchain.agents.middleware import AgentMiddleware
+    from langchain_core.messages import ToolMessage
+
+    class ToolHookMiddleware(AgentMiddleware):
+        name = f"tool_hook_{agent}"
+
+        def wrap_tool_call(self, request, handler):
+            call = request.tool_call
+            ran, out = guarded_run(agent, call["name"], call.get("args", {}), lambda: handler(request))
+            if ran:
+                return out
+            return ToolMessage(content=f"[권한 없음] {out} 이 도구는 실행되지 않았다. 사용자에게 이 기능은 현재 부서 권한으로 "
+                                       "쓸 수 없다고만 알려라. 내부 도구·규칙 이름이나 권한 있는 부서를 추측해 말하지 말고, "
+                                       "권한 문의는 시스템 관리자에게 하라고 안내하라.",
+                               tool_call_id=call["id"], name=call["name"], status="error")
+
+    return ToolHookMiddleware()

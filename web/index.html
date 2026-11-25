@@ -83,6 +83,7 @@
   <h1>반도체 불량 분석 에이전트</h1>
   <div class="status" id="status"></div>
   <span class="mode" id="mode">연결 확인 중</span>
+  <label class="mode">사용자 <select id="user" aria-label="사용자(부서)"></select></label>
 </header>
 <main>
   <section id="chat">
@@ -113,6 +114,15 @@ const EXAMPLES = [
 ];
 const $ = (id) => document.getElementById(id);
 let sessionId = null;
+fetch("/api/users").then(r => r.json()).then(list => {
+  const sel = document.getElementById("user");
+  for (const u of list) {
+    const o = document.createElement("option");
+    o.value = u.user_id; o.textContent = `${u.name} (${u.dept})`;
+    sel.appendChild(o);
+  }
+  sel.addEventListener("change", () => { sessionId = null; });  // 사용자가 바뀌면 새 대화
+}).catch(() => {});
 try { sessionId = sessionStorage.getItem("fab_session"); } catch (e) {}
 
 function esc(s) { return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
@@ -257,7 +267,7 @@ async function send(text) {
   $("input").value = ""; $("send").disabled = true;
   const wait = addMsg(`<span class="typing">에이전트가 작업 중입니다…</span>`);
   try {
-    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, session_id: sessionId }) });
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, session_id: sessionId, user_id: document.getElementById("user").value || null }) });
     const data = await r.json();
     sessionId = data.session_id;
     try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {}

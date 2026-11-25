@@ -9,7 +9,7 @@ import time
 import httpx
 
 from contracts.config import TIMEOUTS, get_settings
-from contracts.context import get_agent, get_depth, get_trace_id
+from contracts.context import get_agent, get_depth, get_trace_id, get_user
 from contracts.log_utils import log_event
 from contracts.schemas import AgentRequest, AgentResponse
 
@@ -22,7 +22,8 @@ def call_agent(
     timeout: float | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> AgentResponse:
-    req = AgentRequest(task=task, trace_id=get_trace_id(), depth=get_depth() + 1, input_refs=input_refs or [])
+    req = AgentRequest(task=task, trace_id=get_trace_id(), depth=get_depth() + 1, input_refs=input_refs or [],
+                       user=get_user())  # 사용자는 그대로 하위 agent로 (부서별 권한)
     url = get_settings().agent_url(target) + "/v1/invoke"
     timeout = timeout or TIMEOUTS[target]
     started = time.perf_counter()

@@ -33,7 +33,7 @@ def make_app(agent: str, handler: Handler) -> FastAPI:
         if req.depth > MAX_DEPTH:
             return AgentResponse.fail(f"호출 깊이 초과 (depth={req.depth} > {MAX_DEPTH})", kind="not_allowed")
         started = time.perf_counter()
-        with request_context(req.trace_id, req.depth, agent):
+        with request_context(req.trace_id, req.depth, agent, req.user):
             try:
                 resp = handler(req)
             except Exception as e:  # noqa: BLE001 - 계약상 모든 내부 실패는 응답으로

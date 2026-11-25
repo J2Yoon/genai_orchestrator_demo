@@ -9,6 +9,7 @@ from agents.analysis_agent.prompts import build_system_prompt
 from agents.analysis_agent.settings import get_analysis_settings
 from agents.analysis_agent.tools import build_tools
 from contracts.config import get_settings
+from contracts.tool_hooks import tool_hook_middleware
 
 
 def today() -> str:
@@ -25,6 +26,7 @@ def build_agent(model=None):
         model=model or make_model(),
         tools=build_tools(),
         system_prompt=build_system_prompt(today(), get_analysis_settings().default_period_days),
+        middleware=[tool_hook_middleware("analysis")],  # 도구 실행 전 권한 확인 + 감사 로그
     )
 
 

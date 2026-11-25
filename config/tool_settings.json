@@ -1,0 +1,46 @@
+{
+  "logging": {
+    "path": "shared/logs/tool_audit.jsonl",
+    "max_arg_chars": 300
+  },
+  "permissions": {
+    "default": "deny",
+    "db": {
+      "allow": ["list_tables", "describe_table", "probe_values", "run_template", "run_sql"],
+      "deny": []
+    },
+    "analysis": {
+      "allow": ["read_skill", "call_db_agent", "describe_data", "run_python", "search_docs", "make_chart", "save_analysis"],
+      "deny": ["run_python:*subprocess*", "run_python:*os.system*", "run_python:*socket*", "run_python:*shutil.rmtree*"]
+    },
+    "main": {
+      "allow": ["call_db_agent", "call_analysis_agent", "call_codegen_agent"],
+      "deny": []
+    },
+    "codegen": {
+      "allow": ["db_call", "build", "test", "replay"],
+      "deny": []
+    }
+  },
+  "departments": {
+    "_comment": "규칙은 'agent:도구[:인자패턴]'. 부서 규칙과 위 agent 규칙을 둘 다 통과해야 실행된다. 목록에 없는 부서는 default.",
+    "default": "deny",
+    "공정설계": {
+      "allow": ["*:*"],
+      "deny": []
+    },
+    "회로설계": {
+      "allow": ["main:call_db_agent", "main:call_analysis_agent", "db:*", "analysis:*"],
+      "deny": ["main:call_codegen_agent", "codegen:*"]
+    },
+    "인사": {
+      "allow": [],
+      "deny": []
+    },
+    "_anonymous": {
+      "_comment": "사용자 정보 없이 들어온 요청(평가·개발 스크립트가 agent를 직접 호출). 웹 화면 요청은 항상 사용자가 있다.",
+      "allow": ["*:*"],
+      "deny": []
+    }
+  }
+}

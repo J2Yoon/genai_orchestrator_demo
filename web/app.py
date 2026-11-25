@@ -22,6 +22,7 @@ from contracts import store
 from contracts.client import call_agent, format_for_llm
 from contracts.config import DEFAULT_PORTS, TIMEOUTS, get_settings
 from contracts.context import new_trace_id, request_context
+from contracts.tool_hooks import list_users, resolve_user
 
 HERE = Path(__file__).resolve().parent
 app = FastAPI(title="Fab Agents Demo UI")
@@ -30,6 +31,7 @@ app = FastAPI(title="Fab Agents Demo UI")
 class ChatIn(BaseModel):
     message: str
     session_id: str | None = None
+    user_id: str | None = None  # 부서는 서버(Main·개발 라우터)가 config/users.json에서 찾는다
 
 
 class Step(BaseModel):
@@ -80,7 +82,7 @@ def chat(body: ChatIn) -> ChatOut:
         try:
             r = httpx.post(
                 get_settings().agent_url("main") + "/chat",
-                json={"message": body.message, "session_id": session_id},
+                json={"message": body.message, "session_id": session_id, "user_id": body.user_id},
                 timeout=TIMEOUTS["main"],
             )
             r.raise_for_status()
@@ -91,7 +93,16 @@ def chat(body: ChatIn) -> ChatOut:
             )
         except httpx.HTTPError as e:
             return ChatOut(session_id=session_id, trace_id="-", mode="main", answer=f"[시스템 오류] Main agent 호출 실패: {e}")
-    return _dev_route(body.message, session_id)
+    user = resolve_user(body.user_id)
+    if user is None:
+        return ChatOut(session_id=session_id, trace_id="-", mode="dev-router",
+                       answer=f"[권한 없음] 등록되지 않은 사용자입니다: {body.user_id}")
+    return _dev_route(body.message, session_id, user)
+
+
+@app.get("/api/users")
+def users() -> list[dict]:
+    return list_users()
 
 
 # ---------------- 개발용 라우터 (Main 대체, 5단계 전까지) ----------------
@@ -110,10 +121,10 @@ def _run(agent: str, task: str, refs: list[str], steps: list[Step]):
     return resp
 
 
-def _dev_route(message: str, session_id: str) -> ChatOut:
+def _dev_route(message: str, session_id: str, user=None) -> ChatOut:
     trace_id = new_trace_id()
     steps: list[Step] = []
-    with request_context(trace_id, 0, "main"):
+    with request_context(trace_id, 0, "main", user):
         wants_code, wants_analysis = bool(_CODE.search(message)), bool(_ANALYSIS.search(message))
         if wants_code:
             refs = list(_SESSION_REFS.get(session_id, []))

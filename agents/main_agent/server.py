@@ -17,12 +17,14 @@ from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
 from contracts.context import new_trace_id, request_context
 from contracts.log_utils import log_event
-from contracts.schemas import CONTRACT_VERSION
+from contracts.schemas import CONTRACT_VERSION, UserInfo
+from contracts.tool_hooks import resolve_user
 
 
 class ChatIn(BaseModel):
     message: str
     session_id: str | None = None
+    user_id: str | None = None  # 부서는 서버가 config/users.json에서 찾는다
 
 
 def _final_text(messages: list) -> str:
@@ -51,8 +53,8 @@ def _usage(messages: list, since: int) -> tuple[int, int, int]:
     return calls, inp, out
 
 
-def handle_chat(message: str, session_id: str | None = None, agent=None) -> dict:
-    """agent 인자는 테스트용(가짜 LLM 에이전트)."""
+def handle_chat(message: str, session_id: str | None = None, agent=None, user: UserInfo | None = None) -> dict:
+    """agent 인자는 테스트용(가짜 LLM 에이전트). user가 None이면 '사용자 정보 없는 요청' 규칙(평가 스크립트)."""
     cfg = get_main_settings()
     session_id = session_id or uuid.uuid4().hex[:12]
     session = get_session(session_id)
@@ -64,7 +66,7 @@ def handle_chat(message: str, session_id: str | None = None, agent=None) -> dict
     config = {"configurable": {"thread_id": session_id}, "recursion_limit": cfg.recursion_limit}
 
     answer, status, messages, before = "", "ok", [], 0
-    with request_context(trace_id, 0, "main"), st.turn_state(trace_id, session_id) as s:
+    with request_context(trace_id, 0, "main", user), st.turn_state(trace_id, session_id) as s:
         try:
             try:
                 before = len(agent.get_state(config).values.get("messages", []))
@@ -94,6 +96,7 @@ def handle_chat(message: str, session_id: str | None = None, agent=None) -> dict
         calls, inp, outp = _usage(messages, before)
         log_event(
             "main", "summary", trace_id=trace_id, session_id=session_id, status=status, user=message,
+            user_id=getattr(user, "user_id", None), dept=getattr(user, "dept", None),
             route=[x["agent"] for x in steps], step_status=[x["status"] for x in steps],
             tasks=[{"agent": x["agent"], "task": x["task"], "refs": x["refs"]} for x in steps],  # 지시문 추적용
             answer=answer[:800], subcalls=s.subcalls,
@@ -113,4 +116,8 @@ def health() -> dict:
 
 @app.post("/chat")
 def chat(body: ChatIn) -> dict:
-    return handle_chat(body.message, body.session_id)
+    user = resolve_user(body.user_id)
+    if user is None:  # 등록되지 않은 사용자 → 아무 도구도 쓰지 않고 거절
+        return {"trace_id": "-", "session_id": body.session_id or "-", "steps": [], "artifacts": [],
+                "answer": f"[권한 없음] 등록되지 않은 사용자입니다: {body.user_id}"}
+    return handle_chat(body.message, body.session_id, user=user)

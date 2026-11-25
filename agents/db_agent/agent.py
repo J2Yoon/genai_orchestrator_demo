@@ -15,6 +15,7 @@ from agents.db_agent.knowledge import get_knowledge
 from agents.db_agent.prompts import build_system_prompt
 from agents.db_agent.tools import TOOLS
 from contracts.config import TIMEOUTS, get_settings
+from contracts.tool_hooks import tool_hook_middleware
 
 
 def today() -> str:
@@ -34,7 +35,8 @@ def make_model(model_env_agent: str = "db") -> ChatAnthropic:
 @lru_cache(maxsize=4)
 def _build(knowledge_id: int, today_str: str):
     system = build_system_prompt(get_knowledge().prompt_block(), today_str)
-    return create_agent(model=make_model("db"), tools=TOOLS, system_prompt=system)
+    return create_agent(model=make_model("db"), tools=TOOLS, system_prompt=system,
+                        middleware=[tool_hook_middleware("db")])  # 도구 실행 전 권한 확인 + 감사 로그
 
 
 def get_agent():

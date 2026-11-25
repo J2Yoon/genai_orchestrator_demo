@@ -11,6 +11,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from agents.main_agent.prompts import build_system_prompt
 from agents.main_agent.tools import build_tools
 from contracts.config import TIMEOUTS, get_settings
+from contracts.tool_hooks import tool_hook_middleware
 
 
 def today() -> str:
@@ -29,6 +30,7 @@ def build_agent(model=None, checkpointer=None):
         tools=build_tools(),
         system_prompt=build_system_prompt(today()),
         checkpointer=checkpointer or InMemorySaver(),
+        middleware=[tool_hook_middleware("main")],  # 도구 실행 전 권한 확인(부서별) + 감사 로그
     )
 
 

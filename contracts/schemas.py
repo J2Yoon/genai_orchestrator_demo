@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-CONTRACT_VERSION = "1.2.0"  # 1.2: ArtifactKind에 chart 추가 (분석 agent가 만든 차트 사양)
+CONTRACT_VERSION = "1.3.0"  # 1.2: ArtifactKind에 chart 추가 / 1.3: AgentRequest.user (부서별 도구 권한)
 MAX_DEPTH = 2
 
 AgentName = Literal["main", "analysis", "db", "codegen"]
@@ -15,11 +15,18 @@ ErrorKind = Literal["missing_info", "not_allowed", "system"]
 ArtifactKind = Literal["result", "analysis", "code", "chart"]
 
 
+class UserInfo(BaseModel):
+    """요청한 사람. 부서는 서버가 사용자 목록(config/users.json)에서 찾아 채운다 — 화면이 보낸 부서는 믿지 않는다."""
+    user_id: str
+    dept: str
+
+
 class AgentRequest(BaseModel):
     task: str  # 자기완결적 자연어 지시 (대화 history 금지)
     trace_id: str  # main이 생성
     depth: int = 0  # 호출할 때마다 +1
     input_refs: list[str] = Field(default_factory=list)  # 참조할 result_id / analysis_id / artifact_id
+    user: UserInfo | None = None  # 1.3: 도구 권한 판정용. 없으면 '사용자 없음' 규칙(평가·개발 스크립트)
 
 
 class Artifact(BaseModel):

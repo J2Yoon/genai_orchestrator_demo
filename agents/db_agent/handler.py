@@ -11,6 +11,7 @@ from agents.db_agent import structurer as sx
 from agents.db_agent.agent import get_agent, today
 from agents.db_agent.responder import build_response, final_text
 from agents.db_agent.settings import get_db_settings
+from contracts import progress
 from contracts.log_utils import log_event
 from contracts.schemas import AgentRequest, AgentResponse
 
@@ -39,6 +40,7 @@ def handle(req: AgentRequest, agent=None, structurer_model=None) -> AgentRespons
 
         if cfg.feature_structurer:
             try:
+                progress.emit("info", "structure", "질문 해석 중")
                 sr, s_usage = sx.structure(req.task, today(), cfg.default_period_days, model=structurer_model)
                 verdict = sx.validate(sr, today(), cfg.default_period_days)
                 instruction = sx.to_instruction(req.task, sr)

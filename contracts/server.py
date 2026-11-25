@@ -13,6 +13,7 @@ from typing import Callable
 import uvicorn
 from fastapi import FastAPI
 
+from contracts import progress
 from contracts.config import get_settings
 from contracts.context import request_context
 from contracts.log_utils import log_event
@@ -36,6 +37,8 @@ def make_app(agent: str, handler: Handler) -> FastAPI:
         started = time.perf_counter()
         dept = req.user.dept if req.user else None
         with request_context(req.trace_id, req.depth, agent, req.user), track_denials() as denied:
+            name = progress.AGENT_NAME.get(agent, agent)
+            progress.emit("start", "agent", f"{name} 작업 시작", req.task[:60])
             if agent_blocked(dept, agent):  # 이 부서는 이 agent를 아예 못 쓴다 → LLM 부르기 전에 거절
                 audit({"agent": agent, "tool": "*", "trace_id": req.trace_id, "user_id": getattr(req.user, "user_id", None),
                        "dept": dept, "decision": "deny", "rule": "dept:agent-blocked", "reason": "요청 입구에서 거절"})
@@ -48,6 +51,10 @@ def make_app(agent: str, handler: Handler) -> FastAPI:
                     resp = AgentResponse.fail(f"{agent} agent 내부 오류: {type(e).__name__}: {e}")
                 if denied and resp.status != "ok":  # 실행 중 거부 때문에 실패 → LLM 문장 대신 정해진 not_allowed
                     resp = AgentResponse.fail(DENIED_MESSAGE, kind="not_allowed")
+            done = {"ok": "완료", "not_allowed": "권한 없음", "missing_info": "정보 부족"}.get(
+                resp.status if resp.status == "ok" else (resp.error_kind or ""), "실패")
+            progress.emit("end", "agent", f"{name} {done}", status=resp.status if resp.status == "ok" else (resp.error_kind or "error"),
+                          elapsed_ms=round((time.perf_counter() - started) * 1000))
         elapsed = round((time.perf_counter() - started) * 1000)
         fields = dict(trace_id=req.trace_id, depth=req.depth, elapsed_ms=elapsed, status=resp.status, error_kind=resp.error_kind)
         if resp.status == "error" and resp.error_kind != "missing_info":

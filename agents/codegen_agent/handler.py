@@ -12,7 +12,7 @@ from agents.codegen_agent import builder, checks, facts as fx, generator, parser
 from agents.codegen_agent import state as st
 from agents.codegen_agent.headergen import render
 from agents.codegen_agent.settings import get_codegen_settings
-from contracts import store
+from contracts import progress, store
 from contracts.log_utils import log_event
 from contracts.schemas import AgentRequest, AgentResponse, Artifact
 
@@ -104,6 +104,7 @@ def handle(req: AgentRequest, parser_model=None, generator_model=None) -> AgentR
     with st.codegen_state(req.trace_id) as s:
         resp, stage, facts_obj, res = None, "parse", None, None
         try:
+            progress.emit("info", "parse", "요구사항 해석 중")
             creq = parser.parse(req.task, req.input_refs, model=parser_model)
             if creq.kind == "spec_monitor":  # 스펙 감시는 센서를 안 주면 그 공정 센서 전부 — 센서는 부족한 정보가 아니다 (B29)
                 creq.missing = [m for m in creq.missing if "sensor" not in m.lower() and "센서" not in m]
@@ -120,6 +121,7 @@ def handle(req: AgentRequest, parser_model=None, generator_model=None) -> AgentR
                                           kind="missing_info", missing=creq.missing)
             else:
                 stage = "facts"
+                progress.emit("info", "facts", "실제 설비·센서·임계치 확인 중")
                 facts_obj = collect_facts(creq, req.input_refs)
                 resp, res = _generate_and_verify(req, facts_obj, cfg, generator_model)
         except fx.FactsError as e:
@@ -155,11 +157,18 @@ def _generate_and_verify(req: AgentRequest, f: fx.Facts, cfg, generator_model=No
         if s.elapsed() > cfg.request_budget - 40:
             errors.append(f"시간 예산({cfg.request_budget}초) 부족으로 수정을 중단했다.")
             break
+        why = ""
+        if errors:
+            head = errors[-1].split(":", 1)[0]
+            why = {"정적 검사 실패": "정적 검사에서 문제 발견", "build 단계 실패": "컴파일 오류", "configure 단계 실패": "빌드 준비 오류",
+                   "test 단계 실패": "단위 테스트 실패", "replay 단계 실패": "재생 검증 실패"}.get(head, head[:40])
+        progress.emit("info", "generate", "코드 작성 중" if attempt == 0 else f"오류를 고쳐 다시 작성 중 ({attempt}회차)", why)
         logic = generator.generate(f, errors, header=header, model=generator_model)
         slots = {**fixed, **generator.to_slots(logic)}
         work = builder.new_work_dir(f"{req.trace_id}-{attempt}")
         files = builder.assemble(work, module, slots, header)
         own_files = {k: v for k, v in files.items() if not k.startswith("include/") or k == f"include/{module}.hpp"}
+        progress.emit("info", "check", "안전 규칙·이름 정적 검사 중")
         chk = checks.check(slots, own_files, f.names(), fixed)
         if not chk.ok:
             errors.append("정적 검사 실패:\n" + chk.text())

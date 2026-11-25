@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from contracts import progress
+
 ROOT = Path(__file__).resolve().parent.parent
 _lock = threading.Lock()
 _cache: dict[str, Any] = {"path": None, "mtime": None, "data": None}
@@ -218,20 +220,26 @@ def guarded_run(agent: str, tool: str, args: Any, run):
     d = authorize(agent, tool, args, user)
     if not d.allowed:
         audit({**base, "decision": "deny", "rule": d.rule, "reason": d.reason})
+        progress.emit("end", tool, progress.tool_label(agent, tool), "권한 없음", status="denied")
         denied = _denials.get()
         if denied is not None:
             denied.append({"tool": tool, "rule": d.rule})
         return False, d.reason
+    progress.tool_start(agent, tool, args)  # 화면용 진행 상태 (docs/progress_plan.md)
     t0 = time.perf_counter()
     try:
         out = run()
     except Exception as e:
+        ms = round((time.perf_counter() - t0) * 1000)
         audit({**base, "decision": "allow", "rule": d.rule, "outcome": "exception",
-               "error": f"{type(e).__name__}: {e}"[:300], "elapsed_ms": round((time.perf_counter() - t0) * 1000)})
+               "error": f"{type(e).__name__}: {e}"[:300], "elapsed_ms": ms})
+        progress.tool_end(agent, tool, "error", ms)
         raise
     status = getattr(out, "status", None)
-    audit({**base, "decision": "allow", "rule": d.rule, "outcome": "error" if status == "error" else "ok",
-           "elapsed_ms": round((time.perf_counter() - t0) * 1000)})
+    outcome = "error" if status == "error" else "ok"
+    ms = round((time.perf_counter() - t0) * 1000)
+    audit({**base, "decision": "allow", "rule": d.rule, "outcome": outcome, "elapsed_ms": ms})
+    progress.tool_end(agent, tool, outcome, ms)
     return True, out
 
 
@@ -243,6 +251,10 @@ def tool_hook_middleware(agent: str):
 
     class ToolHookMiddleware(AgentMiddleware):
         name = f"tool_hook_{agent}"
+
+        def before_model(self, state, runtime):  # LLM이 생각하는 동안의 진행 상태 (도구 사이 공백 채움)
+            progress.thinking(agent, state.get("messages", []) if isinstance(state, dict) else [])
+            return None
 
         def wrap_tool_call(self, request, handler):
             call = request.tool_call

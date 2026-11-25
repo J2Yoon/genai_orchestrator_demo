@@ -7,6 +7,7 @@
 
 사용: .venv\\Scripts\\python -m web.app  →  http://127.0.0.1:8000
 """
+import asyncio
 import re
 import time
 import uuid
@@ -18,7 +19,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from contracts import store
+from contracts import progress, store
 from contracts.client import call_agent, format_for_llm
 from contracts.config import DEFAULT_PORTS, TIMEOUTS, get_settings
 from contracts.context import new_trace_id, request_context
@@ -32,6 +33,7 @@ class ChatIn(BaseModel):
     message: str
     session_id: str | None = None
     user_id: str | None = None  # 부서는 서버(Main·개발 라우터)가 config/users.json에서 찾는다
+    trace_id: str | None = None  # 화면이 미리 만든 요청 번호 (진행 상태 조회용)
 
 
 class Step(BaseModel):
@@ -82,7 +84,7 @@ def chat(body: ChatIn) -> ChatOut:
         try:
             r = httpx.post(
                 get_settings().agent_url("main") + "/chat",
-                json={"message": body.message, "session_id": session_id, "user_id": body.user_id},
+                json={"message": body.message, "session_id": session_id, "user_id": body.user_id, "trace_id": body.trace_id},
                 timeout=TIMEOUTS["main"],
             )
             r.raise_for_status()
@@ -97,12 +99,42 @@ def chat(body: ChatIn) -> ChatOut:
     if user is None:
         return ChatOut(session_id=session_id, trace_id="-", mode="dev-router",
                        answer=f"[권한 없음] 등록되지 않은 사용자입니다: {body.user_id}")
-    return _dev_route(body.message, session_id, user)
+    return _dev_route(body.message, session_id, user, body.trace_id)
 
 
 @app.get("/api/users")
 def users() -> list[dict]:
     return list_users()
+
+
+LONG_POLL_MAX = 20.0      # 초. 사내 프록시의 유휴 연결 제한(보통 30~60초)보다 짧게
+LONG_POLL_CHECK = 0.3     # 초. 서버 안에서 진행 파일을 확인하는 간격 (네트워크 트래픽 아님)
+
+
+@app.get("/api/progress/{trace_id}")
+async def progress_events(trace_id: str, after: int = 0, wait: float = 0.0) -> dict:
+    """진행 상태: after번째 이후 이벤트만.
+    wait>0이면 롱 폴링 — 새 이벤트가 생길 때까지 최대 wait초(상한 20초) 응답을 붙잡는다. 없으면 빈 목록으로 답하고
+    화면이 다시 요청한다. 평범한 요청·응답이라 프록시 버퍼링 영향을 받지 않고, 요청 수는 단계 수만큼만 생긴다.
+    async + asyncio.sleep이라 기다리는 동안 서버 스레드를 잡고 있지 않는다."""
+    path = progress.path_for(trace_id)
+    if path is None:
+        raise HTTPException(400, "잘못된 trace_id")
+    after = max(0, after)
+    deadline = time.monotonic() + min(max(wait, 0.0), LONG_POLL_MAX)
+    seen_size = -1
+    while True:
+        try:
+            size = path.stat().st_size
+        except OSError:
+            size = 0
+        events = []
+        if size != seen_size:  # 파일이 바뀌었을 때만 읽는다
+            seen_size = size
+            events = progress.read(trace_id, after)
+        if events or time.monotonic() >= deadline:
+            return {"trace_id": trace_id, "events": events}
+        await asyncio.sleep(LONG_POLL_CHECK)
 
 
 # ---------------- 개발용 라우터 (Main 대체, 5단계 전까지) ----------------
@@ -121,8 +153,8 @@ def _run(agent: str, task: str, refs: list[str], steps: list[Step]):
     return resp
 
 
-def _dev_route(message: str, session_id: str, user=None) -> ChatOut:
-    trace_id = new_trace_id()
+def _dev_route(message: str, session_id: str, user=None, trace_id: str | None = None) -> ChatOut:
+    trace_id = trace_id if progress.valid_client_trace(trace_id) else new_trace_id()
     steps: list[Step] = []
     with request_context(trace_id, 0, "main", user):
         wants_code, wants_analysis = bool(_CODE.search(message)), bool(_ANALYSIS.search(message))

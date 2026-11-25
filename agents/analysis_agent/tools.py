@@ -28,9 +28,6 @@ _CSV_BLOCK = re.compile(r"```csv\s*\n(.*?)```", re.S)
 _HEAD_LINES = re.compile(r"^\s*\[(조건|가정)\].*$", re.M)
 
 
-def emit(step: str, message: str) -> None:  # 6단계 진행 이벤트 자리 (no-op)
-    return None
-
 
 def _budget() -> str | None:
     s = st.current()
@@ -65,7 +62,6 @@ def skill_catalog() -> dict[str, str]:
 
 
 def read_skill_impl(name: str) -> str:
-    emit("read_skill", "분석 방법 확인 중")
     path = SKILLS_DIR / f"{name}.md"
     if name not in skill_catalog() or not path.exists():
         return f"[실패] 없는 skill: {name}. 사용 가능: {', '.join(skill_catalog())}"
@@ -80,7 +76,6 @@ def read_skill_impl(name: str) -> str:
 
 # ---------------- DB ----------------
 def call_db_agent_impl(task: str) -> str:
-    emit("call_db_agent", "데이터 요청 중")
     if (stop := _budget()) is not None:
         return stop
     s = st.current()
@@ -126,7 +121,6 @@ def call_db_agent_impl(task: str) -> str:
 
 
 def describe_data_impl(data_id: str) -> str:
-    emit("describe_data", "데이터 확인 중")
     s = st.current()
     if data_id not in s.data:
         return f"[실패] 이번 요청에서 받은 data_id가 아니다: {data_id}. 사용 가능: {', '.join(s.data) or '(없음)'}"
@@ -139,7 +133,6 @@ def describe_data_impl(data_id: str) -> str:
 
 # ---------------- 계산 ----------------
 def run_python_impl(code: str) -> str:
-    emit("run_python", "계산 중")
     if (stop := _budget()) is not None:
         return stop
     s = st.current()
@@ -162,7 +155,6 @@ def run_python_impl(code: str) -> str:
 
 # ---------------- 문서 ----------------
 def search_docs_impl(query: str) -> str:
-    emit("search_docs", "관련 문서 검색 중")
     s = st.current()
     s.docs_searched.append(query)
     out = search_text(query, k=3)
@@ -177,7 +169,6 @@ CHART_LIMIT = 2
 def make_chart_impl(data_id: str, chart_type: str, x: str, y: list[str], title: str, unit: str = "",
                     reference_lines: list[dict] | None = None) -> str:
     """차트 사양을 저장한다. 값은 LLM이 아니라 data_id의 실제 데이터에서 코드가 뽑는다."""
-    emit("make_chart", "차트 만드는 중")
     s = st.current()
     if len(s.charts) >= CHART_LIMIT:
         return f"[상한] 차트는 요청당 {CHART_LIMIT}개까지다. 이미 만든 차트로 충분하다."
@@ -225,7 +216,6 @@ MAKE_CHART_DOC = """결론을 보여주는 차트를 만든다(화면에 그려�
 
 # ---------------- 저장 ----------------
 def save_analysis_impl(record: dict) -> str:
-    emit("save_analysis", "분석 결과 저장 중")
     s = st.current()
     data = dict(record or {})
     data["analysis_id"] = store.new_id(s.trace_id or "tr-analysis", "analysis")  # ID는 코드가 정한다

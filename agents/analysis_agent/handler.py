@@ -15,7 +15,7 @@ from agents.analysis_agent import state as st
 from agents.analysis_agent.agent import get_agent, today
 from agents.analysis_agent.settings import get_analysis_settings
 from agents.analysis_agent.tools import skill_catalog
-from contracts import store
+from contracts import progress, store
 from contracts.log_utils import log_event
 from contracts.schemas import AgentRequest, AgentResponse, Artifact
 
@@ -107,6 +107,7 @@ def handle(req: AgentRequest, agent=None, planner_model=None) -> AgentResponse:
         # ① 분석 계획
         if cfg.feature_planner:
             try:
+                progress.emit("info", "plan", "분석 요청 해석 중")
                 plan_obj, plan_usage = pl.plan(req.task, today(), cfg.default_period_days, skill_catalog(), model=planner_model)
                 log_event("analysis", "plan", trace_id=req.trace_id, plan=plan_obj.model_dump())
                 if plan_obj.missing:
@@ -135,6 +136,7 @@ def handle(req: AgentRequest, agent=None, planner_model=None) -> AgentResponse:
             secs = missing_sections(text)
             remaining = 300 - s.elapsed()
             if (mism or secs) and remaining > REPAIR_MIN_REMAINING:
+                progress.emit("info", "repair", "결과 검토 후 보완 중")
                 try:
                     out = agent.invoke({"messages": messages + [HumanMessage(repair_request(mism, secs))]}, config=config)
                     new_text = strip_preamble(final_text(out["messages"][len(messages):]))

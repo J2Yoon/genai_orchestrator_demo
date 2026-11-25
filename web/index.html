@@ -71,6 +71,25 @@
   th, td { border: 1px solid var(--line); padding: 3px 6px; white-space: nowrap; }
   .muted { color: var(--muted); }
   .typing { color: var(--muted); font-style: italic; }
+  /* 진행 상태 (docs/progress_plan.md) */
+  .now { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .now .el { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+  .prog { margin-top: 8px; max-height: 260px; overflow-y: auto; font-size: 12.5px; border-top: 1px dashed var(--line); padding-top: 6px; }
+  .pl { display: flex; gap: 6px; align-items: baseline; padding: 1px 0; color: var(--muted); }
+  .pl .ic { width: 12px; flex: none; text-align: center; font-size: 11px; }
+  .pl.run { color: var(--text); }
+  .pl.run .ic::before { content: "●"; color: var(--accent); }
+  .pl.ok .ic::before { content: "✓"; color: var(--ok); }
+  .pl.bad .ic::before { content: "✗"; color: var(--err); }
+  .pl .dt { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .pl .ms { margin-left: auto; padding-left: 8px; flex: none; font-variant-numeric: tabular-nums; }
+  .pl.agent { font-weight: 600; }
+  details.progdone { margin-bottom: 8px; font-size: 12.5px; }
+  details.progdone summary { cursor: pointer; color: var(--muted); }
+  details.progdone .prog { max-height: 320px; }
   @media (max-width: 860px) {
     main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 40vh; }
     #chat { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -261,22 +280,101 @@ async function openArtifact(id) {
 }
 document.addEventListener("click", e => { const b = e.target.closest(".ref"); if (b) openArtifact(b.dataset.id); });
 
+// ---- 진행 상태: 답을 기다리는 동안 1초마다 /api/progress 조회 → 단계 목록 ----
+function newTraceId() {
+  const b = new Uint8Array(5); crypto.getRandomValues(b);
+  return "tr-" + Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+}
+class Progress {
+  constructor(traceId) { this.traceId = traceId; this.seen = 0; this.lines = []; this.t0 = Date.now(); }
+  add(ev) {
+    const sameScope = l => l.agent === ev.agent && l.depth === ev.depth;
+    // 새 이벤트가 오면 같은 agent의 '생각 중' 같은 일시 상태는 끝난 것으로
+    this.lines.forEach(l => { if (l.state === "run" && l.kind === "info" && sameScope(l)) l.state = "ok"; });
+    if (ev.kind === "end") {
+      const bad = ["error", "denied", "not_allowed", "system", "recursion_limit"].includes(ev.status) || ev.status === "missing_info";
+      const ms = ev.elapsed_ms != null ? (ev.elapsed_ms / 1000).toFixed(1) + "s" : "";
+      if (ev.step === "agent") {  // agent 끝: 그 agent 안에서 아직 도는 줄 정리 + 끝 줄
+        this.lines.forEach(l => { if (l.state === "run" && l.agent === ev.agent && l.depth >= ev.depth) l.state = "ok"; });
+        const start = [...this.lines].reverse().find(l => l.step === "agent" && sameScope(l));
+        if (start) { start.state = bad ? "bad" : "ok"; start.ms = ms; start.label = ev.label; }
+        return;
+      }
+      const line = [...this.lines].reverse().find(l => l.step === ev.step && sameScope(l) && l.state === "run");
+      if (line) { line.state = bad ? "bad" : "ok"; line.ms = ms; if (ev.detail) line.detail = ev.detail; }
+      else this.lines.push({ ...ev, state: bad ? "bad" : "ok", ms });
+      return;
+    }
+    this.lines.push({ ...ev, state: "run", ms: "" });
+  }
+  // wait>0이면 롱 폴링: 새 단계가 생길 때까지 서버가 응답을 붙잡는다 (요청 수 = 단계 수, 프록시 안전)
+  async poll(wait = 0, signal = undefined) {
+    const r = await fetch(`/api/progress/${this.traceId}?after=${this.seen}&wait=${wait}`, { signal });
+    if (!r.ok) throw new Error("progress " + r.status);
+    const d = await r.json();
+    for (const ev of d.events) { this.add(ev); this.seen = ev.seq; }
+    return d.events.length;
+  }
+  // 답이 올 때까지: 응답을 받으면 바로 다음 요청. 오류면 잠깐 쉬고 다시 (서버 재시작·네트워크 끊김)
+  async follow(signal, onUpdate) {
+    while (!signal.aborted) {
+      try { if (await this.poll(20, signal)) onUpdate(); }
+      catch (e) { if (signal.aborted) return; await new Promise(res => setTimeout(res, 2000)); }
+    }
+  }
+  current() {
+    const run = this.lines.filter(l => l.state === "run");
+    const l = run[run.length - 1] || this.lines[this.lines.length - 1];
+    return l ? l.label : "요청 보내는 중";
+  }
+  elapsed() { return Math.round((Date.now() - this.t0) / 1000); }
+  listHtml() {
+    return this.lines.map(l => `<div class="pl ${l.state}${l.step === "agent" ? " agent" : ""}" style="padding-left:${l.depth * 14}px">` +
+      `<span class="ic"></span><span>${esc(l.label)}</span>` +
+      (l.detail ? `<span class="dt">— ${esc(l.detail)}</span>` : "") +
+      (l.ms ? `<span class="ms">${esc(l.ms)}</span>` : "") + `</div>`).join("");
+  }
+  liveHtml() {
+    return `<div class="now"><span class="pulse"></span><span>${esc(this.current())}</span><span class="el">${this.elapsed()}초</span></div>` +
+      (this.lines.length ? `<div class="prog" role="log" aria-live="polite">${this.listHtml()}</div>` : "");
+  }
+  doneHtml() {
+    if (!this.lines.length) return "";
+    const n = this.lines.filter(l => l.kind !== "info").length;
+    return `<details class="progdone"><summary>진행 과정 · ${n}단계 · ${this.elapsed()}초</summary><div class="prog">${this.listHtml()}</div></details>`;
+  }
+}
+
 async function send(text) {
   if (!text.trim()) return;
   addMsg(esc(text), "user");
   $("input").value = ""; $("send").disabled = true;
-  const wait = addMsg(`<span class="typing">에이전트가 작업 중입니다…</span>`);
+  const prog = new Progress(newTraceId());
+  const wait = addMsg(prog.liveHtml());
+  const paint = () => {
+    const box = wait.querySelector(".prog"), stick = !box || box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+    wait.innerHTML = prog.liveHtml();
+    const nb = wait.querySelector(".prog"); if (nb && stick) nb.scrollTop = nb.scrollHeight;
+    $("log").scrollTop = $("log").scrollHeight;
+  };
+  const stop = new AbortController();
+  prog.follow(stop.signal, paint);                 // 진행 단계: 롱 폴링 (네트워크)
+  const timer = setInterval(paint, 1000);          // 경과 시간: 화면 안에서만 갱신 (네트워크 요청 없음)
+  const finish = () => { clearInterval(timer); stop.abort(); };
   try {
-    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, session_id: sessionId, user_id: document.getElementById("user").value || null }) });
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, session_id: sessionId, user_id: document.getElementById("user").value || null, trace_id: prog.traceId }) });
     const data = await r.json();
+    finish();
+    if (data.trace_id === prog.traceId) { try { await prog.poll(); } catch (e) {} }  // 마지막 이벤트까지 (기다리지 않음)
     sessionId = data.session_id;
     try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {}
     const refs = (data.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("");
-    wait.innerHTML = render(data.answer) + (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
+    wait.innerHTML = prog.doneHtml() + render(data.answer) + (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
     renderFlow(data); showPane("flow");
     appendCharts(wait, data.artifacts);
   } catch (e) {
-    wait.innerHTML = `[연결 오류] ${esc(String(e))}`;
+    finish();
+    wait.innerHTML = prog.doneHtml() + `[연결 오류] ${esc(String(e))}`;
   } finally { $("send").disabled = false; refreshHealth(); }
 }
 

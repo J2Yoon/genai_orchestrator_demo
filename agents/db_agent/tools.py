@@ -3,7 +3,7 @@
 - 모든 툴은 실패를 예외가 아니라 LLM이 읽을 문자열로 돌려준다.
 - 안전장치·상한·시간 예산은 툴 안의 코드가 강제한다(프롬프트에 의존하지 않음).
 - SQL 원문과 탐색한 값은 응답이 아니라 로그로만 나간다 (LLM 컨텍스트에는 들어감).
-- 각 툴 첫 줄의 emit()은 6단계 진행 이벤트 자리(현재 no-op).
+- 진행 상태(화면 표시)는 도구 hook 미들웨어가 도구 실행 전후에 자동으로 기록한다 (contracts/progress.py).
 """
 import re
 
@@ -29,9 +29,6 @@ _NEXT_ACTION = {
     "db_error": "오류 메시지를 읽고 SQL을 고쳐라.",
 }
 
-
-def emit(step: str, message: str) -> None:  # 6단계에서 진행 이벤트로 교체
-    return None
 
 
 # ---------------- 공통 가드 ----------------
@@ -108,7 +105,6 @@ def _failure(tool_name: str, kind: str, message: str) -> str:
 
 # ---------------- 툴 구현 (테스트는 이 함수를 직접 호출) ----------------
 def list_tables_impl() -> str:
-    emit("list_tables", "테이블 목록 확인 중")
     if (stop := _gate()) is not None:
         return stop
     k = get_knowledge()
@@ -116,7 +112,6 @@ def list_tables_impl() -> str:
 
 
 def describe_table_impl(table: str) -> str:
-    emit("describe_table", "스키마 확인 중")
     if (stop := _gate()) is not None:
         return stop
     k = get_knowledge()
@@ -139,7 +134,6 @@ def describe_table_impl(table: str) -> str:
 
 
 def probe_values_impl(table: str, column: str, search: str | None = None, limit: int = 20) -> str:
-    emit("probe_values", "조건값 확인 중")
     if (stop := _gate()) is not None:
         return stop
     s = st.current()
@@ -185,7 +179,6 @@ def probe_values_impl(table: str, column: str, search: str | None = None, limit:
 
 
 def run_template_impl(name: str, params: dict | None = None) -> str:
-    emit("run_template", "정형 쿼리 실행 중")
     if (stop := _gate()) is not None:
         return stop
     templates = get_knowledge().templates()
@@ -201,7 +194,6 @@ def run_template_impl(name: str, params: dict | None = None) -> str:
 
 
 def run_sql_impl(sql: str) -> str:
-    emit("run_sql", "쿼리 실행 중")
     if (stop := _gate()) is not None:
         return stop
     return _execute("run_sql", sql)

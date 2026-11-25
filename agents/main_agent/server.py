@@ -15,6 +15,7 @@ from agents.main_agent import state as st
 from agents.main_agent.agent import get_agent
 from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
+from contracts import progress
 from contracts.context import new_trace_id, request_context
 from contracts.log_utils import log_event
 from contracts.schemas import CONTRACT_VERSION, UserInfo
@@ -25,6 +26,7 @@ class ChatIn(BaseModel):
     message: str
     session_id: str | None = None
     user_id: str | None = None  # 부서는 서버가 config/users.json에서 찾는다
+    trace_id: str | None = None  # 화면이 미리 만든 요청 번호 — 진행 상태를 답이 오기 전에 조회하려고 (형식 검사)
 
 
 def _final_text(messages: list) -> str:
@@ -53,12 +55,13 @@ def _usage(messages: list, since: int) -> tuple[int, int, int]:
     return calls, inp, out
 
 
-def handle_chat(message: str, session_id: str | None = None, agent=None, user: UserInfo | None = None) -> dict:
+def handle_chat(message: str, session_id: str | None = None, agent=None, user: UserInfo | None = None,
+                trace_id: str | None = None) -> dict:
     """agent 인자는 테스트용(가짜 LLM 에이전트). user가 None이면 '사용자 정보 없는 요청' 규칙(평가 스크립트)."""
     cfg = get_main_settings()
     session_id = session_id or uuid.uuid4().hex[:12]
     session = get_session(session_id)
-    trace_id = new_trace_id()
+    trace_id = trace_id if progress.valid_client_trace(trace_id) else new_trace_id()
     agent = agent or get_agent()
 
     memo = session.memo(cfg.max_clarify)
@@ -67,6 +70,7 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
 
     answer, status, messages, before = "", "ok", [], 0
     with request_context(trace_id, 0, "main", user), st.turn_state(trace_id, session_id) as s:
+        progress.emit("start", "agent", "Main 작업 시작", message[:60])
         try:
             try:
                 before = len(agent.get_state(config).values.get("messages", []))
@@ -85,6 +89,8 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
             done = [x for x in steps if x["status"] == "ok"]
             answer = "요청을 끝까지 처리하지 못했습니다." + (
                 " 지금까지 받은 결과는 호출 흐름과 산출물에서 확인할 수 있습니다." if done else " 잠시 후 다시 시도해 주세요.")
+        progress.emit("end", "agent", "Main 완료" if status == "ok" else "Main 처리 중단", status=status,
+                      elapsed_ms=round(s.elapsed() * 1000))
         session.record_turn(message, steps)
         save_session(session)
         artifacts, seen = [], set()
@@ -120,4 +126,4 @@ def chat(body: ChatIn) -> dict:
     if user is None:  # 등록되지 않은 사용자 → 아무 도구도 쓰지 않고 거절
         return {"trace_id": "-", "session_id": body.session_id or "-", "steps": [], "artifacts": [],
                 "answer": f"[권한 없음] 등록되지 않은 사용자입니다: {body.user_id}"}
-    return handle_chat(body.message, body.session_id, user=user)
+    return handle_chat(body.message, body.session_id, user=user, trace_id=body.trace_id)

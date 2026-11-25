@@ -1,0 +1,36 @@
+{
+  "label": "gc1_fix2",
+  "metrics": {
+    "pass_pct": 0.0,
+    "status": "0/1",
+    "build": null,
+    "tests": null,
+    "no_hallucination": null,
+    "thresholds": null,
+    "replay": null,
+    "first_try_build": null,
+    "avg_fix_attempts": null,
+    "latency_p50_s": 112.6,
+    "latency_max_s": 112.6
+  },
+  "rows": [
+    {
+      "id": "G-C1",
+      "kind": "spec_monitor",
+      "rep": 0,
+      "trace_id": "eg-20261125_141444-G-C1-0",
+      "passed": false,
+      "checks": {
+        "status": false
+      },
+      "fails": [
+        "기대 ok, 실제 system: 코드를 4회 고쳤지만 검증을 통과하지 못했습니다. 마지막 오류: 정적 검사 실패:\n- [NO_THRESHOLD_LITERAL_IN_LOGIC] 로직에 임계치 숫자 하드코딩 금지 -"
+      ],
+      "seconds": 112.6,
+      "fix_attempts": null,
+      "db_calls": 2,
+      "meta": null,
+      "result": "코드를 4회 고쳤지만 검증을 통과하지 못했습니다. 마지막 오류: 정적 검사 실패:\n- [NO_THRESHOLD_LITERAL_IN_LOGIC] 로직에 임계치 숫자 하드코딩 금지 -> cfg_.warn / cfg_.hold / cfg_.window 사용 (0, 1은 허용) (위치: EVALUATE_BODY, '5')\n- [UNKNOWN_NAME] 'UNKNOWN_SENSOR'는 실제 데이터에 없는 이름이다 (위치: TEST_CASES). 쓸 수 있는 이름: CF4_FLOW, CH-A, CH-B, CHAMBER_PRESS, ESC_TEMP, ETCH, ETCH-02, ETCH_GATE, RF_FWD_PWR, RF_REFL_PWR"
+    }
+  ]
+}

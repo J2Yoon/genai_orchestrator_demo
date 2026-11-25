@@ -1,0 +1,81 @@
+{
+  "label": "gd1_second",
+  "metrics": {
+    "pass_pct": 100.0,
+    "status": "1/1",
+    "build": "1/1",
+    "tests": "1/1",
+    "no_hallucination": "1/1",
+    "thresholds": "1/1",
+    "replay": "1/1",
+    "first_try_build": "1/1",
+    "avg_fix_attempts": 0.0,
+    "latency_p50_s": 67.7,
+    "latency_max_s": 67.7
+  },
+  "rows": [
+    {
+      "id": "G-D1",
+      "kind": "interlock_from_analysis",
+      "rep": 0,
+      "trace_id": "eg-20261125_140307-G-D1-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "build": true,
+        "tests": true,
+        "no_hallucination": true,
+        "kind": true,
+        "target:eqp_id": true,
+        "target:chamber": true,
+        "target:step_id": true,
+        "sensors": true,
+        "threshold_source": true,
+        "thresholds": true,
+        "replay": true
+      },
+      "fails": [],
+      "seconds": 67.7,
+      "fix_attempts": 0,
+      "db_calls": 3,
+      "meta": {
+        "kind": "fdc_interlock",
+        "eqp_id": "ETCH-02",
+        "chamber": "CH-B",
+        "step_id": "ETCH_GATE",
+        "sensors": [
+          "RF_REFL_PWR"
+        ],
+        "thresholds": {
+          "warn": 14.0,
+          "hold": 16.0,
+          "window": 3,
+          "min_hits": 2,
+          "stat": "mean",
+          "source": "analysis:tr-demo-a1"
+        },
+        "build": {
+          "ok": true,
+          "tests_passed": 6,
+          "tests_total": 6,
+          "fix_attempts": 0,
+          "seconds": {
+            "configure": 1.3,
+            "build": 2.0,
+            "test": 0.6,
+            "replay": 0.3
+          }
+        },
+        "replay": {
+          "evaluated": 558,
+          "bad_total": 165,
+          "bad_caught_before_or_at": 110,
+          "good_held": 2,
+          "first_hold_wafer": "LT1117-04-W06"
+        },
+        "analysis_id": "tr-demo-a1"
+      },
+      "result": "목적: RF_REFL_PWR 이상을 조기에 막는 FDC 인터록 (클래스 FdcInterlock)\n대상: ETCH_GATE / ETCH-02 / CH-B / RF_REFL_PWR(W)\n임계치와 출처: WARN 14.0 / HOLD 16.0 W (mean 기준, 최근 3장 중 2장), 출처 analysis:tr-demo-a1, 레시피 USL 30.0 이내\n\n검증 결과:\n- 정적 검사(금지 패턴·이름·임계치 대조): 통과\n- 빌드(C++17, -Wall -Wextra -Werror): 통과 (첫 시도)\n- 단위 테스트: 6/6 통과\n- 과거 데이터 재생(558장): 불량 165장 중 110장은 첫 HOLD(LT1117-04-W06) 이후라 사전 차단 가능, 정상 웨이퍼 오차단 2/393장(0.51%)\n  ⚠ 오차단이 정책 기준(0.5%)을 넘습니다. 임계치 재검토가 필요합니다(임계치는 분석 결과 기준이라 이 agent는 바꾸지 않음).\n\n가정과 한계:\n- 웨이퍼 단위 센서 요약값 기준 (실시간 트레이스 아님)\n- 재생의 불량 라벨은 '제품 기준선 대비 -5%p 이하' (yield_analysis_sop)\n- 입력은 ISensorSource(CSV 구현) — 실제 설비 통신 코드는 포함하지 않음\n\n적용 전 확인사항: 설비 엔지니어 검토·승인, 시운전. 판정 결과(enum)만 반환하며 실제 Hold 실행은 상위 제어 계층에서 구현. 이 코드는 초안이며 설비에 직접 적용·배포하지 않습니다.\n\n산출물: code eg-20261125_140307-G-D1-0-cdeaa26 (소스·테스트·재생 결과, 웹의 산출물 화면에서 코드 원문 확인)"
+    }
+  ]
+}

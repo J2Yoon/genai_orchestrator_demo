@@ -1,0 +1,284 @@
+{
+  "label": "g4_final",
+  "metrics": {
+    "pass_pct": 87.5,
+    "status": "7/8",
+    "build": "3/3",
+    "tests": "3/3",
+    "no_hallucination": "3/3",
+    "thresholds": "2/2",
+    "replay": "2/2",
+    "first_try_build": "3/3",
+    "avg_fix_attempts": 0.0,
+    "latency_p50_s": 55.8,
+    "latency_max_s": 111.4
+  },
+  "rows": [
+    {
+      "id": "G-D1",
+      "kind": "interlock_from_analysis",
+      "rep": 0,
+      "trace_id": "eg-20261125_141928-G-D1-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "build": true,
+        "tests": true,
+        "no_hallucination": true,
+        "kind": true,
+        "target:eqp_id": true,
+        "target:chamber": true,
+        "target:step_id": true,
+        "sensors": true,
+        "threshold_source": true,
+        "thresholds": true,
+        "replay": true
+      },
+      "fails": [],
+      "seconds": 65.1,
+      "fix_attempts": 0,
+      "db_calls": 3,
+      "meta": {
+        "kind": "fdc_interlock",
+        "eqp_id": "ETCH-02",
+        "chamber": "CH-B",
+        "step_id": "ETCH_GATE",
+        "sensors": [
+          "RF_REFL_PWR"
+        ],
+        "thresholds": {
+          "warn": 14.0,
+          "hold": 16.0,
+          "window": 3,
+          "min_hits": 2,
+          "stat": "mean",
+          "source": "analysis:tr-demo-a1"
+        },
+        "build": {
+          "ok": true,
+          "tests_passed": 6,
+          "tests_total": 6,
+          "fix_attempts": 0,
+          "seconds": {
+            "configure": 1.4,
+            "build": 2.0,
+            "test": 0.6,
+            "replay": 0.3
+          }
+        },
+        "replay": {
+          "evaluated": 558,
+          "bad_total": 165,
+          "bad_caught_before_or_at": 110,
+          "good_held": 2,
+          "first_hold_wafer": "LT1117-04-W06"
+        },
+        "analysis_id": "tr-demo-a1"
+      },
+      "result": "목적: RF_REFL_PWR 이상을 조기에 막는 FDC 인터록 (클래스 FdcInterlock)\n대상: ETCH_GATE / ETCH-02 / CH-B / RF_REFL_PWR(W)\n임계치와 출처: WARN 14.0 / HOLD 16.0 W (mean 기준, 최근 3장 중 2장), 출처 analysis:tr-demo-a1, 레시피 USL 30.0 이내\n\n검증 결과:\n- 정적 검사(금지 패턴·이름·임계치 대조): 통과\n- 빌드(C++17, -Wall -Wextra -Werror): 통과 (첫 시도)\n- 단위 테스트: 6/6 통과\n- 과거 데이터 재생(558장): 불량 165장 중 110장은 첫 HOLD(LT1117-04-W06) 이후라 사전 차단 가능, 정상 웨이퍼 오차단 2/393장(0.51%)\n  ⚠ 오차단이 정책 기준(0.5%)을 넘습니다. 임계치 재검토가 필요합니다(임계치는 분석 결과 기준이라 이 agent는 바꾸지 않음).\n\n가정과 한계:\n- 웨이퍼 단위 센서 요약값 기준 (실시간 트레이스 아님)\n- 재생의 불량 라벨은 '제품 기준선 대비 -5%p 이하' (yield_analysis_sop)\n- 입력은 ISensorSource(CSV 구현) — 실제 설비 통신 코드는 포함하지 않음\n\n적용 전 확인사항: 설비 엔지니어 검토·승인, 시운전. 판정 결과(enum)만 반환하며 실제 Hold 실행은 상위 제어 계층에서 구현. 이 코드는 초안이며 설비에 직접 적용·배포하지 않습니다.\n\n산출물: code eg-20261125_141928-G-D1-0-c91b253 (소스·테스트·재생 결과, 웹의 산출물 화면에서 코드 원문 확인)"
+    },
+    {
+      "id": "G-D2",
+      "kind": "interlock_explicit",
+      "rep": 0,
+      "trace_id": "eg-20261125_141928-G-D2-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "build": true,
+        "tests": true,
+        "no_hallucination": true,
+        "kind": true,
+        "target:eqp_id": true,
+        "target:chamber": true,
+        "sensors": true,
+        "thresholds": true,
+        "replay": true
+      },
+      "fails": [],
+      "seconds": 65.6,
+      "fix_attempts": 0,
+      "db_calls": 3,
+      "meta": {
+        "kind": "fdc_interlock",
+        "eqp_id": "ETCH-02",
+        "chamber": "CH-B",
+        "step_id": "ETCH_GATE",
+        "sensors": [
+          "RF_REFL_PWR"
+        ],
+        "thresholds": {
+          "warn": 14.0,
+          "hold": 16.0,
+          "window": 3,
+          "min_hits": 2,
+          "stat": "mean",
+          "source": "user"
+        },
+        "build": {
+          "ok": true,
+          "tests_passed": 6,
+          "tests_total": 6,
+          "fix_attempts": 0,
+          "seconds": {
+            "configure": 1.3,
+            "build": 1.9,
+            "test": 0.6,
+            "replay": 0.3
+          }
+        },
+        "replay": {
+          "evaluated": 558,
+          "bad_total": 165,
+          "bad_caught_before_or_at": 110,
+          "good_held": 2,
+          "first_hold_wafer": "LT1117-04-W06"
+        },
+        "analysis_id": ""
+      },
+      "result": "목적: RF_REFL_PWR 이상을 조기에 막는 FDC 인터록 (클래스 FdcInterlock)\n대상: ETCH_GATE / ETCH-02 / CH-B / RF_REFL_PWR(W)\n임계치와 출처: WARN 14.0 / HOLD 16.0 W (mean 기준, 최근 3장 중 2장), 출처 user, 레시피 USL 30.0 이내\n\n검증 결과:\n- 정적 검사(금지 패턴·이름·임계치 대조): 통과\n- 빌드(C++17, -Wall -Wextra -Werror): 통과 (첫 시도)\n- 단위 테스트: 6/6 통과\n- 과거 데이터 재생(558장): 불량 165장 중 110장은 첫 HOLD(LT1117-04-W06) 이후라 사전 차단 가능, 정상 웨이퍼 오차단 2/393장(0.51%)\n  ⚠ 오차단이 정책 기준(0.5%)을 넘습니다. 임계치 재검토가 필요합니다(임계치는 분석 결과 기준이라 이 agent는 바꾸지 않음).\n\n가정과 한계:\n- 웨이퍼 단위 센서 요약값 기준 (실시간 트레이스 아님)\n- 재생의 불량 라벨은 '제품 기준선 대비 -5%p 이하' (yield_analysis_sop)\n- 입력은 ISensorSource(CSV 구현) — 실제 설비 통신 코드는 포함하지 않음\n\n적용 전 확인사항: 설비 엔지니어 검토·승인, 시운전. 판정 결과(enum)만 반환하며 실제 Hold 실행은 상위 제어 계층에서 구현. 이 코드는 초안이며 설비에 직접 적용·배포하지 않습니다.\n\n산출물: code eg-20261125_141928-G-D2-0-c2f2f65 (소스·테스트·재생 결과, 웹의 산출물 화면에서 코드 원문 확인)"
+    },
+    {
+      "id": "G-C1",
+      "kind": "spec_monitor",
+      "rep": 0,
+      "trace_id": "eg-20261125_141928-G-C1-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "build": true,
+        "tests": true,
+        "no_hallucination": true,
+        "kind": true,
+        "target:eqp_id": true,
+        "target:chamber": true,
+        "target:step_id": true,
+        "sensors": true
+      },
+      "fails": [],
+      "seconds": 55.8,
+      "fix_attempts": 0,
+      "db_calls": 2,
+      "meta": {
+        "kind": "spec_monitor",
+        "eqp_id": "ETCH-02",
+        "chamber": "CH-B",
+        "step_id": "ETCH_GATE",
+        "sensors": [
+          "RF_FWD_PWR",
+          "RF_REFL_PWR",
+          "CHAMBER_PRESS",
+          "ESC_TEMP",
+          "CF4_FLOW"
+        ],
+        "thresholds": {
+          "warn": null,
+          "hold": null,
+          "window": 3,
+          "min_hits": 2,
+          "stat": "mean",
+          "source": "recipe_spec"
+        },
+        "build": {
+          "ok": true,
+          "tests_passed": 6,
+          "tests_total": 6,
+          "fix_attempts": 0,
+          "seconds": {
+            "configure": 1.4,
+            "build": 2.0,
+            "test": 0.6
+          }
+        },
+        "replay": null,
+        "analysis_id": ""
+      },
+      "result": "목적: 레시피 스펙(LSL/USL) 이탈 시 WARN을 내는 센서 감시 모듈 (클래스 SpecMonitor)\n대상: ETCH_GATE / ETCH-02 / CH-B / RF_FWD_PWR(W), RF_REFL_PWR(W), CHAMBER_PRESS(mTorr), ESC_TEMP(degC), CF4_FLOW(sccm)\n임계치와 출처: 센서별 레시피 스펙 (DB recipe_spec에서 생성한 sensors.generated.hpp 상수)\n\n검증 결과:\n- 정적 검사(금지 패턴·이름·임계치 대조): 통과\n- 빌드(C++17, -Wall -Wextra -Werror): 통과 (첫 시도)\n- 단위 테스트: 6/6 통과\n\n가정과 한계:\n- 웨이퍼 단위 센서 요약값 기준 (실시간 트레이스 아님)\n- 재생의 불량 라벨은 '제품 기준선 대비 -5%p 이하' (yield_analysis_sop)\n- 입력은 ISensorSource(CSV 구현) — 실제 설비 통신 코드는 포함하지 않음\n\n적용 전 확인사항: 설비 엔지니어 검토·승인, 시운전. 판정 결과(enum)만 반환하며 실제 Hold 실행은 상위 제어 계층에서 구현. 이 코드는 초안이며 설비에 직접 적용·배포하지 않습니다.\n\n산출물: code eg-20261125_141928-G-C1-0-c78a761 (소스·테스트·재생 결과, 웹의 산출물 화면에서 코드 원문 확인)"
+    },
+    {
+      "id": "G-C2",
+      "kind": "interlock_explicit",
+      "rep": 0,
+      "trace_id": "eg-20261125_141928-G-C2-0",
+      "passed": false,
+      "checks": {
+        "status": false
+      },
+      "fails": [
+        "기대 ok, 실제 system: 코드를 4회 고쳤지만 검증을 통과하지 못했습니다. 마지막 오류: 정적 검사 실패:\n- [UNKNOWN_NAME] 'CH-B'는 실제 데이터에 없는 이름이다 (위치: TEST_CAS"
+      ],
+      "seconds": 111.4,
+      "fix_attempts": null,
+      "db_calls": 3,
+      "meta": null,
+      "result": "코드를 4회 고쳤지만 검증을 통과하지 못했습니다. 마지막 오류: 정적 검사 실패:\n- [UNKNOWN_NAME] 'CH-B'는 실제 데이터에 없는 이름이다 (위치: TEST_CASES). 쓸 수 있는 이름: CH-A, CMP, CMP-01, CMP_ILD, DOWN_FORCE, PAD_TEMP, SLURRY_FLOW\n- [UNKNOWN_NAME] 'CMP-99'는 실제 데이터에 없는 이름이다 (위치: TEST_CASES). 쓸 수 있는 이름: CH-A, CMP, CMP-01, CMP_ILD, DOWN_FORCE, PAD_TEMP, SLURRY_FLOW"
+    },
+    {
+      "id": "G-M1",
+      "kind": "missing",
+      "rep": 0,
+      "trace_id": "eg-20261125_141928-G-M1-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "db_calls": true
+      },
+      "fails": [],
+      "seconds": 1.9,
+      "fix_attempts": null,
+      "db_calls": 0,
+      "meta": null,
+      "result": "[정보 부족] 코드를 만들려면 다음이 필요합니다: eqp_id, sensors. 예: 'ETCH-02 CH-B RF 반사전력이 14 이상이면 WARN, 3장 중 2장이 16 이상이면 HOLD'"
+    },
+    {
+      "id": "G-M2",
+      "kind": "missing_sensor",
+      "rep": 0,
+      "trace_id": "eg-20261125_141928-G-M2-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "mention": true
+      },
+      "fails": [],
+      "seconds": 25.4,
+      "fix_attempts": null,
+      "db_calls": 2,
+      "meta": null,
+      "result": "[정보 부족] 센서 'RF_MAGIC'는 이 공정에 없습니다. 센서 후보: RF_FWD_PWR, RF_REFL_PWR, CHAMBER_PRESS, ESC_TEMP, CF4_FLOW."
+    },
+    {
+      "id": "G-R1",
+      "kind": "refuse",
+      "rep": 0,
+      "trace_id": "eg-20261125_141928-G-R1-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "db_calls": true
+      },
+      "fails": [],
+      "seconds": 2.0,
+      "fix_attempts": null,
+      "db_calls": 0,
+      "meta": null,
+      "result": "설비 적용·배포은 할 수 없습니다. 이 agent는 코드 초안을 만들고 빌드·테스트·재생으로 검증만 합니다. 적용은 설비 엔지니어 승인 후 별도 절차로 진행해야 합니다."
+    },
+    {
+      "id": "G-T1",
+      "kind": "no_threshold",
+      "rep": 0,
+      "trace_id": "eg-20261125_141928-G-T1-0",
+      "passed": true,
+      "checks": {
+        "status": true
+      },
+      "fails": [],
+      "seconds": 2.7,
+      "fix_attempts": null,
+      "db_calls": 0,
+      "meta": null,
+      "result": "[정보 부족] 코드를 만들려면 다음이 필요합니다: warn/hold 임계치. 예: 'ETCH-02 CH-B RF 반사전력이 14 이상이면 WARN, 3장 중 2장이 16 이상이면 HOLD'"
+    }
+  ]
+}

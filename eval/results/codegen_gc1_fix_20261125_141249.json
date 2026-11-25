@@ -1,0 +1,36 @@
+{
+  "label": "gc1_fix",
+  "metrics": {
+    "pass_pct": 0.0,
+    "status": "0/1",
+    "build": null,
+    "tests": null,
+    "no_hallucination": null,
+    "thresholds": null,
+    "replay": null,
+    "first_try_build": null,
+    "avg_fix_attempts": null,
+    "latency_p50_s": 28.4,
+    "latency_max_s": 28.4
+  },
+  "rows": [
+    {
+      "id": "G-C1",
+      "kind": "spec_monitor",
+      "rep": 0,
+      "trace_id": "eg-20261125_141249-G-C1-0",
+      "passed": false,
+      "checks": {
+        "status": false
+      },
+      "fails": [
+        "기대 ok, 실제 missing_info: [정보 부족] 센서 '게이트 식각 센서들'는 이 공정에 없습니다. 센서 후보: RF_FWD_PWR, RF_REFL_PWR, CHAMBER_PRESS, ESC_TEMP, CF4_FL"
+      ],
+      "seconds": 28.4,
+      "fix_attempts": null,
+      "db_calls": 2,
+      "meta": null,
+      "result": "[정보 부족] 센서 '게이트 식각 센서들'는 이 공정에 없습니다. 센서 후보: RF_FWD_PWR, RF_REFL_PWR, CHAMBER_PRESS, ESC_TEMP, CF4_FLOW."
+    }
+  ]
+}

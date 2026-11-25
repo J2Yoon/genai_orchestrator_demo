@@ -2,8 +2,12 @@
 // codegen LLM이 채우는 자리: CTOR_VALIDATION, EVALUATE_BODY
 #include "{{MODULE_NAME}}.hpp"
 
+#include <array>
+#include <cmath>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace fab {
 
@@ -26,7 +30,8 @@ const char* to_string(Verdict v) {
 }
 
 Verdict {{CLASS_NAME}}::evaluate(const SensorSummary& s) {
-    if (s.eqp_id != cfg_.eqp_id || s.chamber != cfg_.chamber || s.sensor_id != cfg_.sensor_id) {
+    // sensor_id "*" = 그 공정의 센서 전부 (spec_monitor)
+    if (s.eqp_id != cfg_.eqp_id || s.chamber != cfg_.chamber || (cfg_.sensor_id != "*" && s.sensor_id != cfg_.sensor_id)) {
         return Verdict::kSkip;
     }
     {{EVALUATE_BODY}}

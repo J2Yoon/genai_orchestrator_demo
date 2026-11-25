@@ -1,0 +1,71 @@
+{
+  "label": "gc2_fix",
+  "metrics": {
+    "pass_pct": 100.0,
+    "status": "1/1",
+    "build": "1/1",
+    "tests": "1/1",
+    "no_hallucination": "1/1",
+    "thresholds": "1/1",
+    "replay": null,
+    "first_try_build": "1/1",
+    "avg_fix_attempts": 0.0,
+    "latency_p50_s": 71.6,
+    "latency_max_s": 71.6
+  },
+  "rows": [
+    {
+      "id": "G-C2",
+      "kind": "interlock_explicit",
+      "rep": 0,
+      "trace_id": "eg-20261125_142524-G-C2-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "build": true,
+        "tests": true,
+        "no_hallucination": true,
+        "kind": true,
+        "target:eqp_id": true,
+        "target:step_id": true,
+        "sensors": true,
+        "thresholds": true
+      },
+      "fails": [],
+      "seconds": 71.6,
+      "fix_attempts": 0,
+      "db_calls": 3,
+      "meta": {
+        "kind": "fdc_interlock",
+        "eqp_id": "CMP-01",
+        "chamber": "CH-A",
+        "step_id": "CMP_ILD",
+        "sensors": [
+          "PAD_TEMP"
+        ],
+        "thresholds": {
+          "warn": 48.0,
+          "hold": 48.0,
+          "window": 3,
+          "min_hits": 2,
+          "stat": "mean",
+          "source": "user"
+        },
+        "build": {
+          "ok": true,
+          "tests_passed": 6,
+          "tests_total": 6,
+          "fix_attempts": 0,
+          "seconds": {
+            "configure": 1.4,
+            "build": 2.0,
+            "test": 0.6
+          }
+        },
+        "replay": null,
+        "analysis_id": ""
+      },
+      "result": "목적: PAD_TEMP 이상을 조기에 막는 FDC 인터록 (클래스 FdcInterlock)\n대상: CMP_ILD / CMP-01 / CH-A / PAD_TEMP(degC)\n임계치와 출처: WARN 48.0 / HOLD 48.0 degC (mean 기준, 최근 3장 중 2장), 출처 user, 레시피 USL 49.0 이내\n\n검증 결과:\n- 정적 검사(금지 패턴·이름·임계치 대조): 통과\n- 빌드(C++17, -Wall -Wextra -Werror): 통과 (첫 시도)\n- 단위 테스트: 6/6 통과\n- 과거 데이터 재생: 재생용 데이터를 받지 못해 생략\n\n가정과 한계:\n- 웨이퍼 단위 센서 요약값 기준 (실시간 트레이스 아님)\n- 재생의 불량 라벨은 '제품 기준선 대비 -5%p 이하' (yield_analysis_sop)\n- 입력은 ISensorSource(CSV 구현) — 실제 설비 통신 코드는 포함하지 않음\n\n적용 전 확인사항: 설비 엔지니어 검토·승인, 시운전. 판정 결과(enum)만 반환하며 실제 Hold 실행은 상위 제어 계층에서 구현. 이 코드는 초안이며 설비에 직접 적용·배포하지 않습니다.\n\n산출물: code eg-20261125_142524-G-C2-0-cad7b34 (소스·테스트·재생 결과, 웹의 산출물 화면에서 코드 원문 확인)"
+    }
+  ]
+}

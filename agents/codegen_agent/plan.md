@@ -155,7 +155,14 @@ eval/codegen_eval.yaml + eval/run_codegen_eval.py + eval/codegen_grade.py
 - **DB agent 버그(OFFSET 페이지 나누기)**: `run_sql`이 LLM에게 앞 10행만 보여 주자 LLM이 `LIMIT … OFFSET 10`으로 나머지를 조회했고, "마지막 성공 쿼리 = 답" 규칙 때문에 마지막 페이지(5행)만 답이 됐다(설비 15개 중 4개만 반환). DB 평가셋은 결과가 작아 못 잡았던 문제 → 툴 출력에 "전체가 자동 전달됨, 나눠 조회하지 말 것" 명시 + SQL 검사에서 OFFSET 거부
 - 설치 직후 띄운 프로세스가 옛 PATH를 물려받아 cmake를 못 찾는 문제 → `builder.tool()`이 레지스트리 PATH까지 찾아 절대 경로로 실행
 - 이름 대조 기준에 같은 설비의 다른 챔버(CH-A) 포함 — "다른 챔버는 SKIP" 테스트가 정당하게 쓰는 이름
-| G3 | `parser.py` + `generator.py` + `handler.py` 조립 (가짜 LLM) | 전체 경로 테스트: 정상·정보 부족·배포 거절·빌드 실패 후 수정 성공·3회 초과 |
+| G3 ✅ | `parser.py`(요구 해석) + `generator.py`(로직 빈칸) + `llm.py` + `handler.py`(고정 워크플로) + `__main__.py` | 테스트 10개(가짜 LLM + 실제 fab.db 결과 + 실제 g++ 빌드): 분석 결과 → 인터록 전체 경로(평가 채점기로 G-D1 통과), 컴파일 오류 → 1회 수정 성공, 정적 검사 실패 → LLM 재작성, 수정 상한 초과 시 포기, 배포 거절·대상 없음은 DB 호출 0, 없는 센서 → 후보, 임계치 없으면 지어내지 않음, HOLD > USL 거부 |
+
+**G3 설계 결정**
+- 클래스 이름(`FdcInterlock`/`SpecMonitor`)과 목적 문구도 **코드가 채운다** — LLM은 로직 빈칸 6개만(class_doc, ctor_validation, evaluate_body, extra_config, extra_members, test_cases)
+- 예시 검색은 RAG 색인 대신 **모듈 종류 → 예시 파일 고정 매핑**(결정적이고 예시가 5개뿐이라 충분). 예시가 늘면 rag 색인으로
+- spec_monitor: `sensor_id = "*"`이면 그 공정 센서 전부를 받도록 템플릿 대상 필터 수정, 재생은 하지 않음(HOLD 없음)
+- 템플릿에 `<array> <cmath> <string> <vector>` 포함 — 프롬프트가 허용한 헤더와 일치
+- 응답 문장은 코드가 측정값으로 작성(빌드·테스트·재생 수치), 오차단이 0.5%를 넘으면 경고만(임계치는 분석 agent 몫)
 | G4 | 실제 LLM 연결 → **기준 점수** | 평가 결과 파일. 핵심: D 시나리오(analysis_id → 인터록)가 빌드·테스트·재생까지 통과 |
 | G5 | 개선(수정 루프·프롬프트·시간) | 재평가 |
 | G6 | mock 교체 → **Main 평가 재실행**(C01·D01·S1의 `mock_limited` 해제), **통합 데모** "원인 찾아서 인터록 만들어줘" 전체 시간 측정, `TOOL_DOC.md` 갱신 | 처음부터 끝까지 실제 agent로 통과, 소요 시간 기록 |

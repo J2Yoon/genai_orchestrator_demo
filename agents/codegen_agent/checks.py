@@ -19,6 +19,8 @@ _SENSOR_LIKE = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
 _EQP_LIKE = re.compile(r"^[A-Z]+-\d{2}$")
 _CHAMBER_LIKE = re.compile(r"^CH-[A-Z]$")
 _COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
+_ARRAY_SIZE = re.compile(r"(?<=,)\s*\d+\s*(?=>)|\[\s*\d+\s*\]")
+_TEST_PLACEHOLDER = re.compile(r"^(UNKNOWN|NOT_A|DUMMY|FAKE)_")  # 테스트에서 '목록에 없는 센서는 SKIP'을 확인하는 일부러 만든 이름
 
 
 @dataclass
@@ -40,6 +42,13 @@ def _strip_comments(code: str) -> str:
     return _COMMENT.sub("", code)
 
 
+def _num(text: str) -> float | None:
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
 def check(slots: dict[str, str], full_files: dict[str, str], allowed_names: set[str],
           fixed_values: dict[str, str]) -> CheckResult:
     """slots: LLM이 채운 빈칸 / full_files: 조립된 전체 파일(공용 헤더 제외) /
@@ -53,14 +62,20 @@ def check(slots: dict[str, str], full_files: dict[str, str], allowed_names: set[
         else:
             targets = {k: _strip_comments(v) for k, v in full_files.items()}
         for where, code in targets.items():
-            m = p["compiled"].search(code)
-            if m:
-                problems.append(f"[{p['id']}] {p['reason']} (위치: {where}, '{m.group(0)}')")
+            if p["id"] == "NO_THRESHOLD_LITERAL_IN_LOGIC":
+                code = _ARRAY_SIZE.sub("", code)  # std::array<T, 5>·buf[5]의 크기는 임계치가 아니다 — B30
+            hits = [m.group(0) for m in p["compiled"].finditer(code)]
+            if p["id"] == "NO_THRESHOLD_LITERAL_IN_LOGIC":  # 0.0·1.0은 0·1과 같다 (예: cfg_.warn < 0.0 검증) — B27
+                hits = [h for h in hits if _num(h) not in (0.0, 1.0)]
+            if hits:
+                problems.append(f"[{p['id']}] {p['reason']} (위치: {where}, '{hits[0]}')")
 
     # 2. 이름 대조 (LLM이 쓴 모든 빈칸의 문자열 리터럴)
     allowed = set(allowed_names)
     for key, code in slots.items():
         for lit in _STRING.findall(_strip_comments(code)):
+            if key == "TEST_CASES" and _TEST_PLACEHOLDER.match(lit):  # B30
+                continue
             if (_SENSOR_LIKE.match(lit) or _EQP_LIKE.match(lit) or _CHAMBER_LIKE.match(lit)) and lit not in allowed:
                 problems.append(f"[UNKNOWN_NAME] '{lit}'는 실제 데이터에 없는 이름이다 (위치: {key}). "
                                 f"쓸 수 있는 이름: {', '.join(sorted(allowed))}")

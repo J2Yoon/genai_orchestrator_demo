@@ -16,7 +16,7 @@
 | 2. DB agent (`agents/db_agent/`, :3701) | ✅ D0~D7 | `agents/db_agent/plan.md` |
 | **3. Main agent (`agents/main_agent/`, :3700)** | **M0~M4 ✅ (평가 24턴 통과) / M5~M7 남음** | `agents/main_agent/plan.md` |
 | **4. 분석 agent** | **A0~A7 ✅ + 차트(make_chart → 웹 SVG)**. 실제 agent가 :3702에서 동작(분석 mock 내림). 기준선: 원인 적중 10/10·판정 6/6, 엄격 통과 4/11(숫자 대조). 재평가 `analysis_a7_full_*` 실행 중 → 결과 확인 후 A8(Main 재평가) | `agents/analysis_agent/plan.md` |
-| **5. 코드 생성 agent** | **G0~G2 ✅** — 빌드·테스트·재생 약 4초, 실제 DB agent로 사실 수집 약 40초. **다음은 G3(요구 해석·코드 채우기 LLM + 고정 워크플로 조립)** (Main은 아직 codegen mock 사용) | `agents/codegen_agent/plan.md` |
+| **5. 코드 생성 agent** | **G0~G3 ✅** — 고정 워크플로 조립 완료(가짜 LLM으로 전체 경로 통과). **다음은 G4(실제 LLM으로 띄워 기준 점수)** — codegen mock(:3703)을 내리고 `python -m agents.codegen_agent` 기동 | `agents/codegen_agent/plan.md` |
 | 6. 통합 평가·스트리밍 | 미착수 | `plan.md` |
 
 테스트: `.venv\Scripts\python -m pytest -q` → 208개 통과.

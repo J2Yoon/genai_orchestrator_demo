@@ -1,0 +1,36 @@
+{
+  "label": "gd1_first",
+  "metrics": {
+    "pass_pct": 0.0,
+    "status": "0/1",
+    "build": null,
+    "tests": null,
+    "no_hallucination": null,
+    "thresholds": null,
+    "replay": null,
+    "first_try_build": null,
+    "avg_fix_attempts": null,
+    "latency_p50_s": 117.2,
+    "latency_max_s": 117.2
+  },
+  "rows": [
+    {
+      "id": "G-D1",
+      "kind": "interlock_from_analysis",
+      "rep": 0,
+      "trace_id": "eg-20261125_135945-G-D1-0",
+      "passed": false,
+      "checks": {
+        "status": false
+      },
+      "fails": [
+        "기대 ok, 실제 system: 코드를 4회 고쳤지만 검증을 통과하지 못했습니다. 마지막 오류: build 단계 실패:\n 'virtual void FdcInterlockTest_WarnAtBoundary_Test"
+      ],
+      "seconds": 117.2,
+      "fix_attempts": null,
+      "db_calls": 3,
+      "meta": null,
+      "result": "코드를 4회 고쳤지만 검증을 통과하지 못했습니다. 마지막 오류: build 단계 실패:\n 'virtual void FdcInterlockTest_WarnAtBoundary_Test::TestBody()':\nC:/Users/User/AppData/Local/Temp/fab_codegen/builds/eg-20261125_135945-G-D1-0-3/tests/fdc_interlock_test.cpp:45:63: error: 'const struct fab::sensors::SensorMeta' has no member named 'id'\n   45 |     auto s = make(\"ETCH-02\", \"CH-B\", fab::sensors::kRfReflPwr.id, 14.0);\n      |                                                               ^~\nC:/Users/User/AppData/Local/Temp/fab_codegen/builds/eg-20261125_135945-G-D1-0-3/tests/fdc_interlock_test.cpp: In member function 'virtual void FdcInterlockTest_HoldConsecutiveTrigger_Test::TestBody()':\nC:/Users/User/AppData/Local/Temp/fab_codegen/builds/eg-20261125_135945-G-D1-0-3/tests/fdc_interlock_test.cpp:52:68: error: 'const struct fab::sensors::SensorMeta' has no member named 'id'\n   52 |     auto s_hold = make(\"ETCH-02\", \"CH-B\", fab::sensors::kRfReflPwr.id, 16.0);\n      |                                                                    ^~\nC:/Users/User/AppData/Local/Temp/fab_codegen/builds/eg-20261125_135945-G-D1-0-3/tests/fdc_interlock_test.cpp: In member function 'virtual void FdcInterlockTest_HoldSingleHitNoTrigger_Test::TestBody()':\nC:/Users/User/AppData/Local/Temp/fab_codegen/builds/eg-20261125_135945-G-D1-0-3/tests/fdc_interlock_test.cpp:60:68: error: 'const struct fab::sensors::SensorMeta' has no member named 'id'\n   60 |     auto s_hold = make(\"ETCH-02\", \"CH-B\", fab::sensors::kRfReflPwr.id, 16.0);\n      |                                          "
+    }
+  ]
+}

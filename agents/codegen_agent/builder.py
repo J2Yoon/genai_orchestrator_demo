@@ -43,8 +43,19 @@ class BuildResult:
     work_dir: Path | None = None
 
     def error_text(self, limit: int = 3000) -> str:
+        """실패 단계의 출력. 빌드 실패면 컴파일러의 error 줄(+다음 2줄)만 — 긴 명령줄에 묻히지 않게 (LLM 수정용)."""
         bad = next((s for s in self.steps if not s.ok), None)
-        return (bad.output[-limit:] if bad else "")
+        if not bad:
+            return ""
+        if bad.name == "build":
+            lines = bad.output.splitlines()
+            picked: list[str] = []
+            for i, line in enumerate(lines):
+                if "error" in line.lower() and "g++" not in line.lower():
+                    picked += [re.sub(r"^.*?/(src|tests|include)/", r"\1/", line)] + lines[i + 1:i + 3]
+            if picked:
+                return "\n".join(dict.fromkeys(picked))[:limit]
+        return bad.output[-limit:]
 
 
 ONE_LINE_SLOTS = {"PURPOSE", "ANALYSIS_ID", "CLASS_DOC"}  # 템플릿에서 // 주석 안에 들어가는 빈칸

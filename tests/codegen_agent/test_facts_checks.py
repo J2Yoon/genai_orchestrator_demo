@@ -174,6 +174,19 @@ def test_forbidden_patterns(body, rule):
     assert not r.ok and any(rule in p for p in r.problems), r.text()
 
 
+def test_zero_and_one_decimals_allowed():  # B27: cfg_.warn < 0.0 검증이 '임계치 하드코딩'으로 막히던 문제
+    ok = run_check(CTOR_VALIDATION="if (cfg_.warn < 0.0 || cfg_.window < 1) { throw std::invalid_argument(\"x\"); }")
+    assert ok.ok, ok.text()
+    assert not run_check(CTOR_VALIDATION="if (cfg_.warn < 2.5) { throw std::invalid_argument(\"x\"); }").ok
+
+
+def test_array_size_and_test_placeholder_allowed():  # B30
+    body = "static const std::array<double, 5> v{}; double b[5]{}; (void)b; return v.size() ? Verdict::kOk : Verdict::kSkip;"
+    assert run_check(EVALUATE_BODY=body).ok, run_check(EVALUATE_BODY=body).text()
+    assert not run_check(EVALUATE_BODY="if (s.mean_val > 5) return Verdict::kWarn; return Verdict::kOk;").ok
+    assert run_check(TEST_CASES='TEST(X, Y) { make("ETCH-02", "CH-B", "UNKNOWN_SENSOR", 1.0); }').ok
+
+
 def test_allowed_small_literals_and_comments():
     body = "// 임계치 16.0은 cfg_.hold로 온다\nconst double v = s.mean_val * 1;\nreturn v >= cfg_.hold ? Verdict::kHold : Verdict::kOk;"
     assert run_check(EVALUATE_BODY=body).ok

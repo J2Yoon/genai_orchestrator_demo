@@ -13,9 +13,6 @@ __pycache__/
 # 런타임 산출물 (공유 저장소·로그) — 실행하면 다시 생긴다
 shared/
 
-# CSV에서 다시 만들 수 있는 DB (python mock_data/db/build_sqlite.py)
-mock_data/db/fab.db
-
 # C++ 빌드 산출물
 build/
 *.exe

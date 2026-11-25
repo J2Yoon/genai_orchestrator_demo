@@ -39,7 +39,10 @@ M4 완료(2026-11-25): Main 실제 LLM 기준 점수 79.2% → 수정 후 24턴 
   - DB agent D4~D7 수치는 `claude-haiku-5-5`로 측정(정확도 100%). Sonnet 4.6 재측정은 96%, 응답 p50 10.6초(약 1.8배 느림).
 - 순서: DB → **Main** → 분석 → codegen (Main을 분석보다 먼저).
 - 코드 생성 대상: C++17, GCC/Clang, CMake, GoogleTest. 실제 설비 통신 없음(`ISensorSource` + CSV).
-- git 사용 안 함. 화면은 CLI 대신 웹(`web/`)을 이미 만듦.
+- **git 사용 (2026-11-25부터)**: 원격 `https://github.com/J2Yoon/genai_orchestrator_demo.git`(비공개), 브랜치 `main`.
+  커밋 작성자는 저장소 로컬 설정 `J2Yoon <J2Yoon@users.noreply.github.com>`. `.env`·`.venv`·`shared/`는 `.gitignore`로 제외. `fab.db`(8.7MB)는 바로 실행할 수 있게 함께 올린다(사용자 요청).
+  push는 GitHub 브라우저 로그인이 필요하다(사용자가 직접). 한글 커밋 메시지는 파일로 넘긴다(`git commit -F 파일`).
+- 화면은 CLI 대신 웹(`web/`)을 이미 만듦.
 - 기간 없는 이력 조회 → 최근 7일 기본값 + `[가정]` 명시. "전체 기간"·"언제 ~했어?"는 기간 조건 없음.
 - RAG: 별도 agent 없이 분석·codegen이 각자 검색 툴 보유.
 - 기준일(오늘) 고정: 2026-11-24 (`FAB_TODAY`), 지난주 = 2026-11-16~22.

@@ -96,9 +96,37 @@ def write_replay_data(work: Path, fdc: pd.DataFrame, labels: pd.DataFrame) -> No
     labels[["wafer_id", "is_bad"]].astype({"is_bad": int}).to_csv(d / "labels.csv", index=False)
 
 
+def _registry_path() -> str:
+    """Windows 레지스트리의 사용자+시스템 PATH. 설치 직후 띄운 프로세스는 옛 PATH를 물려받아 cmake·g++를 못 찾을 수 있다."""
+    if os.name != "nt":
+        return ""
+    import winreg
+
+    parts = []
+    for root, key in ((winreg.HKEY_CURRENT_USER, "Environment"),
+                      (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")):
+        try:
+            with winreg.OpenKey(root, key) as k:
+                parts.append(os.path.expandvars(winreg.QueryValueEx(k, "Path")[0]))
+        except OSError:
+            continue
+    return os.pathsep.join(parts)
+
+
+def _path() -> str:
+    return os.pathsep.join(p for p in (os.environ.get("PATH", ""), _registry_path()) if p)
+
+
+def tool(name: str) -> str:
+    """cmake·ninja·g++의 실제 경로. 못 찾으면 이름 그대로(실행 시 '실행 파일 없음'으로 보고)."""
+    return shutil.which(name, path=_path()) or name
+
+
 def _env() -> dict[str, str]:
-    keep = ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATH", "PATHEXT", "COMSPEC")
-    return {k: os.environ[k] for k in keep if k in os.environ}
+    keep = ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC")
+    env = {k: os.environ[k] for k in keep if k in os.environ}
+    env["PATH"] = _path()  # g++·ninja가 서로를 찾을 수 있게
+    return env
 
 
 def _run(name: str, args: list[str], cwd: Path, timeout: int) -> StepResult:
@@ -126,9 +154,10 @@ def build_and_test(work: Path, module: str, with_replay: bool = True) -> BuildRe
     res = BuildResult(False, "configure", work_dir=work)
     build = work / "build"
     steps = [
-        ("configure", ["cmake", "-S", ".", "-B", "build", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
-                       "-DFAB_SANITIZE=OFF", f"-DCMAKE_PREFIX_PATH={gtest_prefix()}"], cfg.cmake_timeout),
-        ("build", ["cmake", "--build", "build"], cfg.build_timeout),
+        ("configure", [tool("cmake"), "-S", ".", "-B", "build", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+                       "-DFAB_SANITIZE=OFF", f"-DCMAKE_PREFIX_PATH={gtest_prefix()}",
+                       f"-DCMAKE_MAKE_PROGRAM={tool('ninja')}", f"-DCMAKE_CXX_COMPILER={tool('g++')}"], cfg.cmake_timeout),
+        ("build", [tool("cmake"), "--build", "build"], cfg.build_timeout),
     ]
     for name, args, to in steps:
         r = _run(name, args, work, to)

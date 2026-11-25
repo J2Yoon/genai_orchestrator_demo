@@ -20,10 +20,14 @@ patterns:
   - id: NO_INFINITE_LOOP
     regex: 'while\s*\(\s*(true|1)\s*\)|for\s*\(\s*;\s*;\s*\)'
     reason: "무한 루프 금지"
-  - id: NO_HARDCODED_SENSOR_IN_LOGIC
-    regex: '"(RF_\w+|CHAMBER_PRESS|ESC_TEMP|CF4_FLOW|HEATER_TEMP|SIH4_FLOW|DOWN_FORCE|PAD_TEMP|SLURRY_FLOW)"'
-    scope: llm_filled_only
-    reason: "로직 내 센서명 하드코딩 금지 -> config 또는 sensors.generated.hpp 사용"
+  - id: NO_HARDCODED_NAME_IN_LOGIC
+    regex: '"[A-Z][A-Z0-9]*(_[A-Z0-9]+)+"|"[A-Z]+-\d{2}"|"CH-[A-Z]"'
+    scope: logic_slots   # EVALUATE_BODY, CTOR_VALIDATION, EXTRA_* (테스트는 이름을 써도 되며, 이름 대조 검사가 따로 본다)
+    reason: "로직에 센서·설비·챔버 이름 하드코딩 금지 -> cfg_ 또는 sensors.generated.hpp 상수 사용"
+  - id: NO_THRESHOLD_LITERAL_IN_LOGIC
+    regex: '(?<![\w.])\d+\.\d+|(?<![\w.])(?:[2-9]|\d{2,})(?![\w.])'
+    scope: logic_slots
+    reason: "로직에 임계치 숫자 하드코딩 금지 -> cfg_.warn / cfg_.hold / cfg_.window 사용 (0, 1은 허용)"
 
 clang_tidy_checks: "bugprone-*,cppcoreguidelines-*,-cppcoreguidelines-avoid-magic-numbers,performance-*"
 compile_flags: "-std=c++17 -Wall -Wextra -Werror"

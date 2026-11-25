@@ -90,7 +90,9 @@ def _execute(tool_name: str, sql: str, params: dict | None = None) -> str:
                     "값이 틀렸으면 고쳐서 한 번 더 실행하라. 값이 맞다면 0건이 답이다.")
         return "결과 0건 (조건값 확인 완료). 0건이 답이다."
     cols = ", ".join(map(str, r.df.columns))
-    more = f" (앞 {SAMPLE_ROWS_FOR_LLM}행만 표시)" if len(r.df) > SAMPLE_ROWS_FOR_LLM else ""
+    more = (f" (여기에는 앞 {SAMPLE_ROWS_FOR_LLM}행만 보이지만 **{len(r.df)}행 전체가 자동으로 전달된다** — "
+            "나머지를 보려고 LIMIT/OFFSET으로 나눠 다시 조회하지 말 것. 마지막 성공 쿼리가 답이 된다)") \
+        if len(r.df) > SAMPLE_ROWS_FOR_LLM else ""
     return f"성공: {len(r.df)}행, 컬럼: {cols}{more}\n{_sample(r.df)}"
 
 

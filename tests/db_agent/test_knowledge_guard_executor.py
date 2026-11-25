@@ -103,6 +103,11 @@ def test_limit_injection():
     assert r.ok and r.sql.upper().endswith("LIMIT 101")
 
 
+def test_offset_paging_rejected():
+    r = guard("SELECT eqp_id FROM equipment ORDER BY eqp_id LIMIT 15 OFFSET 10")
+    assert not r.ok and r.kind == "syntax" and "OFFSET" in r.message and "전체가 자동으로 전달" in r.message
+
+
 def test_cte_names_allowed():
     assert guard("WITH w AS (SELECT * FROM wafer) SELECT COUNT(*) FROM w").ok
 

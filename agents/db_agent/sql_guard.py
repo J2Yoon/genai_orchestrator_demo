@@ -96,6 +96,12 @@ def check_sql(sql: str, allowed_tables: set[str], sensitive_columns: set[str], m
         if str(f.name).lower() in _FORBIDDEN_FUNCS:
             return _fail("safety", f"허용되지 않는 함수입니다: {f.name}")
 
+    # OFFSET 페이지 나누기 금지: 결과 전체가 자동으로 전달되는데, 페이지를 넘기면 '마지막 성공 쿼리 = 답' 규칙 때문에
+    # 마지막 페이지만 답이 된다 (2026-11-25 codegen 연동 중 발견: 설비 15행 중 5행만 반환)
+    if isinstance(root, exp.Select) and root.args.get("offset") is not None:
+        return _fail("syntax", "OFFSET으로 나눠 조회하지 말 것. 결과는 행 수와 상관없이 전체가 자동으로 전달된다. "
+                               "OFFSET을 빼고 한 번에 조회하라.")
+
     sens = {c.lower() for c in sensitive_columns}
     if sens:
         for c in root.find_all(exp.Column):

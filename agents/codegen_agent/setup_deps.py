@@ -39,11 +39,14 @@ def main() -> None:
             z.extractall(work)
     build = work / "build"
     shutil.rmtree(build, ignore_errors=True)
-    run = lambda *args: subprocess.run(list(args), check=True)  # noqa: E731
-    run("cmake", "-S", str(src), "-B", str(build), "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
-        "-DBUILD_GMOCK=OFF", "-Dgtest_force_shared_crt=ON", f"-DCMAKE_INSTALL_PREFIX={gtest_prefix()}")
-    run("cmake", "--build", str(build))
-    run("cmake", "--install", str(build))
+    from agents.codegen_agent.builder import _env, tool  # cmake·ninja·g++ 경로를 레지스트리 PATH까지 찾아서
+
+    run = lambda *args: subprocess.run(list(args), check=True, env=_env())  # noqa: E731
+    run(tool("cmake"), "-S", str(src), "-B", str(build), "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+        "-DBUILD_GMOCK=OFF", "-Dgtest_force_shared_crt=ON", f"-DCMAKE_INSTALL_PREFIX={gtest_prefix()}",
+        f"-DCMAKE_MAKE_PROGRAM={tool('ninja')}", f"-DCMAKE_CXX_COMPILER={tool('g++')}")
+    run(tool("cmake"), "--build", str(build))
+    run(tool("cmake"), "--install", str(build))
     print(f"완료: {gtest_prefix()}" if is_ready() else "실패: GTestConfig.cmake 없음")
     sys.exit(0 if is_ready() else 1)
 

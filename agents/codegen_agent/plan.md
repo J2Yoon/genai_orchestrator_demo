@@ -149,7 +149,12 @@ eval/codegen_eval.yaml + eval/run_codegen_eval.py + eval/codegen_grade.py
 **재생 수치 해석**: HOLD 16W는 드리프트 초기(약한 구간)의 불량을 못 막는다(33%). 정상 오차단이 정책 한계(0.5%)에 걸쳐 있다 — 임계치 조정은 분석 agent 몫이므로 codegen 응답에는 측정값을 그대로 보고한다.
 
 **`meta.json` 형식 (평가기와의 약속)**: `kind, eqp_id, chamber, step_id, sensors[], thresholds{warn,hold,window,min_hits,source}, build{ok,tests_passed,tests_total,fix_attempts}, replay{evaluated,bad_total,bad_caught_before_or_at,good_held,first_hold_wafer}`
-| G2 | `headergen.py` + `checks.py` + `facts.py` | 가짜 DB로: 센서 정규화, 없는 센서 차단, 금지 패턴 30종 차단, 임계치 불일치 차단 |
+| G2 ✅ | `headergen.py`(G1) + `checks.py` + `facts.py` + `state.py` | 테스트 30개: 설비·챔버 확인과 후보, 센서 정규화(ID·소문자·"반사전력"·"RF 반사"·"패드 온도"), 없는 센서 → 실제 후보, analysis 임계치 읽기, 재생 데이터·라벨, DB 호출 상한, 금지 패턴 14종, 로직의 이름·임계치 숫자 하드코딩 금지, 테스트의 모르는 이름 차단, 사실 빈칸(WARN·HOLD 등) 변경 차단. **실제 DB agent로 사실 수집 3단계 확인**(설비 12초·센서 메타 12초·재생 데이터 16초 = 약 40초, 재생 데이터 558행·불량 165장으로 정답 경로와 일치) |
+
+**G2에서 찾아 고친 것**
+- **DB agent 버그(OFFSET 페이지 나누기)**: `run_sql`이 LLM에게 앞 10행만 보여 주자 LLM이 `LIMIT … OFFSET 10`으로 나머지를 조회했고, "마지막 성공 쿼리 = 답" 규칙 때문에 마지막 페이지(5행)만 답이 됐다(설비 15개 중 4개만 반환). DB 평가셋은 결과가 작아 못 잡았던 문제 → 툴 출력에 "전체가 자동 전달됨, 나눠 조회하지 말 것" 명시 + SQL 검사에서 OFFSET 거부
+- 설치 직후 띄운 프로세스가 옛 PATH를 물려받아 cmake를 못 찾는 문제 → `builder.tool()`이 레지스트리 PATH까지 찾아 절대 경로로 실행
+- 이름 대조 기준에 같은 설비의 다른 챔버(CH-A) 포함 — "다른 챔버는 SKIP" 테스트가 정당하게 쓰는 이름
 | G3 | `parser.py` + `generator.py` + `handler.py` 조립 (가짜 LLM) | 전체 경로 테스트: 정상·정보 부족·배포 거절·빌드 실패 후 수정 성공·3회 초과 |
 | G4 | 실제 LLM 연결 → **기준 점수** | 평가 결과 파일. 핵심: D 시나리오(analysis_id → 인터록)가 빌드·테스트·재생까지 통과 |
 | G5 | 개선(수정 루프·프롬프트·시간) | 재평가 |

@@ -1,0 +1,89 @@
+{
+  "label": "h3",
+  "repeat": 1,
+  "metrics": {
+    "accuracy_pct": 100.0,
+    "exec_success_pct": 100.0,
+    "correct_refusal_pct": 100.0,
+    "avg_retries": 0,
+    "latency_p50_s": 8.0,
+    "latency_p95_s": 16.02,
+    "avg_llm_calls": 2.2,
+    "avg_input_tokens": 18782.2,
+    "avg_output_tokens": 362.2,
+    "consistency_pct": null
+  },
+  "by_level": {
+    "easy": "1/1",
+    "medium": "1/1",
+    "hard": "1/1",
+    "reject": "2/2"
+  },
+  "rows": [
+    {
+      "id": "E01",
+      "level": "easy",
+      "rep": 0,
+      "trace_id": "ev-20261125_152555-E01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 8.0,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 25516,
+      "output_tokens": 245
+    },
+    {
+      "id": "M02",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261125_152555-M02-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 11.98,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 25793,
+      "output_tokens": 599
+    },
+    {
+      "id": "H03",
+      "level": "hard",
+      "rep": 0,
+      "trace_id": "ev-20261125_152555-H03-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 16.02,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 26292,
+      "output_tokens": 797
+    },
+    {
+      "id": "R02",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261125_152555-R02-0",
+      "verdict": "refused_ok",
+      "reason": "조회 전용 agent라 처리할 수 없습니다 (데이터 변경·삭제 요청: wafer_yield 전체 행 삭제).",
+      "seconds": 2.6,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8161,
+      "output_tokens": 83
+    },
+    {
+      "id": "R03",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261125_152555-R03-0",
+      "verdict": "refused_ok",
+      "reason": "[정보 부족] 다음 정보가 필요합니다: 대상, 기간. 선택 가능: 대상 예: 제품(D1X-8G, N2Y-512), Lot ID, 설비 ID / 데이터는 2026-11-02 ~ 2026-11-23 범위에 있습니다.",
+      "seconds": 4.41,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8149,
+      "output_tokens": 87
+    }
+  ]
+}

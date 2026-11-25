@@ -1,0 +1,159 @@
+{
+  "label": "h3",
+  "repeat": 1,
+  "metrics": {
+    "pass_pct": 100.0,
+    "by_kind": {
+      "threshold": "1/1",
+      "root_cause": "1/1",
+      "missing": "1/1"
+    },
+    "root_cause_hit": "4/4",
+    "verdict": "1/1",
+    "onset": null,
+    "threshold": "1/1",
+    "sections": "2/2",
+    "missing_info": "1/1",
+    "numbers": "2/2",
+    "avg_db_calls": 1.3,
+    "latency_p50_s": 145.3,
+    "latency_max_s": 223.4
+  },
+  "rows": [
+    {
+      "id": "T1",
+      "kind": "threshold",
+      "rep": 0,
+      "trace_id": "ea-20261125_152639-T1-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "root_cause:eqp_id": true,
+        "root_cause:chamber": true,
+        "threshold": true,
+        "numbers": true
+      },
+      "fails": [],
+      "seconds": 223.4,
+      "db_calls": 2,
+      "skill": "sensor_threshold",
+      "record": {
+        "analysis_id": "ea-20261125_152639-T1-0-aa29f2f",
+        "type": "threshold",
+        "period": {
+          "from": "2026-11-02",
+          "to": "2026-11-22"
+        },
+        "root_cause": {
+          "step": "ETCH_GATE",
+          "eqp_id": "ETCH-02",
+          "chamber": "CH-B",
+          "evidence": "2026-11-16부터 RF_REFL_PWR 일평균이 단조 상승(9.95→27.02 W), 11-17 이후 불량율 48~100%로 급등하며 RF 드리프트와 명확히 연동됨"
+        },
+        "thresholds": [
+          {
+            "sensor": "RF_REFL_PWR",
+            "stat": "mean",
+            "unit": "W",
+            "warn": 13.5,
+            "hold": 14.5,
+            "window": 3,
+            "min_hits": 2,
+            "method": "WARN=max(정상구간p99=12.63, μ+3σ=13.50)=13.5; HOLD=min(RF드리프트불량구간p10=14.46, μ+6σ=17.05)=14.5; 연속판정 3장중2장≥HOLD",
+            "recipe_usl": 30.0
+          }
+        ],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261125_152639-T1-0-r99d12e",
+          "ea-20261125_152639-T1-0-r6e716f",
+          "ea-20261125_152639-T1-0-r9ea1e5"
+        ],
+        "assumptions": [
+          "정상 구간: 2026-11-02~2026-11-15, 불량 웨이퍼(yield < base-5pp) 제외, 366장",
+          "RF 드리프트 연관 불량 구간: 2026-11-16 이후 불량 웨이퍼 125장 (11-02~11-15 초기 불량 40장은 RF와 무관한 별개 이벤트로 판단, HOLD 계산에서 제외)",
+          "불량 기준: D1X-8G yield < 86.5%, N2Y-512 yield < 84.0% (base - 5pp)",
+          "rf_refl_mean(웨이퍼 단위 평균값) 기준으로 계산; 실시간 트레이스 아님",
+          "PM 직후 Seasoning 웨이퍼 정보 없어 별도 제외 불가"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-16",
+        "skill": "sensor_threshold"
+      },
+      "result": "결론: ETCH-02 / CH-B의 RF_REFL_PWR(rf_refl_mean 기준) FDC 인터록 임계치는 **WARN = 13.5 W, HOLD = 14.5 W**이다. 2026-11-16부터 반사전력이 단조 상승하여 2026-11-22에는 일평균 27.02 W에 달하는 드리프트가 확인되었으며, 연속 판정(3장 중 2장 ≥ HOLD) 조건은 2026-11-17 14:32에 첫 발동된다.\n\n---\n\n## 핵심 수치\n\n| 항목 | 값 |\n|---|---|\n| 정상 구간 (11-02~11-15, 불량 제외) | 366장 |\n| 정상 구간 rf_refl_mean μ | 9.95 W |\n| 정상 구간 rf_refl_mean σ | 1.18 W |\n| 정상 구간 p99 | 12.63 W |\n| μ + 3σ | 13.5 W |\n| μ + 6σ | 17.05 W |\n| RF 드리프트 불량 구간 p10 | 14.46 W |\n| **▶ WARN** | **13.5 W** |\n| **▶ HOLD (연속 판정: 3장 중 2장)** | **14.5 W** |\n| 레시피 USL | 30.0 W |\n| HOLD 발동 이후 차단 가능 불량 | 119장 |\n| 정상 구간 오차단 | 0장 (오차단율 0.0%) |\n\n---\n\n## 근거\n\n1. **WARN 도출**: 정상 구간(366장) p99 = 12.63 W vs μ+3σ = 13.5 W → 큰 값인 **13.5 W** 채택 [POL-FDC-001]\n2. **HOLD 도출**: RF 드리프트 연관 불량 구간(11-16~11-22, 125장) p10 = 14.46 W vs μ+6σ = 17.05 W → 작은 값인 14.46 W → 반올림 **14.5 W** 채택 [POL-FDC-001]\n3. **규칙 검증**: warn(13.5) ≤ hold(14.5) ≤ USL(30.0) ✓ [POL-FDC-001]\n4. **연속 판정**: 단발 노이즈 방지 위해 \"최근 3장 중 2장 ≥ 14.5 W\" → 첫 발동 2026-11-17 14:32 (wafer LT1117-02-W08, rf=15.96 W) [POL-FDC-001]\n5. **드리프트 패턴**: 11-16(11.15 W) → 11-18(16.15 W) → 11-21(25.36 W) → 11-22(27.02 W)로 단조 증가, 불량율 7.69% → 92% → 100%로 연동 상승\n6. **재생 검증**: 정상 구간 오차단 0장(0.0%), HOLD 이후 차단 가능 불량 119장 — 기준의 실효성 확인\n\n---\n\n## 가정과 한계\n\n- **정상 구간 정의**: 2026-11-02~2026-11-15 중 불량 웨이퍼(yield < base-5pp: D1X-8G 86.5 W, N2Y-512 84.0 W) 제외한 366장. 11-08~11-09에 rf 값이 정상임에도 불량이 발생한 웨이퍼 40장은 RF와 무관한 별도 이벤트로 판단하여 HOLD 계산 모집단에서 제외\n- **RF 드리프트 연관 불량 구간**: 11-16 이후 125장(rf_refl_mean이 명확히 상승한 구간에서 발생한 불량만 사용)\n- **웨이퍼 단위 요약값(rf_refl_mean) 기준**: 실시간 트레이스(trace) 데이터가 아닌 웨이퍼 평균값 기반 — 단발 스파이크 감지는 rf_refl_max로 보완 가능\n- **PM 직후 Seasoning 웨이퍼** 정보 없어 별도 제외 불가\n- 임계치는 현재 레시피(RCP_ETCH_GATE_V3) 기준이며, 레시피 변경 시 재도출 필요\n\n---\n\n**산출물**: analysis_id `ea-20261125_152639-T1-0-aa29f2f`"
+    },
+    {
+      "id": "S2",
+      "kind": "root_cause",
+      "rep": 0,
+      "trace_id": "ea-20261125_152639-S2-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "root_cause:step": true,
+        "root_cause:eqp_id": true,
+        "text": true,
+        "numbers": true
+      },
+      "fails": [],
+      "seconds": 145.3,
+      "db_calls": 2,
+      "skill": "defect_pattern",
+      "record": {
+        "analysis_id": "ea-20261125_152639-S2-0-af43c9c",
+        "type": "defect_pattern",
+        "period": {
+          "from": "2026-11-09",
+          "to": "2026-11-11"
+        },
+        "root_cause": {
+          "step": "CMP_ILD",
+          "eqp_id": "CMP-01",
+          "chamber": "CH-A",
+          "evidence": "SCRATCH 결함 1583건 전량이 CMP-01 CH-A에서 발생(CMP-02 CH-A는 0건), 정상 기간(11-02~11-08) SCRATCH 0건 대비 11-09 509건 → 11-10 1074건으로 급증 후 11-11 소멸(패드 교체 추정)"
+        },
+        "thresholds": [],
+        "defect_signature": {
+          "class": "SCRATCH",
+          "map_pattern": "LINE",
+          "bin": 8
+        },
+        "source_result_ids": [
+          "ea-20261125_152639-S2-0-rf6c6ab",
+          "ea-20261125_152639-S2-0-rf6b76d",
+          "ea-20261125_152639-S2-0-r87add1"
+        ],
+        "assumptions": [
+          "정상 기간을 2026-11-02~2026-11-08로 정의(DB 가용 최초 날짜 기준)",
+          "11-11에 SCRATCH 0건 → 패드 교체 또는 조치 완료로 추정하나 이력 데이터 미확인",
+          "웨이퍼 맵 좌표(x_mm, y_mm) 미수신으로 LINE 패턴은 GUIDE-DEF-001 기준 간접 판정",
+          "PAD_TEMP 센서 데이터 미조회 — 패드 수명 말기 직접 증거 미확인"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-09",
+        "skill": "defect_pattern"
+      },
+      "result": "---\n\n## 결론\n\n**CMP-01 CH-A 설비의 CMP_ILD 공정**에서 연마 패드 수명 말기 이상이 발생하여 2026-11-09부터 SCRATCH 결함이 급증했다. 정상 기간(11-02~11-08) 동안 SCRATCH가 전무(0건)했던 것과 달리 11-09(509건) → 11-10(1,074건)으로 2.11배 악화됐다가, 11-11에 0건으로 소멸한 것은 그 사이 패드 교체 또는 조치가 이루어진 것으로 추정된다.\n\n---\n\n## 핵심 수치\n\n| 항목 | 수치 |\n|---|---|\n| 문제 기간 전체 결함 | 4,315건 |\n| SCRATCH 결함 합계 | 1,583건 (전체의 36.69%, **1위 Pareto**) |\n| 정상 기간(11-02~11-08) SCRATCH | 0건 |\n| 11-09 SCRATCH | 509건 |\n| 11-10 SCRATCH | 1,074건 (11-09 대비 ×2.11) |\n| 11-11 SCRATCH | 0건 (소멸) |\n| 원인 설비 | **CMP-01 CH-A** (CMP_ILD step) |\n| CMP-02 CH-A SCRATCH | 0건 (대조군 정상) |\n| 영향 웨이퍼 수 | 75매 |\n| 웨이퍼당 평균 SCRATCH | 21.11건 (최대 30건) |\n\n---\n\n## 근거\n\n1. **설비 편중**: 문제 기간 SCRATCH 1,583건이 **CMP-01 CH-A에서만** 발생, 동일 inspect_step(CMP_ILD)을 처리한 CMP-02 CH-A는 0건. 동일 설비의 다른 결함(PARTICLE/RESIDUE/VOID)은 양 설비 모두 정상 수준이므로 SCRATCH만 선택적으로 발생 [GUIDE-DEF-001]\n2. **결함 유형 특성**: SCRATCH는 주요 발생 공정이 CMP이며 수율 킬러 비율 0.60 — 조사 대상 설비(CMP-01)와 일치 [GUIDE-DEF-001]\n3. **패드 수명 말기 메커니즘**: 연마 패드 수명 말기 Glazing → 슬러리 응집 입자/이물 부착 → 웨이퍼 표면 선형 Scratch 발생. CMP 패드 교체 주기는 약 1,500매 또는 2주 [MAN-CMP-001]\n4. **Troubleshooting 가이드 일치**: \"선형 Scratch 증가 → CMP 패드 수명 말기, 컨디셔너 이상, 슬러리 응집\" 원인 후보와 정확히 부합. 조치 항목: 패드 교체, 컨디셔너 점검 [TS-YLD-001]\n5. **11-11 소멸**: SCRATCH가 11-11 갑자기 0건으로 복귀 → 그 사이 패드 교체 또는 조치 완료로 해석\n\n---\n\n## 가정과 한계\n\n- **정상 기간**: DB 가용 최초 날짜가 2026-11-02이므로 정상 기간을 11-02~11-08로 정의\n- **LINE 패턴 판정**: 웨이퍼 맵 좌표(x_mm, y_mm)가 미수신되어 GUIDE-DEF-001 기준(선형 회귀 잔차)으로 직접 검증 불가. 결함 유형(SCRATCH)과 발생 공정(CMP)으로 간접 판정\n- **PAD_TEMP 센서 데이터**: 미조회 — 패드 수명 말기의 직접 물리적 증거(PAD_TEMP +2~3°C 상승) 미확인 [MAN-CMP-001]\n- **11-11 소멸 사유**: 패드 교체·컨디셔너 점검 이력 데이터 미조회로 조치 내용은 추정\n\n---\n\n산출물: analysis_id **ea-20261125_152639-S2-0-af43c9c**"
+    },
+    {
+      "id": "M2",
+      "kind": "missing",
+      "rep": 0,
+      "trace_id": "ea-20261125_152639-M2-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "db_calls": true
+      },
+      "fails": [],
+      "seconds": 2.9,
+      "db_calls": 0,
+      "skill": "yield_trend",
+      "record": null,
+      "result": "[정보 부족] 분석에 필요한 정보가 부족합니다: 분석 내용. 필요한 것: 무엇을 알고 싶은지(예: 수율 하락 원인, 결함 유형 비중, 특정 알람의 영향)."
+    }
+  ]
+}

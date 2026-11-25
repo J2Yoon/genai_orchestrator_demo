@@ -20,6 +20,7 @@ from contracts import store
 from contracts.client import call_agent
 from contracts.config import get_settings
 from contracts.schemas import AgentResponse
+from contracts.tool_hooks import guarded_run
 
 _CSV = re.compile(r"```csv\s*\n(.*?)```", re.S)
 # 저수율 판정 기준선 (mock_data/rag_docs/yield_analysis_sop.md: 제품 기준선 대비 -5%p)
@@ -70,7 +71,10 @@ def ask_db(task: str) -> AgentResponse:
         raise FactsError("system", f"DB 호출 상한({cfg.db_call_limit}회)을 넘었습니다.")
     s.db_calls += 1
     s.db_tasks.append(task)
-    return call_agent("db", task)
+    ran, out = guarded_run("codegen", "db_call", {"task": task}, lambda: call_agent("db", task))  # 권한 확인 + 감사 로그
+    if not ran:
+        raise FactsError("not_allowed", f"[권한 없음] {out}")
+    return out
 
 
 def frame(resp: AgentResponse) -> pd.DataFrame:

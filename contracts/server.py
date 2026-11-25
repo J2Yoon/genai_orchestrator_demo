@@ -17,6 +17,7 @@ from contracts.config import get_settings
 from contracts.context import request_context
 from contracts.log_utils import log_event
 from contracts.schemas import CONTRACT_VERSION, MAX_DEPTH, AgentRequest, AgentResponse
+from contracts.tool_hooks import DENIED_MESSAGE, agent_blocked, audit, track_denials
 
 Handler = Callable[[AgentRequest], AgentResponse]
 
@@ -33,12 +34,20 @@ def make_app(agent: str, handler: Handler) -> FastAPI:
         if req.depth > MAX_DEPTH:
             return AgentResponse.fail(f"호출 깊이 초과 (depth={req.depth} > {MAX_DEPTH})", kind="not_allowed")
         started = time.perf_counter()
-        with request_context(req.trace_id, req.depth, agent, req.user):
-            try:
-                resp = handler(req)
-            except Exception as e:  # noqa: BLE001 - 계약상 모든 내부 실패는 응답으로
-                log_event(agent, "exception", trace_id=req.trace_id, depth=req.depth, tb=traceback.format_exc())
-                resp = AgentResponse.fail(f"{agent} agent 내부 오류: {type(e).__name__}: {e}")
+        dept = req.user.dept if req.user else None
+        with request_context(req.trace_id, req.depth, agent, req.user), track_denials() as denied:
+            if agent_blocked(dept, agent):  # 이 부서는 이 agent를 아예 못 쓴다 → LLM 부르기 전에 거절
+                audit({"agent": agent, "tool": "*", "trace_id": req.trace_id, "user_id": getattr(req.user, "user_id", None),
+                       "dept": dept, "decision": "deny", "rule": "dept:agent-blocked", "reason": "요청 입구에서 거절"})
+                resp = AgentResponse.fail(DENIED_MESSAGE, kind="not_allowed")
+            else:
+                try:
+                    resp = handler(req)
+                except Exception as e:  # noqa: BLE001 - 계약상 모든 내부 실패는 응답으로
+                    log_event(agent, "exception", trace_id=req.trace_id, depth=req.depth, tb=traceback.format_exc())
+                    resp = AgentResponse.fail(f"{agent} agent 내부 오류: {type(e).__name__}: {e}")
+                if denied and resp.status != "ok":  # 실행 중 거부 때문에 실패 → LLM 문장 대신 정해진 not_allowed
+                    resp = AgentResponse.fail(DENIED_MESSAGE, kind="not_allowed")
         elapsed = round((time.perf_counter() - started) * 1000)
         fields = dict(trace_id=req.trace_id, depth=req.depth, elapsed_ms=elapsed, status=resp.status, error_kind=resp.error_kind)
         if resp.status == "error" and resp.error_kind != "missing_info":

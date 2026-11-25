@@ -7,6 +7,8 @@
 판정 순서: deny 규칙에 맞으면 거부 → allow 규칙에 맞으면 허용 → 아니면 default.
 설정에 없는 agent는 default를 따른다. 설정 파일은 수정 시각이 바뀌면 다시 읽는다.
 """
+import contextlib
+import contextvars
 import fnmatch
 import json
 import os
@@ -107,6 +109,35 @@ def check_department(dept: str | None, agent: str, tool: str, args: Any = None, 
     return Decision(False, "dept:not-allowed", f"{who}에는 '{agent}' agent의 '{tool}' 도구 권한이 없다.")
 
 
+def agent_blocked(dept: str | None, agent: str, settings: dict | None = None) -> bool:
+    """이 부서가 이 agent의 도구를 하나도 쓸 수 없나 — 요청 입구에서 LLM을 부르기 전에 거절하는 데 쓴다.
+    인자 패턴이 붙은 규칙은 '일부 허용'으로 보고 막지 않는다(판단은 도구 실행 때)."""
+    deps = (settings or load_settings()).get("departments", {})
+    conf = deps.get(dept or ANONYMOUS)
+    if not isinstance(conf, dict):
+        return str(deps.get("default", "deny")).lower() != "allow"
+    for rule in conf.get("deny", []):
+        a, _, rest = rule.partition(":")
+        if fnmatch.fnmatchcase(agent, a) and rest in ("", "*"):
+            return True
+    return not any(fnmatch.fnmatchcase(agent, r.partition(":")[0]) for r in conf.get("allow", []))
+
+
+DENIED_MESSAGE = "현재 부서 권한으로는 이 기능을 사용할 수 없습니다. 권한이 필요하면 시스템 관리자에게 문의해 주세요."
+
+# 이번 요청에서 거부된 도구 (server.py가 응답을 not_allowed로 정리하는 데 쓴다)
+_denials: "contextvars.ContextVar[list | None]" = contextvars.ContextVar("tool_denials", default=None)
+
+
+@contextlib.contextmanager
+def track_denials():
+    token = _denials.set([])
+    try:
+        yield _denials.get()
+    finally:
+        _denials.reset(token)
+
+
 def authorize(agent: str, tool: str, args: Any = None, user: Any = None, settings: dict | None = None) -> Decision:
     """부서 규칙과 agent 규칙을 둘 다 통과해야 허용. user는 UserInfo(또는 dept 속성이 있는 것) 또는 None."""
     s = settings or load_settings()
@@ -187,6 +218,9 @@ def guarded_run(agent: str, tool: str, args: Any, run):
     d = authorize(agent, tool, args, user)
     if not d.allowed:
         audit({**base, "decision": "deny", "rule": d.rule, "reason": d.reason})
+        denied = _denials.get()
+        if denied is not None:
+            denied.append({"tool": tool, "rule": d.rule})
         return False, d.reason
     t0 = time.perf_counter()
     try:

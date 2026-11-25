@@ -17,6 +17,7 @@ import pandas as pd
 from agents.codegen_agent.settings import get_codegen_settings
 from agents.codegen_agent.setup_deps import gtest_prefix, is_ready
 from contracts.config import get_settings
+from contracts.tool_hooks import guarded_run
 
 TEMPLATES = get_settings().mock_data_dir / "codegen_templates"
 RAG_CODE = get_settings().mock_data_dir / "rag_code"
@@ -30,6 +31,11 @@ class StepResult:
     ok: bool
     seconds: float
     output: str = ""
+    denied: bool = False  # 권한 hook이 막음 (코드를 고쳐도 소용없다 → 수정 루프 중단)
+
+    @property
+    def status(self) -> str:  # 감사 로그의 outcome(ok/error)용
+        return "ok" if self.ok else "error"
 
 
 @dataclass
@@ -140,7 +146,17 @@ def _env() -> dict[str, str]:
     return env
 
 
+HOOK_TOOL = {"configure": "build", "build": "build", "test": "test", "replay": "replay"}  # 단계 → 권한 설정의 도구 이름
+
+
 def _run(name: str, args: list[str], cwd: Path, timeout: int) -> StepResult:
+    """단계 실행 한 번 — 실행 전 권한 확인과 감사 로그(contracts.tool_hooks)를 거친다."""
+    hook_args = {"step": name, "cmd": " ".join([Path(args[0]).name, *args[1:]]), "cwd": cwd.name}
+    ran, out = guarded_run("codegen", HOOK_TOOL.get(name, name), hook_args, lambda: _exec(name, args, cwd, timeout))
+    return out if ran else StepResult(name, False, 0.0, f"[권한 없음] {out}", denied=True)
+
+
+def _exec(name: str, args: list[str], cwd: Path, timeout: int) -> StepResult:
     t0 = time.perf_counter()
     try:
         p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -174,7 +190,7 @@ def build_and_test(work: Path, module: str, with_replay: bool = True) -> BuildRe
         r = _run(name, args, work, to)
         res.steps.append(r)
         if not r.ok:
-            res.stage = name
+            res.stage = "denied" if r.denied else name
             return res
 
     r = _run("test", [str(build / f"{module}_test.exe")], work, cfg.run_timeout)
@@ -183,14 +199,14 @@ def build_and_test(work: Path, module: str, with_replay: bool = True) -> BuildRe
     res.tests_passed = int(m_pass.group(1)) if m_pass else 0
     res.tests_total = int(m_total.group(1)) if m_total else 0
     if not r.ok:
-        res.stage = "test"
+        res.stage = "denied" if r.denied else "test"
         return res
 
     if with_replay:
         r = _run("replay", [str(build / f"{module}_replay.exe"), "data/fdc.csv", "data/labels.csv"], work, cfg.run_timeout)
         res.steps.append(r)
         if not r.ok:
-            res.stage = "replay"
+            res.stage = "denied" if r.denied else "replay"
             return res
         try:
             res.replay = json.loads(r.output.strip().splitlines()[-1])

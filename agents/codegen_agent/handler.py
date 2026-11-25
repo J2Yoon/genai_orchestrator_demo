@@ -173,6 +173,8 @@ def _generate_and_verify(req: AgentRequest, f: fx.Facts, cfg, generator_model=No
                   seconds={x.name: x.seconds for x in res.steps})
         if res.ok:
             break
+        if res.stage == "denied":  # 권한 문제는 코드를 고쳐도 안 풀린다 → LLM 수정 루프로 보내지 않음
+            raise fx.FactsError("not_allowed", res.error_text())
         errors.append(f"{res.stage} 단계 실패:\n{res.error_text(2500)}")
         s.fix_attempts = attempt + 1
 

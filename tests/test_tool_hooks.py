@@ -146,6 +146,53 @@ def test_long_args_truncated(audit_file):
     assert "…(+" in _lines(audit_file)[-1]["args"]
 
 
+def test_agent_blocked():
+    s = th.load_settings()
+    assert th.agent_blocked("인사", "db", s) and th.agent_blocked("인사", "analysis", s)
+    assert th.agent_blocked("회로설계", "codegen", s) and not th.agent_blocked("회로설계", "db", s)
+    assert not th.agent_blocked("공정설계", "codegen", s) and not th.agent_blocked(None, "db", s)
+    assert th.agent_blocked("영업", "db", s)  # 목록에 없는 부서
+    partial = {"departments": {"d": {"allow": ["db:*"], "deny": ["db:run_sql:*DELETE*"]}}}
+    assert not th.agent_blocked("d", "db", partial)  # 인자 패턴 금지는 '일부'라 입구에서 막지 않음
+
+
+def _app_client(handler):
+    from fastapi.testclient import TestClient
+
+    from contracts.server import make_app
+    return TestClient(make_app("db", handler))
+
+
+def _invoke(client, dept):
+    body = {"task": "t", "trace_id": "tr-srv", "depth": 1}
+    if dept:
+        body["user"] = {"user_id": "u", "dept": dept}
+    return client.post("/v1/invoke", json=body).json()
+
+
+def test_server_blocks_at_entry_without_calling_handler():
+    from contracts.schemas import AgentResponse
+
+    called = []
+    c = _app_client(lambda req: called.append(1) or AgentResponse.ok("x"))  # 불리면 안 된다
+    r = _invoke(c, "인사")
+    assert (r["status"], r["error_kind"], r["error"]) == ("error", "not_allowed", th.DENIED_MESSAGE) and not called
+
+
+def test_server_normalizes_mid_run_denial():
+    from contracts.schemas import AgentResponse
+
+    def handler(req):  # LLM이 거부를 '정보 부족' 문장으로 바꿔 답한 상황
+        ran, _ = th.guarded_run("db", "drop_everything", {}, lambda: None)
+        assert not ran
+        return AgentResponse.fail("run_sql 권한이 없어 정보가 부족합니다", kind="missing_info", missing=["권한"])
+
+    r = _invoke(_app_client(handler), "공정설계")
+    assert (r["error_kind"], r["error"]) == ("not_allowed", th.DENIED_MESSAGE) and "run_sql" not in r["error"]
+    ok = _invoke(_app_client(lambda req: AgentResponse.ok("fine")), "공정설계")
+    assert ok["status"] == "ok"
+
+
 def test_user_propagates_to_sub_agent():
     seen = {}
 

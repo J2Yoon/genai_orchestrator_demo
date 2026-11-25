@@ -4,12 +4,18 @@
 - 산출물 목록: 매 턴 사용자 메시지 앞에 메모로 붙여 LLM이 ID를 정확히 재사용하게 한다.
   저장소에서 만료된 ID는 목록에서 뺀다.
 - 되묻기 횟수: 연속으로 정보 부족이 반복되면 상한 이후 더 묻지 않게 안내를 붙인다.
-- 메모리 보관(프로세스 재시작 시 초기화) — 데모 한정.
+- 파일 보관: shared/sessions/{session_id}.json — Main을 재시작해도 이어진다 (메시지 기억은 agent.py의 SQLite).
 """
+import json
+import os
+import re
+import secrets
 import threading
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 from contracts import store
+from contracts.config import get_settings
 
 
 @dataclass
@@ -95,16 +101,47 @@ def artifact_exists(obj_id: str) -> bool:
 
 _sessions: dict[str, Session] = {}
 _lock = threading.Lock()
+_SAFE_ID = re.compile(r"[^A-Za-z0-9_-]")
+
+
+def _path(session_id: str) -> Path:
+    d = get_settings().shared_dir / "sessions"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"{_SAFE_ID.sub('_', session_id)[:80]}.json"
+
+
+def _load(session_id: str) -> Session:
+    p = _path(session_id)
+    if not p.exists():
+        return Session(session_id)
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        return Session(
+            session_id=session_id,
+            turns=[TurnRecord(**t) for t in raw.get("turns", [])],
+            artifacts={k: ArtifactNote(**v) for k, v in raw.get("artifacts", {}).items()},
+            clarify_streak=raw.get("clarify_streak", 0),
+        )
+    except (OSError, ValueError, TypeError):
+        return Session(session_id)  # 손상된 파일은 새 세션으로
+
+
+def save_session(s: Session) -> None:
+    """원자적 쓰기 (임시 파일 → replace)."""
+    p = _path(s.session_id)
+    tmp = p.with_suffix(f".{secrets.token_hex(4)}.tmp")
+    tmp.write_text(json.dumps(asdict(s), ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, p)
 
 
 def get_session(session_id: str) -> Session:
     with _lock:
         if session_id not in _sessions:
-            _sessions[session_id] = Session(session_id)
+            _sessions[session_id] = _load(session_id)
         return _sessions[session_id]
 
 
 def reset_sessions() -> None:
-    """테스트용."""
+    """테스트용: 메모리 캐시만 비운다(파일은 남음 → 재시작 흉내)."""
     with _lock:
         _sessions.clear()

@@ -1,10 +1,12 @@
 """Main 에이전트: LangChain create_agent + checkpointer (대화 기억은 main에만)."""
 import os
+import sqlite3
 from functools import lru_cache
 
 from langchain.agents import create_agent
 from langchain_anthropic import ChatAnthropic
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
 
 from agents.main_agent.prompts import build_system_prompt
 from agents.main_agent.tools import build_tools
@@ -30,6 +32,14 @@ def build_agent(model=None, checkpointer=None):
     )
 
 
+def persistent_checkpointer() -> SqliteSaver:
+    """대화 기억을 파일에 저장한다 → Main을 재시작해도 같은 session_id의 대화가 이어진다.
+    (2026-11-25: 메모리 저장(InMemorySaver)이라 재시작하면 대화가 사라져, 사용자가 앞서 말한 Lot을 잊은 문제)"""
+    path = get_settings().shared_dir / "main_memory.sqlite"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return SqliteSaver(sqlite3.connect(str(path), check_same_thread=False))
+
+
 @lru_cache(maxsize=1)
 def get_agent():
-    return build_agent()
+    return build_agent(checkpointer=persistent_checkpointer())

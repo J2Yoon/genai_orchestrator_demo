@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from agents.main_agent import state as st
 from agents.main_agent.agent import get_agent
-from agents.main_agent.session import get_session
+from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
 from contracts.context import new_trace_id, request_context
 from contracts.log_utils import log_event
@@ -84,6 +84,7 @@ def handle_chat(message: str, session_id: str | None = None, agent=None) -> dict
             answer = "요청을 끝까지 처리하지 못했습니다." + (
                 " 지금까지 받은 결과는 호출 흐름과 산출물에서 확인할 수 있습니다." if done else " 잠시 후 다시 시도해 주세요.")
         session.record_turn(message, steps)
+        save_session(session)
         artifacts, seen = [], set()
         for x in steps:
             for a in x["artifacts"]:
@@ -93,7 +94,9 @@ def handle_chat(message: str, session_id: str | None = None, agent=None) -> dict
         calls, inp, outp = _usage(messages, before)
         log_event(
             "main", "summary", trace_id=trace_id, session_id=session_id, status=status, user=message,
-            route=[x["agent"] for x in steps], step_status=[x["status"] for x in steps], subcalls=s.subcalls,
+            route=[x["agent"] for x in steps], step_status=[x["status"] for x in steps],
+            tasks=[{"agent": x["agent"], "task": x["task"], "refs": x["refs"]} for x in steps],  # 지시문 추적용
+            answer=answer[:800], subcalls=s.subcalls,
             clarify_streak=session.clarify_streak, llm_calls=calls, input_tokens=inp, output_tokens=outp,
             elapsed_s=round(s.elapsed(), 2),
         )

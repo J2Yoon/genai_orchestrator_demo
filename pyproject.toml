@@ -17,6 +17,8 @@ dependencies = [
   "langchain>=1.0",
   "langchain-anthropic>=1.0",
   "langgraph>=1.0",
+  "langgraph-checkpoint-sqlite>=2.0",  # Main 대화 기억을 파일에 저장 (재시작해도 유지)
+  "scipy>=1.11",                        # 분석 agent 계산 샌드박스 (카이제곱·상관 등)
 ]
 
 [project.optional-dependencies]

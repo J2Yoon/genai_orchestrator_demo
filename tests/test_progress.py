@@ -68,13 +68,20 @@ def test_server_emits_agent_start_end():
     assert pg.read("tr-pg6")[-1]["label"] == "분석 agent 권한 없음"
 
 
-def test_thinking_label_before_model():
+def test_thinking_label_wraps_model_call():
     mw = th.tool_hook_middleware("db")
     with request_context("tr-pg8", 2, "db"):
-        mw.before_model({"messages": [SimpleNamespace(type="human")]}, None)
-        mw.before_model({"messages": [SimpleNamespace(type="ai"), SimpleNamespace(type="tool")]}, None)
+        r1 = mw.wrap_model_call(SimpleNamespace(messages=[SimpleNamespace(type="human")]), lambda req: "m1")
+        mw.wrap_model_call(SimpleNamespace(messages=[SimpleNamespace(type="ai"), SimpleNamespace(type="tool")]), lambda req: "m2")
     a, b = pg.read("tr-pg8")
-    assert (a["kind"], a["label"], b["label"]) == ("info", "쿼리 작성 중", "결과 확인 중")
+    assert r1 == "m1" and (a["kind"], a["label"], b["label"]) == ("info", "쿼리 작성 중", "결과 확인 중")
+
+
+def test_middleware_adds_no_graph_node():  # B34: before_model 같은 노드 훅은 recursion_limit 단계를 더 쓴다
+    from langchain.agents.middleware import AgentMiddleware
+    mw = type(th.tool_hook_middleware("db"))
+    for hook in ("before_model", "after_model", "before_agent", "after_agent"):
+        assert getattr(mw, hook) is getattr(AgentMiddleware, hook), hook
 
 
 def test_client_trace_validation():

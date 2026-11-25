@@ -302,10 +302,27 @@ class Progress {
       }
       const line = [...this.lines].reverse().find(l => l.step === ev.step && sameScope(l) && l.state === "run");
       if (line) { line.state = bad ? "bad" : "ok"; line.ms = ms; if (ev.detail) line.detail = ev.detail; }
-      else this.lines.push({ ...ev, state: bad ? "bad" : "ok", ms });
+      else this.insert({ ...ev, state: bad ? "bad" : "ok", ms });
       return;
     }
-    this.lines.push({ ...ev, state: "run", ms: "" });
+    this.insert({ ...ev, state: "run", ms: "" });
+  }
+  // 시간순으로 그냥 붙이면 병렬 호출(예: 분석이 DB 조회와 문서 검색을 동시에) 때 하위 agent 줄이 형제 줄 뒤로 흩어진다.
+  // → 같은 agent·깊이의 마지막 줄(없으면 그 agent를 부른 상위 호출 줄) 아래, 그 하위 줄들 뒤에 넣어 묶음을 유지한다.
+  insert(line) {
+    const L = this.lines;
+    let i = -1;
+    for (let k = L.length - 1; k >= 0; k--) if (L[k].agent === line.agent && L[k].depth === line.depth) { i = k; break; }
+    if (i < 0 && line.depth > 0) {
+      for (let k = L.length - 1; k >= 0; k--) {
+        const p = L[k];
+        if (p.depth === line.depth - 1 && (p.step.startsWith("call_") || p.step === "db_call")) { i = k; break; }
+      }
+    }
+    if (i < 0) { L.push(line); return; }
+    let j = i + 1;
+    while (j < L.length && L[j].depth > line.depth) j++;
+    L.splice(j, 0, line);
   }
   // wait>0이면 롱 폴링: 새 단계가 생길 때까지 서버가 응답을 붙잡는다 (요청 수 = 단계 수, 프록시 안전)
   async poll(wait = 0, signal = undefined) {

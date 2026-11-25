@@ -46,6 +46,7 @@
 | B29 | 11-25 | 코드 생성 | 버그 | 스펙 감시 요청 "센서들"을 파서가 센서 누락(missing)으로 판단해 거절 | 평가 G-C1 | 수정 |
 | B31 | 11-25 | 코드 생성 | 버그 | 단일 챔버 설비(CMP-01)의 SKIP 테스트에 없는 챔버 CH-B를 지어냄 → 4회 실패 | 평가 G-C2 | 수정 |
 | B32 | 11-25 | 분석 | 버그 | 분석 skill이 수율을 웨이퍼 단순 평균으로 집계 (SOP는 die 합계) → 78.09% vs 정답 78.12% | H3 표본 평가 | 수정 |
+| B34 | 11-25 | 공통(hook) | 버그 | 진행 표시용 before_model 훅이 그래프 노드를 늘려 분석 agent가 recursion_limit에 걸림 | P3 화면 검증 | 수정 |
 | B33 | 11-25 | 분석 | 평가 문제 | P1 답변에 결함 시그니처(PARTICLE) 언급 누락 — 원인·숫자는 정답 | B32 확인 평가 | 미해결 |
 | B30 | 11-25 | 코드 생성 | 버그 | 정적 검사가 배열 크기(`std::array<…, 5>`)와 테스트용 가짜 이름(`UNKNOWN_SENSOR`)을 위반으로 오판 | 평가 G-C1 | 수정 |
 | B28 | 11-25 | 코드 생성 | 버그 | LLM이 헤더에 없는 멤버 `.id`를 써서 컴파일 실패 반복 (헤더를 못 봄) | 실제 LLM G-D1 | 수정 |
@@ -224,6 +225,11 @@
   skill 3개(yield_trend·root_cause_commonality·event_impact)의 데이터 요청에 good_die·total_die 추가하고 집계를 die_yield로, 문제 기간 수율은 질문 기간 전체 기준
 - **확인**: Main B01 재실행 통과 — CH-B 78.12%, CH-A 90.91% (둘 다 die 합계 정답). 분석 D1 통과, P1은 원인·숫자 정답이나 PARTICLE 언급 누락으로 실패(B33, 이 수정과 무관)
 - 재발 방지: `test_die_yield_is_die_weighted`, `test_die_yield_without_die_columns_warns`
+
+### B34 진행 표시 훅이 반복 상한을 잡아먹음 — 공통 (수정)
+- **증상**: P3 화면 검증에서 "지난주 수율 떨어진 원인 분석해줘"가 분석 agent "시간·반복 상한"으로 190초 만에 실패 (run=recursion_limit, run_python 8회·DB 2회). Main이 분석을 다시 호출
+- **원인**: P1에서 'LLM 생각 중' 표시를 위해 미들웨어에 `before_model`을 추가. LangChain에서 before_model은 **그래프 노드**라 모델 호출마다 recursion_limit 단계를 하나 더 쓴다 → 같은 분석이 상한에 먼저 닿음. (P1 검증은 짧은 조회·코드 생성만 해서 못 잡음)
+- **수정**: `wrap_model_call`(노드 없음, 호출을 감싸기만)로 교체. 재발 방지: `test_middleware_adds_no_graph_node` — 미들웨어가 노드형 훅(before/after_model·agent)을 재정의하지 않는지 검사
 
 ### B33 원인 분석 답변에 결함 시그니처 누락 — 평가 문제 (미해결)
 - **증상**: 분석 P1에서 원인(ETCH-02 CH-B, RF 반사전력)·onset·수율 숫자는 정답이나, 본문에 결함 유형(PARTICLE) 언급이 없어 실패. DB 호출 4회

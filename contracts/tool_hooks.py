@@ -252,9 +252,12 @@ def tool_hook_middleware(agent: str):
     class ToolHookMiddleware(AgentMiddleware):
         name = f"tool_hook_{agent}"
 
-        def before_model(self, state, runtime):  # LLM이 생각하는 동안의 진행 상태 (도구 사이 공백 채움)
-            progress.thinking(agent, state.get("messages", []) if isinstance(state, dict) else [])
-            return None
+        # LLM이 생각하는 동안의 진행 상태 (도구 사이 공백 채움).
+        # before_model이 아니라 wrap_model_call을 쓴다 — before_model은 그래프 노드가 하나 더 생겨 모델 호출마다
+        # recursion_limit 단계를 추가로 써서 분석 agent가 상한에 걸렸다 (B34). wrap은 노드를 늘리지 않는다.
+        def wrap_model_call(self, request, handler):
+            progress.thinking(agent, list(getattr(request, "messages", []) or []))
+            return handler(request)
 
         def wrap_tool_call(self, request, handler):
             call = request.tool_call

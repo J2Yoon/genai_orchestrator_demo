@@ -14,7 +14,7 @@ description: 수율 하락·불량 증가의 원인 설비·챔버를 찾는다 
 - 원인 후보가 나오면 그 증상으로 `search_docs` (예: 결함 유형 + 센서 이름) → TS-YLD-001, 설비 매뉴얼
 
 ## DB에 요청할 데이터 (호출 수를 아끼기 위해 한 번에 넓게)
-1. **웨이퍼 단위 수율 + 공정 이력(피벗)**: "기간 X~Y에 투입된 웨이퍼별로 제품, 수율(yield_pct), 그리고 공정별 설비·챔버를 열로(ETCH_GATE_eqp, ETCH_GATE_chamber, CVD_ILD_eqp, … 웨이퍼 1행), ETCH_GATE track_in 포함"
+1. **웨이퍼 단위 수율 + 공정 이력(피벗)**: "기간 X~Y에 투입된 웨이퍼별로 제품, 수율(yield_pct), good_die, total_die, 그리고 공정별 설비·챔버를 열로(ETCH_GATE_eqp, ETCH_GATE_chamber, CVD_ILD_eqp, … 웨이퍼 1행), ETCH_GATE track_in 포함"
    - 한 행 = 한 웨이퍼. 공정이 6개라 피벗하지 않으면 행이 6배가 되어 상한(5000행)을 넘는다.
    - 비교를 위해 **문제 기간보다 앞의 정상 기간도 포함**해서 요청한다(예: 질문 기간이 7일이면 그 앞 1주 포함).
 2. 원인 후보 챔버가 나오면: "그 설비의 챔버별·웨이퍼별 FDC 센서 요약값(mean) — 해당 공정의 전 센서, 같은 기간" (같은 설비의 다른 챔버와 비교하기 위해)
@@ -30,16 +30,21 @@ base = {"D1X-8G": 91.5, "N2Y-512": 89.0}   # 제품 기준선 (SOP: 제품별로
 df["bad"] = df["yield_pct"] <= df["product_id"].map(base) - 5
 for step in ["ETCH_GATE", "CVD_ILD", "CMP_ILD", "PHOTO_GATE", "IMPLANT_SD", "METAL_DEP"]:
     key = [f"{step}_eqp", f"{step}_chamber"]
-    g = df.groupby(key).agg(wafers=("bad", "size"), bad_rate=("bad", "mean"), yield_mean=("yield_pct", "mean"))
+    g = df.groupby(key).agg(wafers=("bad", "size"), bad_rate=("bad", "mean"))
+    g["yield_pct"] = die_yield(df, key)          # 그룹 수율은 die 합계
     print(step); print(g.sort_values("bad_rate", ascending=False).head(3).round(3))
 # 가장 편중된 조합에 대해 2x2 카이제곱
 sel = (df["ETCH_GATE_eqp"] == "후보설비") & (df["ETCH_GATE_chamber"] == "후보챔버")
 print(stats.chi2_contingency(pd.crosstab(sel, df["bad"])).pvalue)
 # 시작 시점: 후보 조합의 일별 수율 (track_in 날짜 기준)
 df["day"] = df["ETCH_GATE_track_in"].str[:10]
-print(df[sel].groupby("day")["yield_pct"].mean().round(2))
+print(die_yield(df[sel], "day"))
+# 문제 기간(질문 기간 전체) 후보 조합 vs 같은 설비 다른 챔버 수율
+q = df["day"].between("질문시작일", "질문종료일")
+print(die_yield(df[q & sel]), die_yield(df[q & ~sel]))
 ```
-- 수율 집계는 die 합계 기준이 원칙. 웨이퍼 수율 평균은 **비교용**으로만 쓰고, 보고 수치는 DB에서 받은 die 합계 값 또는 웨이퍼 수가 같은 조건의 평균임을 밝힌다.
+- 보고하는 수율(설비·챔버·기간·일별)은 **전부 `die_yield`(die 합계, SOP)**로 낸다. `yield_pct.mean()`은 쓰지 않는다 — DB agent·SOP와 숫자가 달라진다(B32).
+- 문제 기간 수율은 시작 시점(onset)부터가 아니라 **질문한 기간 전체** 기준으로 보고한다. onset 이후 값이 필요하면 따로 표기.
 
 ## 판정 (SOP + Troubleshooting 원칙)
 - 아래 중 **3개 이상**이 맞으면 `verdict = cause_found`, root_cause에 (공정, 설비, 챔버):

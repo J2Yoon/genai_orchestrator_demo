@@ -14,14 +14,15 @@ description: 수율 추이·설비/챔버/제품 간 비교와 그 차이의 의
 
 ## DB에 요청할 데이터
 - 집계로 충분하면 집계를 요청: "기간 X~Y 공정 S의 설비·챔버별(또는 일별·제품별) 수율(die 합계), 웨이퍼 수"
-- 분포·유의성이 필요하면 웨이퍼 단위: "기간 X~Y 공정 S 웨이퍼별 설비, 챔버, 제품, track_in, 수율"
+- 분포·유의성이 필요하면 웨이퍼 단위: "기간 X~Y 공정 S 웨이퍼별 설비, 챔버, 제품, track_in, 수율(yield_pct), good_die, total_die"
 
 ## 계산 (run_python)
 ```python
 df = load(DATA_ID)
-g = df.groupby(["eqp_id", "chamber"])["yield_pct"].agg(["size", "mean", "std"]).round(2)
+g = df.groupby(["eqp_id", "chamber"])["yield_pct"].agg(["size", "std"]).round(2)   # 웨이퍼 수·산포는 웨이퍼 단위
+g["yield_pct"] = die_yield(df, ["eqp_id", "chamber"])                             # 보고 수율은 die 합계
 print(g)
-overall = df["yield_pct"].mean(); print(round(overall, 2))
+print(die_yield(df))                                                              # 전체 수율 (die 합계)
 # 그룹 간 차이가 산포보다 큰가: 각 그룹 vs 나머지 t-test, 또는 일별로 나눠 언제부터 차이가 나는지
 ```
 
@@ -39,5 +40,5 @@ overall = df["yield_pct"].mean(); print(round(overall, 2))
 - `save_analysis`: type=trend, verdict(no_effect / inconclusive / cause_found), 특정 그룹이 문제면 root_cause
 
 ## 흔한 함정
-- 웨이퍼 수율 평균과 die 합계 수율은 다르다. 보고 수치가 어느 쪽인지 밝힌다.
+- 웨이퍼 수율 평균과 die 합계 수율은 다르다. 보고 수율은 항상 `die_yield`(die 합계). `yield_pct.mean()`으로 수율을 보고하지 않는다.
 - 제품 비율이 그룹마다 다르면 제품별로 나눠 비교한다.

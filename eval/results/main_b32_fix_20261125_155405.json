@@ -1,0 +1,47 @@
+{
+  "label": "b32_fix",
+  "repeat": 1,
+  "metrics": {
+    "turn_pass_pct": 100.0,
+    "scenario_pass": "1/1",
+    "routing_pct": 100.0,
+    "clarify_refuse": "0/0 · 0/0",
+    "self_contained": "2/2",
+    "id_passing": null,
+    "answer_content": "1/1",
+    "number_preserved": "1/1",
+    "latency_p50_s": 271.96,
+    "latency_p95_s": 271.96
+  },
+  "rows": [
+    {
+      "scenario": "B01",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-6f74c2dbac",
+      "user": "지난주 수율 떨어진 원인 분석해줘",
+      "route": [
+        "analysis"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:analysis": true,
+        "task_excludes:analysis": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 271.96,
+      "answer": "지난주(2026-11-16 ~ 2026-11-22) 수율 하락 원인 분석 결과입니다.\n\n---\n\n## 🔍 결론\n\n**ETCH_GATE 공정 ETCH-02 설비 CH-B 챔버**가 수율 하락의 원인입니다.\nRF 반사전력(RF Reflected Power)이 11-16부터 단조 증가하여 플라즈마 불안정 → Particle 불량(웨이퍼 엣지 집중)이 발생한 것으로 판단됩니다.\n\n---\n\n## 📊 핵심 수치\n\n| 항목 | 수치 |\n|---|---|\n| 문제 기간 전체 수율 | 88.45% (정상 89.98% → **-1.53%p**) |\n| ETCH-02 **CH-B** 수율 (문제 기간) | **78.12%** |\n| ETCH-02 CH-A 수율 (문제 기간) | 90.91% (차이 **-12.79%p**) |\n| ETCH-01 CH-A / CH-B 수율 | 91.28% / 91.26% (정상) |\n| Bad 웨이퍼 수 | 116개, **전부 ETCH-02 CH-B 경유 (100%)** |\n| 통계 유의성 (카이제곱 p-value) | **7.89×10⁻¹¹⁰** |\n| RF Reflected Power CH-B | 정상 평균 9.90 W → 11-22 기준 **27.02 W** (3σ 상한 10.22 W 초과) |\n| RF Reflected Power CH-A | 9.43 ~ 10.23 W (정상 범위 유지) |\n\n---\n\n## 📌 주요 근거\n\n1. **완전한 편중**: Bad 웨이퍼 116개가 ETCH-02 CH-B 경유 웨이퍼에 100% 집중 (CH-B Bad율 76.3%, CH-A Bad율 0%)\n2. **같은 설비 다른 챔버는 정상**: CH-A, ETCH-01 CH-A/B 모두 91% 수준 → 챔버 고유 문제로 한정\n3. **교락 배제**: 타 공정(CVD-01 CH-B 등) Bad 편중도 ETCH-02 CH-B 경유 웨이퍼와 완전 중복 확인\n4. **센서 이상**: 11-16부터 RF Reflected Power가 3σ 상한 초과 → 수율 하락 시작일과 완전 일치\n5. **메커니즘**: RF 반사전력 상승 시 챔버 벽 증착물 박리 → Particle 발생 (MAN-ETCH-001)\n\n---\n\n## 🛠 조치 권고\n\n**ETCH-02 CH-B RF 매처(Matcher) 점검 및 챔버 클리닝(PM) 시행 권고**\n- 원인 후보: ① 챔버 내벽 폴리머 누적, ② 매처 커패시터 열화, ③ RF 케이블 접촉 불량\n\n---\n\n## ⚠️ 가정과 한계\n\n- **Bad 정의**: 직전 정상 기간(11-09 ~ 11-15) die_yield 대비 -5%p 이하\n- **결함 유형·맵 패턴**: 계산 한계로 FDC 메커니즘 기반 추정 — 직접 검증 추가 필요\n- **인과관계**: 통계적 편중 + 시점 일치 기반 추정이며, PM 후 개선 여부로 최종 확정 필요\n\n---\n\n차트(RF 반사전력 일별 추이, 챔버별 수율 추이)는 산출물 화면에서 확인하실 수 있습니다.\n\n📎 **산출물 ID**\n- analysis: `tr-6f74c2dbac-a253cde`\n- ",
+      "tasks": [
+        {
+          "agent": "analysis",
+          "task": "2026-11-16 ~ 2026-11-22 기간 수율이 하락한 원인 분석",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}

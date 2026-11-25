@@ -26,6 +26,21 @@ def test_calculation_and_load(data_id):
     assert "'CH-A': 90.5" in r.output and "'CH-B': 77.5" in r.output
 
 
+def test_die_yield_is_die_weighted():  # B32: 단순 평균이 아니라 SUM(good_die)/SUM(total_die)
+    df = pd.DataFrame({"chamber": ["CH-A", "CH-A", "CH-B"], "good_die": [90, 400, 300], "total_die": [100, 500, 400],
+                       "yield_pct": [90.0, 80.0, 75.0]})
+    rid = store.save_result("tr-sb", df)
+    r = run_code(f"df = load('{rid}')\nprint(die_yield(df))\nprint(die_yield(df, 'chamber').to_dict())", [rid], "tr-sb")
+    assert r.ok, r.error
+    assert "79.0" in r.output  # 790/1000 (단순 평균이면 81.67)
+    assert "'CH-A': 81.67" in r.output and "'CH-B': 75.0" in r.output  # 490/600 (단순 평균이면 85.0)
+
+
+def test_die_yield_without_die_columns_warns(data_id):
+    r = run_code(f"print(die_yield(load('{data_id}')))", [data_id], "tr-sb")
+    assert r.ok and "[주의]" in r.output and "84.0" in r.output
+
+
 def test_save_registers_new_result(data_id):
     r = run_code(f"df = load('{data_id}')\nname = save(df[df.is_bad == 1], '불량만')\nprint('saved', name)", [data_id], "tr-sb")
     assert r.ok and len(r.saved) == 1 and r.saved[0]["rows"] == 2

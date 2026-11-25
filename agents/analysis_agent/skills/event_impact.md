@@ -14,7 +14,7 @@ description: 특정 알람·PM·부품 교체가 수율에 영향을 줬는지 �
 - TS-YLD-001 2장: 시점이 안 맞는 이벤트는 원인에서 제외
 
 ## DB에 요청할 데이터 (한 번에)
-- "이벤트 시각 전후 각 3일(또는 문제 기간), 그 이벤트 설비가 담당하는 공정을 진행한 웨이퍼별 설비, 챔버, track_in, 제품, 수율(yield_pct)" — 같은 공정의 **다른 설비·챔버도 포함**(대조군)
+- "이벤트 시각 전후 각 3일(또는 문제 기간), 그 이벤트 설비가 담당하는 공정을 진행한 웨이퍼별 설비, 챔버, track_in, 제품, 수율(yield_pct), good_die, total_die" — 같은 공정의 **다른 설비·챔버도 포함**(대조군)
 - 필요하면 "그 설비의 이벤트 이력(같은 기간)"
 
 ## 계산 (run_python)
@@ -23,14 +23,16 @@ df = load(DATA_ID)
 t0 = "YYYY-MM-DD HH:MM:SS"                       # 이벤트 시각
 df["after"] = df["track_in"] >= t0
 df["target"] = (df["eqp_id"] == "대상설비") & (df["chamber"] == "대상챔버")   # 챔버 미지정이면 설비 전체
-g = df.groupby(["target", "after"])["yield_pct"].agg(["size", "mean", "std"]).round(2)
+g = df.groupby(["target", "after"])["yield_pct"].agg(["size", "std"]).round(2)
+g["yield_pct"] = die_yield(df, ["target", "after"])          # 보고 수율은 die 합계
 print(g)
 # 이중 차분: (대상 후 - 대상 전) - (대조군 후 - 대조군 전)
-m = df.groupby(["target", "after"])["yield_pct"].mean()
+m = die_yield(df, ["target", "after"])
 did = (m[True, True] - m[True, False]) - (m[False, True] - m[False, False])
 print("diff-in-diff:", round(did, 2))
 print(stats.ttest_ind(df[df.target & df.after]["yield_pct"], df[df.target & ~df.after]["yield_pct"], equal_var=False))
 ```
+- 검정(t-test)은 웨이퍼 단위 yield_pct로, **보고하는 수율 숫자는 `die_yield`**로 (SOP, B32).
 
 ## 판정
 - 이벤트 후 대상의 변화가 대조군과 다르지 않거나(이중 차분이 산포 안, 예: |차이| < 2%p, p > 0.05) → `verdict = no_effect`.

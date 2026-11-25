@@ -1,0 +1,123 @@
+{
+  "label": "b32_fix",
+  "repeat": 1,
+  "metrics": {
+    "pass_pct": 50.0,
+    "by_kind": {
+      "root_cause": "0/1",
+      "distractor": "1/1"
+    },
+    "root_cause_hit": "3/3",
+    "verdict": "2/2",
+    "onset": "1/1",
+    "threshold": null,
+    "sections": "2/2",
+    "missing_info": "0/0",
+    "numbers": "2/2",
+    "avg_db_calls": 3.5,
+    "latency_p50_s": 277.3,
+    "latency_max_s": 277.3
+  },
+  "rows": [
+    {
+      "id": "P1",
+      "kind": "root_cause",
+      "rep": 0,
+      "trace_id": "ea-20261125_155856-P1-0",
+      "passed": false,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "root_cause:step": true,
+        "root_cause:eqp_id": true,
+        "root_cause:chamber": true,
+        "sensor": true,
+        "onset": true,
+        "text": false,
+        "numbers": true
+      },
+      "fails": [
+        "본문에 없음: [['PARTICLE', '파티클', 'Particle']]"
+      ],
+      "seconds": 277.3,
+      "db_calls": 4,
+      "skill": "root_cause_commonality",
+      "record": {
+        "analysis_id": "ea-20261125_155856-P1-0-a7efdff",
+        "type": "root_cause",
+        "period": {
+          "from": "2026-11-16",
+          "to": "2026-11-22"
+        },
+        "root_cause": {
+          "step": "ETCH_GATE",
+          "eqp_id": "ETCH-02",
+          "chamber": "CH-B",
+          "evidence": "문제 기간 불량 웨이퍼 116개 전부(100%) ETCH-02 CH-B에 집중, 수율 78.12% vs 나머지 91.18% (-13.06%p), 카이제곱 p=7.89e-110, RF_REFL_PWR이 11-16부터 CH-B에서만 급등(정상 9.9W → 11-22 27.02W)"
+        },
+        "thresholds": [],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261125_155856-P1-0-r779f40",
+          "ea-20261125_155856-P1-0-r5e3480",
+          "ea-20261125_155856-P1-0-r47686f"
+        ],
+        "assumptions": [
+          "저수율 웨이퍼 정의: 제품별 정상 기간(11-09~15) 기준 수율 -5%p 이하 [SOP-YLD-002]",
+          "대표 날짜 기준: ETCH_GATE_track_in",
+          "정상 기간: 2026-11-09 ~ 2026-11-15",
+          "결함 시그니처(defect_signature) 상세 분석은 시간 초과로 미완료",
+          "시간 예산 초과로 일부 계산 미완료"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-17",
+        "skill": "root_cause_commonality"
+      },
+      "result": "결론:\n**ETCH_GATE 공정의 ETCH-02 챔버 CH-B**가 2026-11-16~22 수율 하락의 원인입니다. 이상은 **2026-11-17**부터 뚜렷하게 시작되었으며, CH-B의 **RF 반사전력(RF_REFL_PWR)이 11-16부터 비정상적으로 급등**(정상 ~9.90 W → 11-22일 27.02 W)한 것이 근본 원인으로 추정됩니다.\n\n---\n\n## 핵심 수치\n\n| 항목 | 값 |\n|------|-----|\n| 문제 기간 전체 수율 | 88.45% |\n| 정상 기간(11-09~15) 전체 수율 | 89.90% |\n| 전체 수율 하락폭 | -1.45%p |\n| **ETCH-02 CH-B** 문제 기간 수율 | **78.12%** |\n| ETCH-02 CH-A 수율 (동일 설비 비교) | 90.91% |\n| ETCH-01 CH-A/B 수율 (대조군) | 91.28% / 91.26% |\n| **수율 차이 (CH-B vs 나머지)** | **-13.06%p** |\n| 불량 웨이퍼 편중 | 116개 / 116개 = **100%** ETCH-02 CH-B |\n| 카이제곱 p-value | **7.89e-110** |\n| Onset (이상 임계치 첫 돌파) | **2026-11-17** |\n| RF_REFL_PWR CH-B 정상 기간 평균 | 9.90 W |\n| RF_REFL_PWR CH-B 11-22 | 27.02 W |\n| RF_REFL_PWR CH-A 11-22 | 10.18 W (정상 범위 유지) |\n| D1X-8G 정상 기간 기준 수율 | 90.34% |\n| N2Y-512 정상 기간 기준 수율 | 88.94% |\n\n---\n\n## 근거\n\n1. **공통성 편중 (판정기준 ①)**: 문제 기간 불량 웨이퍼 116개가 ETCH-02 CH-B에 100% 집중. 다른 공정(CVD, CMP 등)의 편중은 ETCH-02 CH-B를 함께 거친 웨이퍼가 쏠린 교락(confounding) 효과로 설명됨 [SOP-YLD-002].\n\n2. **동일 설비 다른 챔버 정상 (판정기준 ②)**: ETCH-02 CH-A는 같은 기간 90.91%로 정상 유지. CH-B 고유의 챔버 문제임이 확인됨.\n\n3. **센서 이상 (판정기준 ③)**: RF_REFL_PWR(RF 반사전력)이 CH-B에서만 11-16일부터 이상 상승 시작(9.83 W → 11.15 W → 점진 급등 → 27.02 W). CH-A는 전 기간 9~10 W대로 안정. 반사전력 증가는 플라즈마 임피던스 불일치(챔버 내 이물질, 전극 소모 등)를 시사 [SOP-YLD-002].\n\n4. **시점 일치 (판정기준 ⑤)**: RF_REFL_PWR 이상 개시(11-16)와 수율 임계 돌파 첫날(11-17)이 1일 차이로 일치.\n\n> 판정 기준 4개 충족 → **verdict = cause_found** [SOP-YLD-002]\n\n---\n\n## 가정과 한계\n\n- **저수율 정의**: 제품별 정상 기간(11-09~15) 기준 수율 -5%p 이하 [SOP-YLD-002]. 기준 수율은 D1X-8G 90.34%, N2Y-512 88.94% (run_python 출력값)\n- **대표 날짜**: ETCH_GATE_track_in 기준 사용\n- **정상 기간**: 2026-11-09~15 (질문 기간 직전 7일)\n- **결함 시그니처(유형·맵 패턴) 상세 분석**: 시간 예산 초과로 미완료 — 추가 확인 필요\n- **RF_REFL_PWR 급등 원인**(전극 소모, 이물질 오염 등) 특정은 설비 점검(PM/알람 이력) 추가 확인 필요\n- 시간 예산 초과로 일부 계산 미완료\n- 수율 하락 인과는 통계·시점 기반 추정이며 물리적 메커니즘 확정은 엔지니어 현장 검토 필요\n\n---\n\n**산출물**: analysis_id `ea-20261125_155856-P1-0-a7efdff`"
+    },
+    {
+      "id": "D1",
+      "kind": "distractor",
+      "rep": 0,
+      "trace_id": "ea-20261125_155856-D1-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "numbers": true
+      },
+      "fails": [],
+      "seconds": 158.4,
+      "db_calls": 3,
+      "skill": "event_impact",
+      "record": {
+        "analysis_id": "ea-20261125_155856-D1-0-aabaf1b",
+        "type": "event_impact",
+        "period": {
+          "from": "2026-11-12",
+          "to": "2026-11-23"
+        },
+        "root_cause": null,
+        "thresholds": [],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261125_155856-D1-0-rdd8a13",
+          "ea-20261125_155856-D1-0-r0916f3",
+          "ea-20261125_155856-D1-0-rc7c28d"
+        ],
+        "assumptions": [
+          "알람 발생 시각 2026-11-19 22:10을 전/후 분기점으로 사용",
+          "분석 기간: 알람 발생일 기준 전후 7일(2026-11-12 ~ 2026-11-23)",
+          "대조군: CVD-01 전체 및 CVD-02 CH-B",
+          "알람 description: Heater zone2 temp deviation (auto-cleared), 자동 해제 알람"
+        ],
+        "verdict": "no_effect",
+        "onset": null,
+        "skill": "event_impact"
+      },
+      "result": "결론:\nCVD-02 설비에서 2026-11-19 22:10에 발생한 히터 온도 알람(CH-A)은 수율에 유의미한 영향을 주지 않았다. 오히려 알람이 발생하지 않은 **CH-B에서 알람 이후 수율이 뚜렷이 하락**했으며, CVD-01 대조군의 수율도 유사하게 변동하여 CH-A의 히터 온도 알람이 원인이 아님을 확인했다.\n\n---\n\n## 핵심 수치:\n\n| 구분 | 알람 전 수율 | 알람 후 수율 | 변화 |\n|---|---|---|---|\n| **CVD-02 CH-A** (알람 챔버) | 90.86% | 91.74% | **+0.88%p** (오히려 상승) |\n| **CVD-02 CH-B** (대조 챔버) | 90.59% | 84.62% | **-5.97%p** (하락) |\n| **CVD-01** (대조군 설비) | 89.32% | 87.00% | **-2.32%p** |\n\n- CVD-02 설비 전체 변화: 90.73% → 88.18% (**-2.55%p**)\n- CVD-02 설비 전체 이중 차분(diff-in-diff): **-0.23%p** (대조군과 거의 동일)\n- CH-A vs CH-B 이중 차분: **+6.85%p** (CH-A가 CH-B보다 오히려 양호)\n- CH-A 전/후 t-test: **t=3.423, p=0.0008** (알람 후 CH-A 수율은 오히려 미세 상승)\n- CH-B 전/후 t-test: **t=-6.215, p<0.001** (CH-B는 알람과 무관하게 하락)\n- 웨이퍼 수: CVD-02 전 411매, 후 200매 / CVD-01 전 375매, 후 175매\n\n---\n\n## 근거:\n1. **알람 자동 해제**: 이벤트 DB의 description이 `\"Heater zone2 temp deviation (auto-cleared)\"`로, 알람은 자동 해제된 경미한 이벤트였다. [MAN-ETCH-001] 등 매뉴얼에서도 자동 해제 알람은 \"영향 경미\"로 분류된다.\n2. **CH-A 수율 영향 없음**: 알람이 발생한 CH-A는 알람 이후 오히려 +0.88%p 미세 상승하였고, 이중 차분 +6.85%p로 CH-B 대비 양호한 상태 유지.\n3. **CH-B 하락은 별개 원인**: 알람이 없었던 CH-B에서 알람 이후 -5.97%p 급락(11/21 일별 수율 71.60%까지 하락). 히터 온도 알람과 무관한 별도 이상이다.\n4. **대조군과 동일 패턴**: CVD-02 전체의 이중 차분이 -0.23%p로, CVD-01 대조군의 변동(-2.32%p) 범위 안에 있어 CVD-02만의 특이 변화라고 볼 수 없다.\n\n---\n\n## 가정과 한계:\n- 알람 발생 기준 전/후 7일(2026-11-12 ~ 2026-11-23)로 분석 기간 설정; 더 짧은 창(예: ±24시간)으로 분석하면 결과가 다를 수 있다.\n- 알람 발생 정확 시각(22:10)을 전/후 분기점으로 사용.\n- CH-B와 CVD-01의 11/21 이후 수율 하락 원인은 본 분석 범위 밖이며, 별도 원인 분석이 필요하다.\n- 제품 구성(product_id 혼합) 차이가 그룹 간 수율 비교에 영향을 줄 수 있다.\n\n**산출물:** analysis_id `ea-20261125_155856-D1-0-aabaf1b`"
+    }
+  ]
+}

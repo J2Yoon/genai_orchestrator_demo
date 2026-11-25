@@ -283,7 +283,9 @@ def build_tools() -> list[StructuredTool]:
             "data_id의 컬럼 타입·기초 통계·앞 5행을 본다. 계산 코드를 쓰기 전에 컬럼 이름과 값의 형태를 확인할 때.")),
         StructuredTool.from_function(run_python_impl, name="run_python", description=(
             "pandas로 계산한다. 숫자는 반드시 이 툴로 계산한다(직접 암산하지 않는다).\n"
-            "쓸 수 있는 것: pd, np, stats(scipy.stats), load(data_id) → DataFrame, save(df, '설명') → 새 data_id. "
+            "쓸 수 있는 것: pd, np, stats(scipy.stats), load(data_id) → DataFrame, save(df, '설명') → 새 data_id, "
+            "die_yield(df, by=None) → 집계 수율 SUM(good_die)/SUM(total_die)*100 (by=그룹 열이면 그룹별). "
+            "설비·챔버·기간·일별 수율은 반드시 die_yield로 낸다 — yield_pct 단순 평균 금지(SOP). "
             "결과는 print로 출력(필요한 것만 요약해서). import는 pandas·numpy·scipy·math·statistics 등만, 파일·OS 접근 불가.")),
         StructuredTool.from_function(search_docs_impl, name="search_docs", description=(
             "사내 문서(설비 매뉴얼, 결함 분류 가이드, Troubleshooting, 수율 분석 SOP, PM 기준, FDC 인터록 정책)를 검색한다. "

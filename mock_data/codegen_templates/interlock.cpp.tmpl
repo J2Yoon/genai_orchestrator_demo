@@ -1,0 +1,35 @@
+// 고정 템플릿 - FDC 인터록 모듈 구현.
+// codegen LLM이 채우는 자리: {{CTOR_VALIDATION}}, {{EVALUATE_BODY}}
+#include "{{MODULE_NAME}}.hpp"
+
+#include <stdexcept>
+#include <utility>
+
+namespace fab {
+
+const char* to_string(Verdict v) {
+    switch (v) {
+        case Verdict::kOk: return "OK";
+        case Verdict::kWarn: return "WARN";
+        case Verdict::kHold: return "HOLD";
+        case Verdict::kSkip: return "SKIP";
+    }
+    return "UNKNOWN";
+}
+
+{{CLASS_NAME}}::{{CLASS_NAME}}({{CLASS_NAME}}Config cfg)
+    : cfg_(std::move(cfg)), judge_(cfg_.window, cfg_.min_hits) {
+    if (cfg_.warn > cfg_.hold) {
+        throw std::invalid_argument("warn must be <= hold");
+    }
+    {{CTOR_VALIDATION}}
+}
+
+Verdict {{CLASS_NAME}}::evaluate(const SensorSummary& s) {
+    if (s.eqp_id != cfg_.eqp_id || s.chamber != cfg_.chamber || s.sensor_id != cfg_.sensor_id) {
+        return Verdict::kSkip;
+    }
+    {{EVALUATE_BODY}}
+}
+
+}  // namespace fab

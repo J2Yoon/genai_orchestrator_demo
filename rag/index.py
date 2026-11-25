@@ -1,0 +1,119 @@
+"""RAG 문서 검색 (분석·codegen 공용). 데모 규모라 BM25 + 헤딩 단위 청크로 시작한다.
+
+- 문서: mock_data/rag_docs/*.md (frontmatter의 doc_id·title 사용)
+- 청크: '## ' / '### ' 헤딩 단위. 청크 앞에 문서 제목과 헤딩 경로를 붙여 문맥 유지
+- 토큰: 영문·숫자·밑줄 단어 + 한글은 글자 2-gram (조사가 붙어도 매칭되게)
+"""
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+from rank_bm25 import BM25Okapi
+
+from contracts.config import get_settings
+
+_WORD = re.compile(r"[a-z0-9_]+")
+_HANGUL = re.compile(r"[가-힣]+")
+
+
+# 문서가 영어 용어(Edge, Particle)와 한글(엣지, 파티클)을 섞어 쓰므로 검색어를 양쪽으로 넓힌다
+_SYNONYMS = {
+    "엣지": "edge", "가장자리": "edge", "센터": "center", "중앙": "center",
+    "파티클": "particle", "이물": "particle", "스크래치": "scratch", "긁힘": "scratch",
+    "잔류물": "residue", "보이드": "void", "패턴": "pattern",
+    "반사전력": "rf_refl_pwr reflected", "패드": "pad pad_temp", "인터록": "interlock fdc",
+    "임계치": "threshold warn hold", "수율": "yield", "식각": "etch", "연마": "cmp", "증착": "cvd",
+    "정비": "pm", "알람": "alarm", "매처": "matcher",
+}
+
+
+def expand_query(query: str) -> str:
+    extra = [en for ko, en in _SYNONYMS.items() if ko in query]
+    return query + " " + " ".join(extra) if extra else query
+
+
+def tokenize(text: str) -> list[str]:
+    t = text.lower()
+    tokens = _WORD.findall(t)
+    for run in _HANGUL.findall(t):
+        tokens += [run] if len(run) == 1 else [run[i:i + 2] for i in range(len(run) - 1)]
+    return tokens
+
+
+@dataclass(frozen=True)
+class Chunk:
+    doc_id: str
+    title: str
+    heading: str
+    text: str
+
+
+def _frontmatter(raw: str) -> tuple[dict, str]:
+    if raw.startswith("---"):
+        _, head, body = raw.split("---", 2)
+        meta = {}
+        for line in head.strip().splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                meta[k.strip()] = v.strip()
+        return meta, body
+    return {}, raw
+
+
+def chunk_document(path: Path) -> list[Chunk]:
+    meta, body = _frontmatter(path.read_text(encoding="utf-8"))
+    doc_id, title = meta.get("doc_id", path.stem), meta.get("title", path.stem)
+    chunks: list[Chunk] = []
+    h2, heading, buf = "", "", []
+
+    def flush():
+        text = "\n".join(buf).strip()
+        if text:
+            chunks.append(Chunk(doc_id, title, heading or title, text))
+
+    for line in body.splitlines():
+        if line.startswith("## ") or line.startswith("### "):
+            flush()
+            buf = []
+            if line.startswith("## "):
+                h2 = line[3:].strip()
+                heading = h2
+            else:
+                heading = f"{h2} > {line[4:].strip()}" if h2 else line[4:].strip()
+        elif line.startswith("# "):
+            continue
+        else:
+            buf.append(line)
+    flush()
+    return chunks
+
+
+class DocIndex:
+    def __init__(self, chunks: list[Chunk]):
+        self.chunks = chunks
+        self.bm25 = BM25Okapi([tokenize(f"{c.title} {c.heading} {c.text}") for c in chunks])
+
+    def search(self, query: str, k: int = 3) -> list[tuple[Chunk, float]]:
+        scores = self.bm25.get_scores(tokenize(expand_query(query)))
+        ranked = sorted(range(len(self.chunks)), key=lambda i: scores[i], reverse=True)
+        return [(self.chunks[i], float(scores[i])) for i in ranked[:k] if scores[i] > 0]
+
+
+@lru_cache(maxsize=1)
+def get_index() -> DocIndex:
+    docs_dir = get_settings().mock_data_dir / "rag_docs"
+    chunks = [c for p in sorted(docs_dir.glob("*.md")) for c in chunk_document(p)]
+    return DocIndex(chunks)
+
+
+def search_text(query: str, k: int = 3, max_chars: int = 900) -> str:
+    """LLM용 결과 문자열. 근거로 쓸 때 [doc_id] 인용을 요구한다."""
+    hits = get_index().search(query, k)
+    if not hits:
+        return "관련 문서를 찾지 못했다. 다른 키워드로 검색하라."
+    parts = []
+    for c, score in hits:
+        body = c.text if len(c.text) <= max_chars else c.text[:max_chars] + " …"
+        parts.append(f"[{c.doc_id}] {c.title} — {c.heading} (score {score:.1f})\n{body}")
+    return "\n\n".join(parts) + "\n\n(근거로 쓰면 [doc_id]를 함께 적을 것)"

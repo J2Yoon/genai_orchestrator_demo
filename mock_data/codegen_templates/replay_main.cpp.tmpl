@@ -1,0 +1,71 @@
+// 고정 템플릿 - 과거 데이터 재생 테스트 (LLM이 수정하지 않음).
+// 입력1: fdc_summary 형식 CSV (result_id 데이터 변환본)
+// 입력2: 불량 라벨 CSV (wafer_id,is_bad) - 분석 agent의 result_id에서 생성
+// 출력: JSON 한 줄 {"evaluated":..,"bad_total":..,"bad_caught_before_or_at":..,"good_held":..,"first_hold_wafer":..}
+#include <fstream>
+#include <iostream>
+#include <set>
+#include <sstream>
+#include <string>
+
+#include "{{MODULE_NAME}}.hpp"
+
+int main(int argc, char** argv) {
+    if (argc < 3) {
+        std::cerr << "usage: replay <fdc.csv> <labels.csv>\n";
+        return 2;
+    }
+    std::set<std::string> bad;
+    {
+        std::ifstream lf(argv[2]);
+        std::string line;
+        std::getline(lf, line);
+        while (std::getline(lf, line)) {
+            std::stringstream ss(line);
+            std::string wid, flag;
+            std::getline(ss, wid, ',');
+            std::getline(ss, flag, ',');
+            if (!flag.empty() && flag[0] == '1') {
+                bad.insert(wid);
+            }
+        }
+    }
+
+    fab::{{CLASS_NAME}}Config cfg;
+    cfg.eqp_id = "{{EQP_ID}}";
+    cfg.chamber = "{{CHAMBER}}";
+    cfg.sensor_id = "{{SENSOR_ID}}";
+    cfg.warn = {{WARN}};
+    cfg.hold = {{HOLD}};
+    cfg.source_analysis_id = "{{ANALYSIS_ID}}";
+    fab::{{CLASS_NAME}} interlock(cfg);
+
+    fab::CsvSensorSource src(argv[1]);  // track_in 순 정렬된 CSV 전제
+    long evaluated = 0, bad_total = 0, bad_caught = 0, good_held = 0;
+    bool held = false;
+    std::string first_hold;
+    while (auto rec = src.next()) {
+        const auto v = interlock.evaluate(*rec);
+        if (v == fab::Verdict::kSkip) {
+            continue;
+        }
+        ++evaluated;
+        const bool is_bad = bad.count(rec->wafer_id) > 0;
+        if (v == fab::Verdict::kHold && !held) {
+            held = true;
+            first_hold = rec->wafer_id;
+        }
+        if (is_bad) {
+            ++bad_total;
+            if (held) {
+                ++bad_caught;  // HOLD 이후 진행됐을 불량 = 사전 차단 가능 수
+            }
+        } else if (v == fab::Verdict::kHold) {
+            ++good_held;
+        }
+    }
+    std::cout << "{\"evaluated\":" << evaluated << ",\"bad_total\":" << bad_total
+              << ",\"bad_caught_before_or_at\":" << bad_caught << ",\"good_held\":" << good_held
+              << ",\"first_hold_wafer\":\"" << first_hold << "\"}\n";
+    return 0;
+}

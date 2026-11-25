@@ -1,0 +1,33 @@
+// 자동 생성 파일 - 수정 금지.
+// 생성기: codegen의 코드(LLM 아님)가 DB 센서 메타 조회 결과로 채운다.
+// source: trace_id={{TRACE_ID}}, query=sensor_meta(step_id={{STEP_ID}}), generated_at={{GENERATED_AT}}
+#pragma once
+
+#include <string_view>
+
+namespace fab::sensors {
+
+struct SensorMeta {
+    std::string_view eqp_type;
+    std::string_view sensor_id;
+    std::string_view unit;
+    double target;
+    double lsl;
+    double usl;
+};
+
+// {{#each sensors}}
+inline constexpr SensorMeta k{{SENSOR_CONST}} {"{{EQP_TYPE}}", "{{SENSOR_ID}}", "{{UNIT}}", {{TARGET}}, {{LSL}}, {{USL}}};
+// {{/each}}
+
+// 허용된 설비/챔버 (DB equipment 테이블 기준)
+// {{#each chambers}}
+inline constexpr std::string_view k{{EQP_CONST}}_{{CHAMBER_CONST}}[] = {"{{EQP_ID}}", "{{CHAMBER}}"};
+// {{/each}}
+
+}  // namespace fab::sensors
+
+/* 예시 (ETCH_GATE로 생성했을 때):
+inline constexpr SensorMeta kRfReflPwr {"ETCH", "RF_REFL_PWR", "W", 10, 0, 30};
+inline constexpr std::string_view kEtch02_ChB[] = {"ETCH-02", "CH-B"};
+*/

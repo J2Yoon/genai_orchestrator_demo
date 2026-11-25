@@ -1,0 +1,55 @@
+{
+  "_comment": "DB agent mock(:3701) 고정 응답. 계약 v1.1 AgentResponse 형식. match는 task 문자열 키워드(모두 포함 시 매칭), 없으면 default.",
+  "responses": [
+    {
+      "match": ["LT1120-02", "수율"],
+      "response": {
+        "status": "ok",
+        "result": "LT1120-02 (D1X-8G) 25장, 수율 91.34% (good_die 합 / total_die 합 기준). Etch는 ETCH-01에서 진행.",
+        "result_id": null,
+        "artifacts": []
+      }
+    },
+    {
+      "match": ["ETCH_GATE", "공정 이력", "수율"],
+      "response": {
+        "status": "ok",
+        "result": "2026-11-16~11-22 ETCH_GATE 진행 Wafer 700장의 설비/챔버/수율. 컬럼: wafer_id, lot_id, eqp_id, chamber, track_in, yield_pct. 샘플: LT1116-01-W01 ETCH-02 CH-B 89.52 | LT1116-01-W02 ETCH-02 CH-A 91.13 | LT1116-01-W03 ETCH-02 CH-B 90.81",
+        "result_id": "tr-demo-r1",
+        "artifacts": [{"kind": "result", "id": "tr-demo-r1", "summary": "지난주 ETCH_GATE Wafer별 이력+수율 700행"}]
+      }
+    },
+    {
+      "match": ["RF_REFL_PWR"],
+      "response": {
+        "status": "ok",
+        "result": "ETCH-02 CH-A/CH-B RF_REFL_PWR Wafer별 요약(mean/max/std), 2026-11-02~11-22, 1100행. 샘플: LT1102-02-W01 CH-B 9.8 | LT1122-03-W25 CH-B 26.2",
+        "result_id": "tr-demo-r2",
+        "artifacts": [{"kind": "result", "id": "tr-demo-r2", "summary": "ETCH-02 RF_REFL_PWR FDC 1100행"}]
+      }
+    },
+    {
+      "match": ["센서", "스펙", "ETCH_GATE"],
+      "response": {
+        "status": "ok",
+        "result": "ETCH_GATE (RCP_ETCH_GATE_V3) 센서 5개: RF_FWD_PWR W 800 [760,840] | RF_REFL_PWR W 10 [0,30] | CHAMBER_PRESS mTorr 30 [27,33] | ESC_TEMP degC 60 [57,63] | CF4_FLOW sccm 100 [95,105]",
+        "result_id": null,
+        "artifacts": []
+      }
+    },
+    {
+      "match": ["쓰기"],
+      "response": {
+        "status": "error",
+        "error": "조회 전용 agent라 데이터 변경 요청은 처리할 수 없습니다.",
+        "error_kind": "not_allowed"
+      }
+    }
+  ],
+  "default": {
+    "status": "error",
+    "error": "[정보 부족] 조회 기간과 대상(제품/Lot/설비)이 지정되지 않았습니다. 데이터 범위: 2026-11-02 ~ 2026-11-23, 제품: D1X-8G, N2Y-512",
+    "error_kind": "missing_info",
+    "missing": ["기간", "대상(제품/Lot/설비)"]
+  }
+}

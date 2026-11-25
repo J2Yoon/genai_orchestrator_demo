@@ -1,0 +1,27 @@
+{
+  "_comment": "설비 코드 생성 agent mock(:3703) 고정 응답. 재생 수치는 예시값(실제 codegen 구현 후 교체).",
+  "responses": [
+    {
+      "match": ["인터록", "tr-demo-a1"],
+      "response": {
+        "status": "ok",
+        "result": "목적: ETCH-02 CH-B RF 반사전력 드리프트 조기 차단 FDC 인터록\n대상: ETCH_GATE / ETCH-02 / CH-B / RF_REFL_PWR (mean, W)\n임계치: WARN 14.0W, HOLD 16.0W (최근 3장 중 2장), 출처 tr-demo-a1, 레시피 USL 30W 이내\n\n검증 결과:\n- 센서 대조: 통과 (DB 센서 메타와 일치)\n- 빌드(-Wall -Wextra -Werror), clang-tidy, ASan/UBSan: 통과\n- 단위 테스트 6/6 통과\n- 재생(11-02~11-22): 첫 HOLD 11-17 전후, 이후 불량 Wafer 대부분 사전 차단 가능, 정상 Wafer 오차단 0장\n\n가정과 한계: Wafer 단위 요약값(mean) 기준, 실시간 트레이스 미사용\n적용 전 확인사항: 설비 엔지니어 승인, 시운전, Hold 실행은 상위 제어 계층에서 구현",
+        "artifacts": [{"kind": "code", "id": "tr-demo-c1", "summary": "FdcInterlock C++17 모듈 + gtest + replay"}]
+      }
+    },
+    {
+      "match": ["스펙", "WARN"],
+      "response": {
+        "status": "ok",
+        "result": "목적: 레시피 스펙(LSL/USL) 이탈 시 WARN을 내는 센서 감시 모듈\n대상: ETCH_GATE / ETCH-02 / CH-B / 센서 5종 (RF_FWD_PWR, RF_REFL_PWR, CHAMBER_PRESS, ESC_TEMP, CF4_FLOW)\n기준: recipe_spec(RCP_ETCH_GATE_V3)의 LSL/USL — DB 센서 메타에서 생성\n\n검증 결과:\n- 센서 대조: 통과 (DB 센서 메타와 일치, 5종)\n- 빌드(-Wall -Wextra -Werror), cppcheck: 통과\n- 단위 테스트 5/5 통과\n\n가정과 한계: Wafer 단위 요약값(mean) 기준, HOLD 없이 WARN만 발생\n적용 전 확인사항: 설비 엔지니어 승인, 시운전",
+        "artifacts": [{"kind": "code", "id": "tr-demo-c2", "summary": "SpecWarnMonitor C++17 모듈 + gtest"}]
+      }
+    }
+  ],
+  "default": {
+    "status": "error",
+    "error": "[정보 부족] 생성할 모듈 종류와 대상 설비/챔버/센서가 필요합니다. 예: 'ETCH-02 CH-B RF_REFL_PWR 인터록'",
+    "error_kind": "missing_info",
+    "missing": ["모듈 종류", "대상 설비/챔버", "센서"]
+  }
+}

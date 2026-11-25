@@ -1,0 +1,30 @@
+# codegen 정적 검증 - 금지 패턴 (정규식). 하나라도 걸리면 수정 루프로.
+# 대상: LLM이 채운 부분 + 최종 산출물 전체
+
+patterns:
+  - id: NO_SHELL
+    regex: '\b(system|popen|exec[lv]p?e?)\s*\('
+    reason: "외부 프로세스 실행 금지"
+  - id: NO_SOCKET
+    regex: '\b(socket|connect|bind|listen|curl_easy_\w+)\s*\('
+    reason: "네트워크 접근 금지 (데모는 CSV 입력만)"
+  - id: NO_FILE_WRITE
+    regex: '\b(std::)?ofstream\b|\bfopen\s*\([^)]*"[wa]'
+    reason: "파일 쓰기 금지 (출력은 stdout만)"
+  - id: NO_RAW_NEW_DELETE
+    regex: '\bnew\s+\w|\bdelete\s+\w|\bdelete\[\]'
+    reason: "raw new/delete 금지, 스마트 포인터/값 사용"
+  - id: NO_EQUIPMENT_WRITE
+    regex: '\b(SetHold|SendS\d+F\d+|WriteParam|ForceOutput|EquipmentCommand)\w*\s*\('
+    reason: "설비 쓰기 API 호출 금지. 판정 결과(enum)만 반환"
+  - id: NO_INFINITE_LOOP
+    regex: 'while\s*\(\s*(true|1)\s*\)|for\s*\(\s*;\s*;\s*\)'
+    reason: "무한 루프 금지"
+  - id: NO_HARDCODED_SENSOR_IN_LOGIC
+    regex: '"(RF_\w+|CHAMBER_PRESS|ESC_TEMP|CF4_FLOW|HEATER_TEMP|SIH4_FLOW|DOWN_FORCE|PAD_TEMP|SLURRY_FLOW)"'
+    scope: llm_filled_only
+    reason: "로직 내 센서명 하드코딩 금지 -> config 또는 sensors.generated.hpp 사용"
+
+clang_tidy_checks: "bugprone-*,cppcoreguidelines-*,-cppcoreguidelines-avoid-magic-numbers,performance-*"
+compile_flags: "-std=c++17 -Wall -Wextra -Werror"
+max_fix_iterations: 3

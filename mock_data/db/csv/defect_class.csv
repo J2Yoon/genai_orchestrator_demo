@@ -1,0 +1,6 @@
+class_code,class_name,killer_ratio
+PARTICLE,Particle,0.45
+SCRATCH,Scratch,0.60
+RESIDUE,Etch Residue,0.30
+PATTERN_DEFECT,Pattern Defect,0.50
+VOID,Void,0.35

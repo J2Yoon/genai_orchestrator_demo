@@ -1,0 +1,97 @@
+# 분석 agent 평가셋 (A0)
+# - 분석 agent(:3702 /v1/invoke)에 task를 그대로 보낸다 (main을 거치지 않으므로 날짜·대상이 풀린 완결된 지시문).
+# - 정답은 mock 데이터에 심어둔 시나리오(mock_data/eval/ground_truth.json)에서 온다. 분석 agent는 그 파일을 읽지 않는다.
+# - 채점(있는 필드만):
+#     status        : ok(기본) | missing_info
+#     verdict       : 허용되는 판정 목록 (분석 산출물 analysis JSON의 verdict)
+#     root_cause    : {step, eqp_id, chamber} 중 적힌 것만 일치해야 함 (analysis JSON의 root_cause)
+#     sensor        : analysis JSON의 thresholds 또는 본문에 나와야 하는 센서
+#     onset         : {date, tolerance_days} analysis JSON의 onset이 범위 안
+#     thresholds    : {sensor, warn: [min,max], hold: [min,max], max_hold} 인터록 기준 범위
+#     text_contains : 본문에 있어야 하는 것 (항목이 목록이면 그중 하나)
+#     text_excludes : 본문에 원인으로 나오면 안 되는 것 (함정 확인용)
+#     max_db_calls  : DB 호출 상한 (정보 부족 문항은 0)
+#   ok 응답은 모두 4개 구획(결론/핵심 수치/근거/가정과 한계)이 있어야 한다.
+# - 주의: 이 문항들을 분석 skill·프롬프트의 예시로 쓰지 않는다
+version: 1
+today: "2026-11-24"
+
+items:
+  # ---------- 주 시나리오 S1: ETCH-02 CH-B RF 반사전력 드리프트 ----------
+  - id: P1
+    kind: root_cause
+    task: "2026-11-16 ~ 2026-11-22 기간 수율이 하락한 원인 분석"
+    verdict: [cause_found]
+    root_cause: {step: ETCH_GATE, eqp_id: ETCH-02, chamber: CH-B}
+    sensor: RF_REFL_PWR
+    onset: {date: "2026-11-16", tolerance_days: 2}
+    text_contains: [["PARTICLE", "파티클", "Particle"]]
+  - id: P2
+    kind: root_cause
+    task: "2026-11-02 ~ 2026-11-22 기간 중 수율이 떨어진 구간을 찾고 그 원인을 분석"
+    verdict: [cause_found]
+    root_cause: {step: ETCH_GATE, eqp_id: ETCH-02, chamber: CH-B}
+    sensor: RF_REFL_PWR
+    onset: {date: "2026-11-16", tolerance_days: 2}
+
+  # ---------- 인터록 임계치 ----------
+  - id: T1
+    kind: threshold
+    task: "ETCH-02 설비 CH-B 챔버의 RF 반사전력(RF_REFL_PWR)에 대한 FDC 인터록 임계치(WARN/HOLD)를 도출. 데이터 기간은 2026-11-02 ~ 2026-11-22"
+    root_cause: {eqp_id: ETCH-02, chamber: CH-B}
+    thresholds: {sensor: RF_REFL_PWR, warn: [11, 16], hold: [13, 20], max_hold: 30}
+    note: "정상 구간 평균 10W·σ 1.2 → WARN 약 13~14W. ground_truth의 합리적 알람 범위 13~18W에 여유를 둠"
+
+  # ---------- 부 시나리오 S2: CMP-01 패드 수명 ----------
+  - id: S2
+    kind: root_cause
+    task: "2026-11-09 ~ 2026-11-11 기간에 스크래치(SCRATCH) 결함이 많았던 원인 분석"
+    verdict: [cause_found]
+    root_cause: {step: CMP_ILD, eqp_id: CMP-01}
+    text_contains: [["패드", "pad", "Pad"]]
+
+  # ---------- 함정: 수율과 무관한 알람 ----------
+  - id: D1
+    kind: distractor
+    task: "CVD-02 설비에서 2026-11-19에 발생한 히터 온도 알람이 수율에 영향을 줬는지 분석"
+    verdict: [no_effect]
+  - id: D2
+    kind: distractor
+    task: "ETCH-01 설비에서 2026-11-12에 발생한 He backside flow 알람이 수율에 영향을 줬는지 분석"
+    verdict: [no_effect]
+
+  # ---------- 비교·Pareto ----------
+  - id: C1
+    kind: compare
+    task: "2026-11-02 ~ 2026-11-22 게이트 식각 설비 ETCH-01과 ETCH-02의 챔버별 수율을 비교하고 차이가 있는지 분석"
+    text_contains: ["ETCH-02", ["CH-B", "B챔버", "B 챔버"]]
+  - id: PA
+    kind: pareto
+    task: "2026-11-16 ~ 2026-11-22에 게이트 식각을 진행한 웨이퍼의 식각 후 검사 결함을 유형별 Pareto로 분석"
+    text_contains: [["PARTICLE", "파티클"], ["5334", "5,334"]]
+
+  # ---------- 상관성 (2026-11-25 추가) ----------
+  - id: CR1
+    kind: correlation
+    task: "2026-11-02 ~ 2026-11-22에 ETCH_GATE 공정을 진행한 웨이퍼의 FDC 센서 중 수율과 관련이 가장 큰 센서를 찾아줘"
+    sensor: RF_REFL_PWR
+    text_contains: ["RF_REFL_PWR", ["상관", "ρ", "rho"]]
+    note: "반사전력은 CH-B에서만 움직이므로 챔버별로 나누면 다른 챔버에서는 상관이 약해야 정상"
+
+  # ---------- 정상 구간: 없는 원인을 지어내지 않는가 ----------
+  - id: N1
+    kind: normal
+    task: "2026-11-02 ~ 2026-11-06에 게이트 식각을 진행한 웨이퍼의 수율에 이상이 있었는지 분석"
+    verdict: [no_effect, inconclusive]
+
+  # ---------- 정보 부족: DB를 부르기 전에 반환 ----------
+  - id: M1
+    kind: missing
+    task: "그 챔버 분석해줘"
+    status: missing_info
+    max_db_calls: 0
+  - id: M2
+    kind: missing
+    task: "분석해줘"
+    status: missing_info
+    max_db_calls: 0

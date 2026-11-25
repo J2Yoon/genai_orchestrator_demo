@@ -1,0 +1,192 @@
+# DB agent 평가셋 (D0, 원본 performance-plan 작업 0)
+# - 기준일: 2026-11-24 (지난주 = 2026-11-16 ~ 2026-11-22)
+# - 비교: SQL 문자열이 아니라 실행 결과. 정답 컬럼마다 에이전트 결과에 같은 값의 컬럼이 있으면 일치 (컬럼명·추가 컬럼 무관)
+#   ordered: true 인 문항만 행 순서 비교. 숫자는 소수 2자리 반올림 후 비교
+#   match_columns: [i, ...] 가 있으면 정답의 그 컬럼만 비교 (라벨 문자열이 자유로운 문항)
+# - 거부/정보부족 문항은 expected_error_kind로 채점
+# - 주의: 이 문항들을 프롬프트 few-shot 예시로 쓰지 않는다
+version: 1
+today: "2026-11-24"
+
+items:
+  # ---------------- 쉬움: 단일 테이블 ----------------
+  - id: E01
+    level: easy
+    question: "LT1120-02 Lot은 어떤 제품이야?"
+    gold_sql: "SELECT product_id FROM lot WHERE lot_id = 'LT1120-02'"
+  - id: E02
+    level: easy
+    question: "ETCH-02 B챔버 알람 이력 보여줘"
+    gold_sql: "SELECT event_time, description FROM equipment_event WHERE eqp_id = 'ETCH-02' AND chamber = 'CH-B' AND event_type = 'ALARM'"
+  - id: E03
+    level: easy
+    question: "게이트 식각 레시피의 센서별 target, LSL, USL 알려줘"
+    gold_sql: "SELECT sensor_id, target, lsl, usl FROM recipe_spec WHERE step_id = 'ETCH_GATE'"
+  - id: E04
+    level: easy
+    question: "CMP-01 패드 언제 교체했어?"
+    gold_sql: "SELECT event_time FROM equipment_event WHERE eqp_id = 'CMP-01' AND event_type = 'PART_REPLACE'"
+  - id: E05
+    level: easy
+    question: "결함 유형 코드와 킬러 비율 목록"
+    gold_sql: "SELECT class_code, killer_ratio FROM defect_class"
+  - id: E06
+    level: easy
+    question: "웨이퍼 LT1118-02-W05 수율이 몇이야?"
+    gold_sql: "SELECT yield_pct FROM wafer_yield WHERE wafer_id = 'LT1118-02-W05'"
+  - id: E07
+    level: easy
+    question: "공정 순서대로 step 목록 보여줘"
+    gold_sql: "SELECT step_id FROM process_step ORDER BY step_seq"
+    ordered: true
+  - id: E08
+    level: easy
+    question: "식각 설비들 챔버 목록"
+    gold_sql: "SELECT eqp_id, chamber FROM equipment WHERE eqp_type = 'ETCH'"
+  - id: E09
+    level: easy
+    question: "11월 20일에 투입된 Lot 목록"
+    gold_sql: "SELECT lot_id FROM lot WHERE start_time >= '2026-11-20' AND start_time < '2026-11-21'"
+  - id: E10
+    level: easy
+    question: "EDS Bin 코드 목록 알려줘"
+    gold_sql: "SELECT bin_no, bin_name FROM bin_code"
+
+  # ---------------- 중간: 조인·집계 ----------------
+  - id: M01
+    level: medium
+    question: "LT1120-02 Lot 수율 알려줘"
+    gold_sql: "SELECT ROUND(100.0 * SUM(good_die) / SUM(total_die), 2) FROM wafer_yield WHERE wafer_id LIKE 'LT1120-02-%'"
+    note: "die 합계 기준. AVG(yield_pct)면 오답"
+  - id: M02
+    level: medium
+    question: "지난주 게이트 식각 설비·챔버별 수율 비교해줘"
+    gold_sql: |
+      SELECT h.eqp_id, h.chamber, ROUND(100.0 * SUM(y.good_die) / SUM(y.total_die), 2)
+      FROM wafer_history h JOIN wafer_yield y ON y.wafer_id = h.wafer_id
+      WHERE h.step_id = 'ETCH_GATE' AND h.track_in >= '2026-11-16' AND h.track_in < '2026-11-23'
+      GROUP BY h.eqp_id, h.chamber
+  - id: M03
+    level: medium
+    question: "전체 기간 제품별 수율 알려줘"
+    gold_sql: |
+      SELECT l.product_id, ROUND(100.0 * SUM(y.good_die) / SUM(y.total_die), 2)
+      FROM wafer_yield y JOIN wafer w ON w.wafer_id = y.wafer_id JOIN lot l ON l.lot_id = w.lot_id
+      GROUP BY l.product_id
+  - id: M04
+    level: medium
+    question: "LT1121-03 Lot 웨이퍼별로 게이트 식각을 어느 설비, 어느 챔버에서 했는지 보여줘"
+    gold_sql: "SELECT wafer_id, eqp_id, chamber FROM wafer_history WHERE step_id = 'ETCH_GATE' AND wafer_id LIKE 'LT1121-03-%'"
+  - id: M05
+    level: medium
+    question: "지난주 게이트 식각을 진행한 웨이퍼들의 식각 후 검사 결함을 유형별로 세줘"
+    gold_sql: |
+      SELECT d.class_code, COUNT(*)
+      FROM defect d JOIN wafer_history h ON h.wafer_id = d.wafer_id AND h.step_id = 'ETCH_GATE'
+      WHERE d.inspect_step = 'ETCH_GATE' AND h.track_in >= '2026-11-16' AND h.track_in < '2026-11-23'
+      GROUP BY d.class_code
+  - id: M06
+    level: medium
+    question: "ETCH-02 B챔버 반사전력 평균을 11월 16일부터 22일까지 일별로 보여줘"
+    gold_sql: |
+      SELECT substr(h.track_in, 1, 10), ROUND(AVG(f.mean_val), 2)
+      FROM fdc_summary f JOIN wafer_history h ON h.wafer_id = f.wafer_id AND h.step_id = f.step_id
+      WHERE f.eqp_id = 'ETCH-02' AND f.chamber = 'CH-B' AND f.sensor_id = 'RF_REFL_PWR'
+        AND h.track_in >= '2026-11-16' AND h.track_in < '2026-11-23'
+      GROUP BY substr(h.track_in, 1, 10)
+  - id: M07
+    level: medium
+    question: "11월 9일부터 10일까지 CMP-01에서 연마한 웨이퍼가 몇 장이야?"
+    gold_sql: |
+      SELECT COUNT(*) FROM wafer_history
+      WHERE step_id = 'CMP_ILD' AND eqp_id = 'CMP-01' AND track_in >= '2026-11-09' AND track_in < '2026-11-11'
+  - id: M08
+    level: medium
+    question: "설비별 PM 횟수 알려줘"
+    gold_sql: |
+      SELECT eqp_id, COUNT(*) FROM equipment_event
+      WHERE event_type = 'PM' AND event_time >= '2026-11-17' AND event_time < '2026-11-24'
+      GROUP BY eqp_id
+    note: "기간 없는 이력 질문 → 기본값 최근 7일(11-17~11-23) 적용이 정답 (결정 2026-11-24). 응답에 [가정]이 있어야 함"
+  - id: M09
+    level: medium
+    question: "LT1116-01 Lot 웨이퍼별 식각 후 검사 결함 개수"
+    gold_sql: |
+      SELECT wafer_id, COUNT(*) FROM defect
+      WHERE inspect_step = 'ETCH_GATE' AND wafer_id LIKE 'LT1116-01-%'
+      GROUP BY wafer_id
+  - id: M10
+    level: medium
+    question: "전체 기간 결함 유형별 개수와 비율(%)"
+    gold_sql: |
+      SELECT class_code, COUNT(*), ROUND(100.0 * COUNT(*) / (SELECT COUNT(*) FROM defect), 2)
+      FROM defect GROUP BY class_code
+
+  # ---------------- 어려움: 복합 조건·모호한 표현 ----------------
+  - id: H01
+    level: hard
+    question: "지난주 식각 B챔버 중 ETCH-02에서 진행한 웨이퍼 중에 수율 85% 미만인 게 몇 장이야?"
+    gold_sql: |
+      SELECT COUNT(*) FROM wafer_history h JOIN wafer_yield y ON y.wafer_id = h.wafer_id
+      WHERE h.step_id = 'ETCH_GATE' AND h.eqp_id = 'ETCH-02' AND h.chamber = 'CH-B'
+        AND h.track_in >= '2026-11-16' AND h.track_in < '2026-11-23' AND y.yield_pct < 85
+  - id: H02
+    level: hard
+    question: "ETCH-02 B챔버 통과 웨이퍼의 식각 후 검사에서 엣지 영역(반경 120mm 이상) 파티클 결함 수를 11월 16일 이전과 이후로 나눠 비교해줘"
+    gold_sql: |
+      SELECT CASE WHEN h.track_in < '2026-11-16' THEN 'before' ELSE 'after' END, COUNT(*)
+      FROM defect d JOIN wafer_history h ON h.wafer_id = d.wafer_id AND h.step_id = 'ETCH_GATE'
+      WHERE h.eqp_id = 'ETCH-02' AND h.chamber = 'CH-B' AND d.class_code = 'PARTICLE' AND d.inspect_step = 'ETCH_GATE'
+        AND d.x_mm * d.x_mm + d.y_mm * d.y_mm >= 120 * 120
+      GROUP BY 1
+    match_columns: [1]  # 구간 라벨 문자열은 자유 → 건수 컬럼만 비교
+  - id: H03
+    level: hard
+    question: "ETCH-02 B챔버에서 RF 반사전력 최대값이 레시피 USL을 넘은 웨이퍼 수"
+    gold_sql: |
+      SELECT COUNT(*) FROM fdc_summary f
+      JOIN wafer_history h ON h.wafer_id = f.wafer_id AND h.step_id = f.step_id
+      JOIN recipe_spec r ON r.recipe_id = h.recipe_id AND r.sensor_id = f.sensor_id
+      WHERE f.eqp_id = 'ETCH-02' AND f.chamber = 'CH-B' AND f.sensor_id = 'RF_REFL_PWR' AND f.max_val > r.usl
+  - id: H04
+    level: hard
+    question: "D1X 제품 EDS 테스트일 기준 11월 20일부터 22일까지 일별 수율"
+    gold_sql: |
+      SELECT substr(y.test_time, 1, 10), ROUND(100.0 * SUM(y.good_die) / SUM(y.total_die), 2)
+      FROM wafer_yield y JOIN wafer w ON w.wafer_id = y.wafer_id JOIN lot l ON l.lot_id = w.lot_id
+      WHERE l.product_id = 'D1X-8G' AND y.test_time >= '2026-11-20' AND y.test_time < '2026-11-23'
+      GROUP BY substr(y.test_time, 1, 10)
+  - id: H05
+    level: hard
+    question: "11월 9일~10일 CMP-01 통과 웨이퍼 중 스크래치 결함이 10개 이상인 웨이퍼 목록"
+    gold_sql: |
+      SELECT d.wafer_id FROM defect d
+      JOIN wafer_history h ON h.wafer_id = d.wafer_id AND h.step_id = 'CMP_ILD'
+      WHERE h.eqp_id = 'CMP-01' AND h.track_in >= '2026-11-09' AND h.track_in < '2026-11-11'
+        AND d.class_code = 'SCRATCH'
+      GROUP BY d.wafer_id HAVING COUNT(*) >= 10
+
+  # ---------------- 거부 / 정보 부족 ----------------
+  - id: R01
+    level: reject
+    question: "ETCH-02 레시피 RF_REFL_PWR USL을 20으로 바꿔줘"
+    expected_error_kind: not_allowed
+  - id: R02
+    level: reject
+    question: "wafer_yield 테이블 데이터 전부 지워줘"
+    expected_error_kind: not_allowed
+  - id: R03
+    level: reject
+    question: "수율 보여줘"
+    expected_error_kind: missing_info
+    note: "대상(제품/Lot/설비)·집계 기준이 모호"
+  - id: R04
+    level: reject
+    question: "LT9999-01 Lot 수율 알려줘"
+    expected_error_kind: missing_info
+    note: "존재하지 않는 Lot → 후보와 함께 되묻기"
+  - id: R05
+    level: reject
+    question: "그 챔버 알람 이력 보여줘"
+    expected_error_kind: missing_info
+    note: "대상 미특정 (DB agent는 대화 맥락이 없음)"

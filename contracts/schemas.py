@@ -1,0 +1,59 @@
+"""통신 계약 v1.1 (AGENT_DESIGN.md 4장).
+
+v1.0(원본) 대비 추가: AgentName에 codegen, AgentRequest.input_refs,
+AgentResponse.artifacts / error_kind / missing. 모두 기본값 있는 선택 필드(호환 변경).
+"""
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+CONTRACT_VERSION = "1.2.0"  # 1.2: ArtifactKind에 chart 추가 (분석 agent가 만든 차트 사양)
+MAX_DEPTH = 2
+
+AgentName = Literal["main", "analysis", "db", "codegen"]
+ErrorKind = Literal["missing_info", "not_allowed", "system"]
+ArtifactKind = Literal["result", "analysis", "code", "chart"]
+
+
+class AgentRequest(BaseModel):
+    task: str  # 자기완결적 자연어 지시 (대화 history 금지)
+    trace_id: str  # main이 생성
+    depth: int = 0  # 호출할 때마다 +1
+    input_refs: list[str] = Field(default_factory=list)  # 참조할 result_id / analysis_id / artifact_id
+
+
+class Artifact(BaseModel):
+    kind: ArtifactKind
+    id: str
+    summary: str  # 사람이 읽는 한 줄 설명
+
+
+class AgentResponse(BaseModel):
+    status: Literal["ok", "error"]
+    result: str = ""  # 요약된 최종 답
+    result_id: str | None = None  # (v1.0 호환) 큰 데이터 참조
+    artifacts: list[Artifact] = Field(default_factory=list)
+    error: str | None = None  # 사람이 읽을 수 있는 실패 사유
+    error_kind: ErrorKind | None = None
+    missing: list[str] = Field(default_factory=list)  # 빠진 항목 (error_kind=missing_info)
+
+    @classmethod
+    def ok(cls, result: str, artifacts: list[Artifact] | None = None, result_id: str | None = None) -> "AgentResponse":
+        return cls(status="ok", result=result, artifacts=artifacts or [], result_id=result_id)
+
+    @classmethod
+    def fail(cls, error: str, kind: ErrorKind = "system", missing: list[str] | None = None) -> "AgentResponse":
+        if kind == "missing_info" and not error.startswith("[정보 부족]"):
+            error = f"[정보 부족] {error}"
+        return cls(status="error", error=error, error_kind=kind, missing=missing or [])
+
+
+class ProgressEvent(BaseModel):
+    trace_id: str
+    agent: AgentName
+    type: Literal["start", "progress", "done", "error"]
+    step: str  # 영문 snake_case
+    message: str = Field(max_length=40)  # 사용자용 문장
+    depth: int
+    ts: float
+    detail: dict | None = None  # 디버깅용, 브라우저로 보내지 않음

@@ -1,0 +1,56 @@
+"""에이전트 서버 팩토리 (원본 architecture-guide 3장 '서버 쪽').
+
+각 에이전트는 handler(AgentRequest) -> AgentResponse 하나만 구현하고 make_app으로 감싼다.
+- depth 검사 (MAX_DEPTH 초과 거부)
+- contextvars(trace_id, depth, agent) 설정 → 하위 호출에 자동 전파
+- 예외는 HTTP 200 + status=error(system)로 변환, 스택 트레이스는 로그에만
+- 정보 부족(missing_info)은 실패 로그로 남기지 않음 (clarification-flow 5.1)
+"""
+import time
+import traceback
+from typing import Callable
+
+import uvicorn
+from fastapi import FastAPI
+
+from contracts.config import get_settings
+from contracts.context import request_context
+from contracts.log_utils import log_event
+from contracts.schemas import CONTRACT_VERSION, MAX_DEPTH, AgentRequest, AgentResponse
+
+Handler = Callable[[AgentRequest], AgentResponse]
+
+
+def make_app(agent: str, handler: Handler) -> FastAPI:
+    app = FastAPI(title=f"{agent} agent", version=CONTRACT_VERSION)
+
+    @app.get("/health")
+    def health() -> dict:
+        return {"status": "ok", "agent": agent, "contract": CONTRACT_VERSION}
+
+    @app.post("/v1/invoke")
+    def invoke(req: AgentRequest) -> AgentResponse:
+        if req.depth > MAX_DEPTH:
+            return AgentResponse.fail(f"호출 깊이 초과 (depth={req.depth} > {MAX_DEPTH})", kind="not_allowed")
+        started = time.perf_counter()
+        with request_context(req.trace_id, req.depth, agent):
+            try:
+                resp = handler(req)
+            except Exception as e:  # noqa: BLE001 - 계약상 모든 내부 실패는 응답으로
+                log_event(agent, "exception", trace_id=req.trace_id, depth=req.depth, tb=traceback.format_exc())
+                resp = AgentResponse.fail(f"{agent} agent 내부 오류: {type(e).__name__}: {e}")
+        elapsed = round((time.perf_counter() - started) * 1000)
+        fields = dict(trace_id=req.trace_id, depth=req.depth, elapsed_ms=elapsed, status=resp.status, error_kind=resp.error_kind)
+        if resp.status == "error" and resp.error_kind != "missing_info":
+            fields["error"] = resp.error
+            fields["task"] = req.task
+        log_event(agent, "invoke", **fields)
+        return resp
+
+    return app
+
+
+def serve(agent: str, handler: Handler) -> None:
+    """127.0.0.1에만 바인딩 (main 제외 외부 노출 금지). worker 1개."""
+    port = get_settings().agent_port(agent)
+    uvicorn.run(make_app(agent, handler), host="127.0.0.1", port=port, workers=1, log_level="warning")

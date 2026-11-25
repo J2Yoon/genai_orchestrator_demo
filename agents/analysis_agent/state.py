@@ -1,0 +1,57 @@
+"""요청 1건 동안 분석 툴들이 공유하는 상태 (contextvar). 무상태 원칙: 요청이 끝나면 버린다."""
+import contextvars
+import time
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import Iterator
+
+
+@dataclass
+class DataItem:
+    data_id: str
+    source: str  # "db" | "python"
+    description: str
+    rows: int
+    columns: list[str]
+
+
+@dataclass
+class AnalysisState:
+    trace_id: str = ""
+    started: float = field(default_factory=time.perf_counter)
+    db_calls: int = 0
+    python_runs: int = 0
+    skills_read: list[str] = field(default_factory=list)
+    docs_searched: list[str] = field(default_factory=list)
+    data: dict[str, DataItem] = field(default_factory=dict)  # 이번 요청에서 쓸 수 있는 data_id
+    evidence_text: list[str] = field(default_factory=list)  # DB·계산 툴이 돌려준 원문 (숫자·이름 대조용)
+    db_missing_info: str = ""  # DB가 [정보 부족]을 줬고 보완하지 못한 경우 그 내용
+    analysis_ids: list[str] = field(default_factory=list)
+    charts: list[tuple[str, str]] = field(default_factory=list)  # (chart_id, title)
+
+    def elapsed(self) -> float:
+        return time.perf_counter() - self.started
+
+    def evidence(self) -> str:
+        return "\n".join(self.evidence_text)
+
+
+_state: contextvars.ContextVar[AnalysisState | None] = contextvars.ContextVar("analysis_state", default=None)
+
+
+def current() -> AnalysisState:
+    s = _state.get()
+    if s is None:
+        s = AnalysisState()
+        _state.set(s)
+    return s
+
+
+@contextmanager
+def analysis_state(trace_id: str = "") -> Iterator[AnalysisState]:
+    s = AnalysisState(trace_id=trace_id)
+    token = _state.set(s)
+    try:
+        yield s
+    finally:
+        _state.reset(token)

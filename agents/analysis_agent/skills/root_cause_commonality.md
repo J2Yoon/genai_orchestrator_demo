@@ -1,0 +1,75 @@
+---
+name: root_cause_commonality
+description: 수율 하락·불량 증가의 원인 설비·챔버를 찾는다 ("왜 떨어졌나", "원인 분석", "떨어진 구간과 원인")
+---
+
+# 원인 분석 — 공통성(Commonality) 분석
+
+## 언제 쓰는가 / 쓰지 않는가
+- 쓴다: 기간 수율 하락, 특정 결함 증가의 **원인 설비·챔버·공정**을 찾을 때.
+- 쓰지 않는다: 특정 알람·PM의 영향 여부만 묻는 질문 → `event_impact`. 인터록 기준값만 묻는 질문 → `sensor_threshold`.
+
+## 근거 문서
+- `search_docs("공통성 분석 저수율 정의 카이제곱")` → SOP-YLD-002 (절차·판정 기준)
+- 원인 후보가 나오면 그 증상으로 `search_docs` (예: 결함 유형 + 센서 이름) → TS-YLD-001, 설비 매뉴얼
+
+## DB에 요청할 데이터 (호출 수를 아끼기 위해 한 번에 넓게)
+1. **웨이퍼 단위 수율 + 공정 이력(피벗)**: "기간 X~Y에 투입된 웨이퍼별로 제품, 수율(yield_pct), 그리고 공정별 설비·챔버를 열로(ETCH_GATE_eqp, ETCH_GATE_chamber, CVD_ILD_eqp, … 웨이퍼 1행), ETCH_GATE track_in 포함"
+   - 한 행 = 한 웨이퍼. 공정이 6개라 피벗하지 않으면 행이 6배가 되어 상한(5000행)을 넘는다.
+   - 비교를 위해 **문제 기간보다 앞의 정상 기간도 포함**해서 요청한다(예: 질문 기간이 7일이면 그 앞 1주 포함).
+2. 원인 후보 챔버가 나오면: "그 설비의 챔버별·웨이퍼별 FDC 센서 요약값(mean) — 해당 공정의 전 센서, 같은 기간" (같은 설비의 다른 챔버와 비교하기 위해)
+3. 근거 보강 (**결함 시그니처는 꼭 확인**한다 — 센서 이상이 실제 불량으로 이어졌다는 연결 고리다):
+   "그 설비의 챔버별 결함 유형별 개수와 엣지(반경 120mm 이상) 결함 수, 날짜별 — 그 공정 직후 검사 기준" (집계로 요청)
+   필요하면 "그 설비의 알람·PM 이력"
+- 보통 DB 3번(이력+수율 / 센서 / 결함)이면 판정에 충분하다. 계산은 2~3번의 run_python으로 묶는다.
+
+## 계산 (run_python)
+```python
+df = load(DATA_ID)                      # 웨이퍼 1행
+base = {"D1X-8G": 91.5, "N2Y-512": 89.0}   # 제품 기준선 (SOP: 제품별로 다름) — 데이터에서 정상 기간 평균으로 확인해도 된다
+df["bad"] = df["yield_pct"] <= df["product_id"].map(base) - 5
+for step in ["ETCH_GATE", "CVD_ILD", "CMP_ILD", "PHOTO_GATE", "IMPLANT_SD", "METAL_DEP"]:
+    key = [f"{step}_eqp", f"{step}_chamber"]
+    g = df.groupby(key).agg(wafers=("bad", "size"), bad_rate=("bad", "mean"), yield_mean=("yield_pct", "mean"))
+    print(step); print(g.sort_values("bad_rate", ascending=False).head(3).round(3))
+# 가장 편중된 조합에 대해 2x2 카이제곱
+sel = (df["ETCH_GATE_eqp"] == "후보설비") & (df["ETCH_GATE_chamber"] == "후보챔버")
+print(stats.chi2_contingency(pd.crosstab(sel, df["bad"])).pvalue)
+# 시작 시점: 후보 조합의 일별 수율 (track_in 날짜 기준)
+df["day"] = df["ETCH_GATE_track_in"].str[:10]
+print(df[sel].groupby("day")["yield_pct"].mean().round(2))
+```
+- 수율 집계는 die 합계 기준이 원칙. 웨이퍼 수율 평균은 **비교용**으로만 쓰고, 보고 수치는 DB에서 받은 die 합계 값 또는 웨이퍼 수가 같은 조건의 평균임을 밝힌다.
+
+## 판정 (SOP + Troubleshooting 원칙)
+- 아래 중 **3개 이상**이 맞으면 `verdict = cause_found`, root_cause에 (공정, 설비, 챔버):
+  1. 공통성: 불량 웨이퍼가 한 (설비, 챔버)에 편중 (예: 불량의 70% 이상, 수율 차 -5%p 이하, p < 0.01)
+  2. 같은 설비 **다른 챔버**는 정상 (챔버 고유 문제)
+  3. 센서: 그 챔버의 특정 센서가 이상 시작 시점부터 평소 산포를 벗어남 (스펙 안이어도)
+  4. 결함 시그니처(유형·맵 패턴)가 그 공정·센서로 설명됨
+  5. 이벤트(알람·PM)가 시점과 맞음
+- 2개 이하면 `inconclusive`, 차이가 산포 안이면 `no_effect`.
+- **onset**: 후보 조합의 일별 수율이 처음으로 기준선 -5%p 아래로 내려간 날(또는 센서가 정상 산포를 벗어난 첫날).
+
+## 차트
+- `make_chart(line)`: **원인 챔버 vs 같은 설비 다른 챔버의 일별 수율** (x=날짜, y=[원인 챔버, 비교 챔버], unit=%) — 언제부터 갈라졌는지 보여 준다.
+- 센서 이상을 근거로 들었다면 두 번째로 `make_chart(line)`: **같은 두 챔버의 그 센서 일별 평균** (unit=센서 단위).
+- 준비: run_python에서 `pivot_table(index="day", columns="chamber", values=...)`로 넓은 형식을 만들어 save().
+
+## 결과 구성
+- 결론: 원인 (공정 / 설비 / 챔버 / 센서), 시작 시점
+- 핵심 수치: 후보 챔버 vs 나머지 수율, 웨이퍼 수, 센서 정상 vs 이상 구간 값
+- 근거: 위 1~5 중 맞은 항목 번호별로, 문서 인용 [doc_id]
+- 가정과 한계: 저수율 정의, 사용한 기간, 인과는 통계·시점 기반 추정
+- `save_analysis`: type=root_cause, verdict, root_cause, onset, defect_signature, (센서가 특정되면) thresholds는 비워 두거나 sensor_threshold 절차로 따로 도출
+
+## 흔한 함정
+- 공통성만으로 원인 확정 금지 (같은 설비 다른 챔버, 센서, 시점 확인).
+- **하락 구간이 여러 개면 구간마다 따로** 공통성을 계산한다. 한 구간의 결론을 다른 구간에 붙이지 않는다.
+- **교락(confounding)**: 설비는 Lot 단위로 배정되므로, 같은 시기 같은 Lot들이 여러 공정에서 같은 설비 조합을 거친다.
+  한 설비의 **두 챔버가 동시에** 나빠졌다면 그 설비가 아니라 그 Lot들이 거친 **다른 공정의 설비**가 원인일 수 있다 →
+  그 구간의 불량 웨이퍼로 모든 공정의 (설비, 챔버) 편중을 다시 보고, 편중이 더 강한 공정을 고른다.
+  결함 유형도 확인한다(검사 시점 inspect_step이 그 공정 직후인지).
+- 제품이 섞이면 제품 기준선 차이를 감안 (NAND가 원래 낮다).
+- 시점이 안 맞는 알람·PM은 원인에서 제외. 자동 해제 알람도 반복되면 근거.
+- 문제 기간 데이터만 받으면 "언제부터"를 알 수 없다 → 앞쪽 정상 기간을 포함해 요청.

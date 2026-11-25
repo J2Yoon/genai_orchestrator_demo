@@ -1,0 +1,7 @@
+step_id,step_seq,step_name,eqp_type
+PHOTO_GATE,1,Gate Photo,PHOTO
+ETCH_GATE,2,Gate Etch,ETCH
+CVD_ILD,3,ILD Oxide CVD,CVD
+CMP_ILD,4,ILD CMP,CMP
+IMPLANT_SD,5,S/D Implant,IMPLANT
+METAL_DEP,6,Metal1 PVD,PVD

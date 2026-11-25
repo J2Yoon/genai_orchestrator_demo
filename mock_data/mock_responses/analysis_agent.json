@@ -1,0 +1,32 @@
+{
+  "_comment": "분석 agent mock(:3702) 고정 응답. 수치는 mock DB 실제 값 기준(ETCH_GATE 챔버별 11-16 이후 수율).",
+  "responses": [
+    {
+      "match": ["수율", "원인"],
+      "response": {
+        "status": "ok",
+        "result": "결론: 2026-11-16~11-22 수율 하락의 유력 원인은 ETCH_GATE 공정 ETCH-02 설비 CH-B 챔버의 RF 반사전력 상승입니다.\n\n핵심 수치:\n- ETCH-02 CH-B 통과 Wafer 수율 78.12% (152장) vs 나머지 챔버 90.91~91.28%\n- 같은 기간 ETCH-02 CH-A 90.91% → 같은 설비 내 챔버 고유 문제\n- RF_REFL_PWR 평균 약 10W(11-15 이전) → 약 27W(11-22)\n\n근거:\n1. 공통성: 저수율 Wafer 대부분이 ETCH-02 CH-B 통과\n2. 센서: RF_REFL_PWR 11-16부터 점진 상승 (레시피 USL 30W 이내라 스펙 인터록 미검출)\n3. 결함: Edge(r>=128mm) PARTICLE 증가, Bin 7 증가\n4. 이벤트: 11-18/20/21 RF matcher 경고 알람 반복\n\n가정과 한계:\n- 저수율 기준: 제품 기준선 대비 -5%p\n- 인과는 통계·시간 일치 기반 추정이며 설비 점검으로 확인 필요",
+        "result_id": "tr-demo-r1",
+        "artifacts": [
+          {"kind": "result", "id": "tr-demo-r1", "summary": "Wafer별 이력+수율+불량 라벨"},
+          {"kind": "analysis", "id": "tr-demo-a1", "summary": "원인 ETCH-02/CH-B, RF_REFL_PWR 인터록 임계치"}
+        ]
+      },
+      "analysis_file": "tr-demo-a1.json"
+    },
+    {
+      "match": ["스크래치"],
+      "response": {
+        "status": "ok",
+        "result": "결론: 11-09~11-11 SCRATCH 증가는 CMP-01 패드 수명 말기가 유력 원인입니다.\n\n핵심 수치: 해당 기간 CMP-01 통과 Wafer 일부(약 75장)에서 선형 Scratch, 영향 Wafer 수율 -6~12%p\n\n근거: CMP-01 공통성, PAD_TEMP 평균 45→47.5degC, 11-10 Pad temperature high 알람, 11-11 09:00 패드 교체 후 정상화\n\n가정과 한계: LINE 패턴 판정은 선형 회귀 잔차 기준",
+        "artifacts": []
+      }
+    }
+  ],
+  "default": {
+    "status": "error",
+    "error": "[정보 부족] 분석 대상 지표와 기간이 지정되지 않았습니다. 예: '최근 14일 제품 D1X-8G 수율 추이'",
+    "error_kind": "missing_info",
+    "missing": ["분석 지표", "기간"]
+  }
+}

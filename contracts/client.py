@@ -1,0 +1,76 @@
+"""다른 에이전트 호출 (원본 architecture-guide 3장 '호출하는 쪽').
+
+- trace_id는 그대로, depth는 +1 (contextvars에서 꺼냄)
+- 인프라 실패(연결 실패, 타임아웃, HTTP 오류)는 예외를 던지지 않고 error_kind=system 응답으로 변환
+- 재시도: 연결 실패에 한해 이 계층에서만 1회 (원본 5장: 재시도는 한 계층에서만)
+"""
+import time
+
+import httpx
+
+from contracts.config import TIMEOUTS, get_settings
+from contracts.context import get_agent, get_depth, get_trace_id
+from contracts.log_utils import log_event
+from contracts.schemas import AgentRequest, AgentResponse
+
+
+def call_agent(
+    target: str,
+    task: str,
+    input_refs: list[str] | None = None,
+    *,
+    timeout: float | None = None,
+    transport: httpx.BaseTransport | None = None,
+) -> AgentResponse:
+    req = AgentRequest(task=task, trace_id=get_trace_id(), depth=get_depth() + 1, input_refs=input_refs or [])
+    url = get_settings().agent_url(target) + "/v1/invoke"
+    timeout = timeout or TIMEOUTS[target]
+    started = time.perf_counter()
+    resp: AgentResponse
+    for attempt in (1, 2):
+        try:
+            with httpx.Client(timeout=timeout, transport=transport) as client:
+                r = client.post(url, json=req.model_dump())
+                r.raise_for_status()
+                resp = AgentResponse.model_validate(r.json())
+            break
+        except httpx.ConnectError as e:
+            resp = AgentResponse.fail(f"{target} agent에 연결하지 못했습니다 ({e}). 프로세스가 떠 있는지 확인하세요.")
+            if attempt == 1:
+                time.sleep(0.5)
+                continue
+        except httpx.TimeoutException:
+            resp = AgentResponse.fail(f"{target} agent 응답 시간 초과({timeout:.0f}s). 범위를 좁혀 다시 요청하세요.")
+            break
+        except httpx.HTTPError as e:
+            resp = AgentResponse.fail(f"{target} agent 호출 실패: {e}")
+            break
+        except ValueError as e:  # 계약 위반 응답
+            resp = AgentResponse.fail(f"{target} agent 응답이 계약 형식이 아닙니다: {e}")
+            break
+    log_event(
+        get_agent(), "call", trace_id=req.trace_id, depth=req.depth, target=target,
+        elapsed_ms=round((time.perf_counter() - started) * 1000), status=resp.status, error_kind=resp.error_kind,
+    )
+    return resp
+
+
+def format_for_llm(resp: AgentResponse) -> str:
+    """툴 return용 문자열. LLM이 읽고 재시도·되묻기·설명을 판단할 수 있게."""
+    if resp.status == "error":
+        head = {"missing_info": "[정보 부족]", "not_allowed": "[처리 불가]", "system": "[시스템 오류]"}.get(
+            resp.error_kind or "system", "[오류]"
+        )
+        msg = resp.error or ""
+        if not msg.startswith(head):
+            msg = f"{head} {msg}"
+        if resp.missing:
+            msg += f"\n빠진 항목: {', '.join(resp.missing)}"
+        return msg
+    out = resp.result
+    if resp.artifacts:
+        refs = "\n".join(f"- {a.kind}: {a.id} ({a.summary})" for a in resp.artifacts)
+        out += f"\n\n[산출물 참조]\n{refs}"
+    elif resp.result_id:
+        out += f"\n\n[산출물 참조]\n- result: {resp.result_id}"
+    return out

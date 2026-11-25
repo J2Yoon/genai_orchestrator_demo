@@ -1,0 +1,35 @@
+// 고정 템플릿 - GoogleTest 단위 테스트.
+// codegen LLM이 채우는 자리: {{TEST_CASES}} (최소: 정상 OK, WARN 경계, HOLD 연속 조건, 대상 외 SKIP, 잘못된 설정 예외)
+#include <gtest/gtest.h>
+
+#include "{{MODULE_NAME}}.hpp"
+
+namespace {
+
+fab::SensorSummary make(const std::string& eqp, const std::string& ch, const std::string& sensor, double mean) {
+    fab::SensorSummary s;
+    s.wafer_id = "TEST-W01";
+    s.step_id = "{{STEP_ID}}";
+    s.eqp_id = eqp;
+    s.chamber = ch;
+    s.sensor_id = sensor;
+    s.mean_val = mean;
+    s.max_val = mean;
+    s.std_val = 0.0;
+    return s;
+}
+
+fab::{{CLASS_NAME}}Config base_config() {
+    fab::{{CLASS_NAME}}Config c;
+    c.eqp_id = "{{EQP_ID}}";
+    c.chamber = "{{CHAMBER}}";
+    c.sensor_id = "{{SENSOR_ID}}";
+    c.warn = {{WARN}};
+    c.hold = {{HOLD}};
+    c.source_analysis_id = "{{ANALYSIS_ID}}";
+    return c;
+}
+
+}  // namespace
+
+{{TEST_CASES}}

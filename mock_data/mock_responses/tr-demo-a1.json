@@ -1,0 +1,33 @@
+{
+  "analysis_id": "tr-demo-a1",
+  "type": "root_cause_fdc_threshold",
+  "verdict": "cause_found",
+  "onset": "2026-11-16",
+  "skill": "root_cause_commonality",
+  "period": {"from": "2026-11-16", "to": "2026-11-22"},
+  "root_cause": {
+    "step": "ETCH_GATE",
+    "eqp_id": "ETCH-02",
+    "chamber": "CH-B",
+    "evidence": "CH-B 수율 78.12% vs 타 챔버 90.91~91.28%, RF_REFL_PWR 상승, Edge PARTICLE"
+  },
+  "thresholds": [
+    {
+      "sensor": "RF_REFL_PWR",
+      "stat": "mean",
+      "unit": "W",
+      "warn": 14.0,
+      "hold": 16.0,
+      "window": 3,
+      "min_hits": 2,
+      "method": "WARN=정상구간 평균+3σ(10+3x1.2≈13.6), HOLD=불량 연관 구간 p10",
+      "recipe_usl": 30.0
+    }
+  ],
+  "defect_signature": {"class": "PARTICLE", "map_pattern": "EDGE", "bin": 7},
+  "source_result_ids": ["tr-demo-r1", "tr-demo-r2"],
+  "assumptions": [
+    "정상 구간: 2026-11-04~11-15 ETCH-02 CH-B (PM 직후 Seasoning 제외)",
+    "불량 라벨: 제품 기준선 대비 -5%p 이하 Wafer"
+  ]
+}

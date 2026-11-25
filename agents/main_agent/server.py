@@ -1,0 +1,113 @@
+"""Main agent 서버 (:3700). 사용자(웹)와 만나는 유일한 지점.
+
+POST /chat {message, session_id} → {trace_id, answer, steps, artifacts}   (web/app.py ChatOut과 같은 형식)
+GET  /health
+main은 /v1/invoke를 제공하지 않는다 — 아무도 main을 호출하지 않는다(역방향 금지).
+"""
+import traceback
+import uuid
+
+from fastapi import FastAPI
+from langgraph.errors import GraphRecursionError
+from pydantic import BaseModel
+
+from agents.main_agent import state as st
+from agents.main_agent.agent import get_agent
+from agents.main_agent.session import get_session
+from agents.main_agent.settings import get_main_settings
+from contracts.context import new_trace_id, request_context
+from contracts.log_utils import log_event
+from contracts.schemas import CONTRACT_VERSION
+
+
+class ChatIn(BaseModel):
+    message: str
+    session_id: str | None = None
+
+
+def _final_text(messages: list) -> str:
+    for m in reversed(messages):
+        if getattr(m, "type", "") != "ai":
+            continue
+        c = m.content
+        if isinstance(c, str):
+            if c.strip():
+                return c.strip()
+            continue
+        text = "\n".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text").strip()
+        if text:
+            return text
+    return ""
+
+
+def _usage(messages: list, since: int) -> tuple[int, int, int]:
+    calls = inp = out = 0
+    for m in messages[since:]:
+        if getattr(m, "type", "") == "ai":
+            calls += 1
+            u = getattr(m, "usage_metadata", None) or {}
+            inp += u.get("input_tokens", 0)
+            out += u.get("output_tokens", 0)
+    return calls, inp, out
+
+
+def handle_chat(message: str, session_id: str | None = None, agent=None) -> dict:
+    """agent 인자는 테스트용(가짜 LLM 에이전트)."""
+    cfg = get_main_settings()
+    session_id = session_id or uuid.uuid4().hex[:12]
+    session = get_session(session_id)
+    trace_id = new_trace_id()
+    agent = agent or get_agent()
+
+    memo = session.memo(cfg.max_clarify)
+    content = f"[대화 메모]\n{memo}\n\n[사용자]\n{message}" if memo else message
+    config = {"configurable": {"thread_id": session_id}, "recursion_limit": cfg.recursion_limit}
+
+    answer, status, messages, before = "", "ok", [], 0
+    with request_context(trace_id, 0, "main"), st.turn_state(trace_id, session_id) as s:
+        try:
+            try:
+                before = len(agent.get_state(config).values.get("messages", []))
+            except Exception:  # noqa: BLE001 - 첫 턴이면 상태가 없다
+                before = 0
+            out = agent.invoke({"messages": [{"role": "user", "content": content}]}, config=config)
+            messages = out["messages"]
+            answer = _final_text(messages[before:])
+        except GraphRecursionError:
+            status = "recursion_limit"
+        except Exception as e:  # noqa: BLE001 - 사용자에게는 문장으로, 스택은 로그로
+            status = "error"
+            log_event("main", "exception", trace_id=trace_id, error=f"{type(e).__name__}: {e}", tb=traceback.format_exc())
+        steps = [x.to_dict() for x in s.steps]
+        if not answer:
+            done = [x for x in steps if x["status"] == "ok"]
+            answer = "요청을 끝까지 처리하지 못했습니다." + (
+                " 지금까지 받은 결과는 호출 흐름과 산출물에서 확인할 수 있습니다." if done else " 잠시 후 다시 시도해 주세요.")
+        session.record_turn(message, steps)
+        artifacts, seen = [], set()
+        for x in steps:
+            for a in x["artifacts"]:
+                if a["id"] not in seen:
+                    seen.add(a["id"])
+                    artifacts.append(a)
+        calls, inp, outp = _usage(messages, before)
+        log_event(
+            "main", "summary", trace_id=trace_id, session_id=session_id, status=status, user=message,
+            route=[x["agent"] for x in steps], step_status=[x["status"] for x in steps], subcalls=s.subcalls,
+            clarify_streak=session.clarify_streak, llm_calls=calls, input_tokens=inp, output_tokens=outp,
+            elapsed_s=round(s.elapsed(), 2),
+        )
+    return {"trace_id": trace_id, "session_id": session_id, "answer": answer, "steps": steps, "artifacts": artifacts}
+
+
+app = FastAPI(title="main agent", version=CONTRACT_VERSION)
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok", "agent": "main", "contract": CONTRACT_VERSION}
+
+
+@app.post("/chat")
+def chat(body: ChatIn) -> dict:
+    return handle_chat(body.message, body.session_id)

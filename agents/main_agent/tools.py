@@ -1,0 +1,79 @@
+"""Main agent 툴 3개 — 하위 agent 호출 래퍼 (plan.md 3.3).
+
+각 툴이 코드로 하는 일:
+  1. 상한 검사 (호출 수, 시간 예산)
+  2. refs가 저장소에 실제로 있는 ID인지 확인 (만료·환각 ID 차단)
+  3. contracts.client.call_agent (trace_id 그대로, depth+1)
+  4. 호출 기록(Step) → /chat 응답의 steps
+  5. 산출물을 세션에 등록
+툴 설명(docstring)은 호출당하는 agent가 소유한다: agents/{agent}_agent/TOOL_DOC.md
+"""
+import time
+from pathlib import Path
+
+from langchain_core.tools import StructuredTool
+
+from agents.main_agent import state as st
+from agents.main_agent.session import artifact_exists, get_session
+from agents.main_agent.settings import get_main_settings
+from contracts.client import call_agent, format_for_llm
+
+_AGENTS_DIR = Path(__file__).resolve().parent.parent
+
+
+def _tool_doc(agent: str) -> str:
+    return (_AGENTS_DIR / f"{agent}_agent" / "TOOL_DOC.md").read_text(encoding="utf-8").strip()
+
+
+def _blocked(agent: str, task: str, refs: list[str], message: str) -> str:
+    st.current().steps.append(st.Step(agent, task, refs, "blocked", message, [], 0))
+    return message
+
+
+def _call(agent: str, task: str, refs: list[str] | None = None) -> str:
+    s = st.current()
+    cfg = get_main_settings()
+    refs = [r for r in (refs or []) if r]
+
+    if s.elapsed() > cfg.request_budget:
+        return _blocked(agent, task, refs, f"[중단] 요청 시간 예산({cfg.request_budget}초)을 넘었다. 더 호출하지 말고 지금까지의 결과로 답하라.")
+    if s.subcalls >= cfg.max_subcalls:
+        return _blocked(agent, task, refs, f"[중단] 이번 요청의 하위 agent 호출 상한({cfg.max_subcalls}회)에 도달했다. 더 호출하지 말고 지금까지의 결과로 답하라.")
+    missing = [r for r in refs if not artifact_exists(r)]
+    if missing:
+        return _blocked(agent, task, refs,
+                        f"[차단] 저장소에 없는 산출물 ID: {', '.join(missing)}. ID를 지어내지 말 것. "
+                        "이 대화에서 받은 ID만 쓰고, 분석 결과가 필요하면 먼저 call_analysis_agent를 호출하라.")
+
+    s.subcalls += 1
+    started = time.perf_counter()
+    resp = call_agent(agent, task, refs)
+    output = format_for_llm(resp)
+    artifacts = [a.model_dump() for a in resp.artifacts]
+    if resp.result_id and not any(a["id"] == resp.result_id for a in artifacts):
+        artifacts.append({"kind": "result", "id": resp.result_id, "summary": "조회 결과"})
+    status = "ok" if resp.status == "ok" else (resp.error_kind or "system")
+    s.steps.append(st.Step(agent, task, refs, status, output, artifacts, round((time.perf_counter() - started) * 1000)))
+    if s.session_id:
+        get_session(s.session_id).register(artifacts)
+    return output
+
+
+def call_db_agent_impl(task: str) -> str:
+    return _call("db", task)
+
+
+def call_analysis_agent_impl(task: str) -> str:
+    return _call("analysis", task)
+
+
+def call_codegen_agent_impl(task: str, refs: list[str] | None = None) -> str:
+    return _call("codegen", task, refs)
+
+
+def build_tools() -> list[StructuredTool]:
+    return [
+        StructuredTool.from_function(call_db_agent_impl, name="call_db_agent", description=_tool_doc("db")),
+        StructuredTool.from_function(call_analysis_agent_impl, name="call_analysis_agent", description=_tool_doc("analysis")),
+        StructuredTool.from_function(call_codegen_agent_impl, name="call_codegen_agent", description=_tool_doc("codegen")),
+    ]

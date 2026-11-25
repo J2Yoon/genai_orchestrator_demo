@@ -1,0 +1,29 @@
+# 비밀 — API 키가 들어 있다. 절대 커밋하지 않는다 (.env.example만 커밋)
+.env
+.env.*
+!.env.example
+
+# 가상환경·캐시
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# 런타임 산출물 (공유 저장소·로그) — 실행하면 다시 생긴다
+shared/
+
+# CSV에서 다시 만들 수 있는 DB (python mock_data/db/build_sqlite.py)
+mock_data/db/fab.db
+
+# C++ 빌드 산출물
+build/
+*.exe
+*.o
+*.obj
+
+# OS·에디터
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

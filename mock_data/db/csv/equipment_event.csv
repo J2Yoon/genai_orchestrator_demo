@@ -1,0 +1,18 @@
+event_id,eqp_id,chamber,event_time,event_type,description
+1,ETCH-02,CH-A,2026-11-03 09:00:00,PM,Routine 2-week PM - chamber wet clean
+2,ETCH-02,CH-B,2026-11-03 14:00:00,PM,Routine 2-week PM - chamber wet clean
+3,ETCH-01,CH-A,2026-11-05 08:00:00,PM,Routine 2-week PM - chamber wet clean
+4,ETCH-01,CH-B,2026-11-05 13:00:00,PM,Routine 2-week PM - chamber wet clean
+5,CVD-01,CH-A,2026-11-07 10:00:00,PM,Showerhead clean
+6,PHOTO-02,CH-A,2026-11-08 11:00:00,PM,Lens calibration
+7,CMP-01,CH-A,2026-11-10 15:20:00,ALARM,Pad temperature high warning
+8,CMP-01,CH-A,2026-11-11 09:00:00,PART_REPLACE,Polishing pad replaced (end of life)
+9,ETCH-01,CH-A,2026-11-12 04:30:00,ALARM,He backside flow low (auto-cleared)
+10,PVD-01,CH-B,2026-11-13 09:00:00,PART_REPLACE,Target replaced
+11,CVD-02,CH-B,2026-11-14 10:00:00,PM,Showerhead clean
+12,CMP-02,CH-A,2026-11-15 09:00:00,PART_REPLACE,Polishing pad replaced (scheduled)
+13,ETCH-02,CH-A,2026-11-17 09:00:00,PM,Routine 2-week PM - chamber wet clean
+14,ETCH-02,CH-B,2026-11-18 10:12:00,ALARM,RF matcher reflected power warning (auto-cleared)
+15,CVD-02,CH-A,2026-11-19 22:10:00,ALARM,Heater zone2 temp deviation (auto-cleared)
+16,ETCH-02,CH-B,2026-11-20 02:47:00,ALARM,RF matcher reflected power warning (auto-cleared)
+17,ETCH-02,CH-B,2026-11-21 16:05:00,ALARM,RF matcher reflected power warning (auto-cleared)

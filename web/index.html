@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fab 불량 분석 에이전트</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6ea; --text: #1d2228; --muted: #6b7480;
+    --accent: #2f6fdf; --accent-soft: #e8f0fd; --user: #2f6fdf; --user-text: #fff;
+    --ok: #1f9d55; --warn: #d08b00; --err: #d1453b; --code-bg: #f1f3f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171b; --panel: #1c2026; --line: #2c323a; --text: #e6e9ed; --muted: #949ba5;
+      --accent: #6ea0ff; --accent-soft: #23324d; --user: #3a6fd8; --user-text: #fff;
+      --ok: #3ec37a; --warn: #e0a72e; --err: #ef6a60; --code-bg: #242a31;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 system-ui, "Malgun Gothic", sans-serif; height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; }
+  .status { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--err); margin-right: 4px; }
+  .dot.up { background: var(--ok); }
+  .mode { margin-left: auto; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0; }
+  #chat { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+  #log { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); white-space: normal; overflow-wrap: anywhere; }
+  .msg.user { align-self: flex-end; background: var(--user); color: var(--user-text); border-color: transparent; }
+  .msg .meta { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .msg pre { background: var(--code-bg); padding: 8px; border-radius: 6px; overflow-x: auto; }
+  .msg hr { border: 0; border-top: 1px dashed var(--line); margin: 8px 0; }
+  .msg .tbl { overflow-x: auto; margin: 6px 0; }
+  .msg .h { font-weight: 700; margin: 8px 0 4px; }
+  .msg .h1, .msg .h2 { font-size: 15px; }
+  .msg .gap { height: 8px; }
+  .msg .li { padding-left: 6px; }
+  .msg .quote { border-left: 3px solid var(--line); padding-left: 8px; color: var(--muted); }
+  .msg code { background: var(--code-bg); padding: 0 4px; border-radius: 4px; font-size: 12.5px; }
+  .chart { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel); }
+  .chart .ct { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart .axis { stroke: var(--line); }
+  .chart .tick { fill: var(--muted); font-size: 10px; }
+  .chart .ref { stroke: var(--warn); stroke-dasharray: 4 3; }
+  .chart .reflabel { fill: var(--warn); font-size: 10px; }
+  .chart .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .chart .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .ref { display: inline-block; margin: 2px 4px 0 0; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); cursor: pointer; font-size: 12px; border: 0; }
+  .examples { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 18px 8px; }
+  .examples button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+  form { display: flex; gap: 8px; padding: 12px 18px 16px; }
+  textarea { flex: 1; resize: none; height: 46px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; }
+  form button { padding: 0 18px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+  form button:disabled { opacity: .5; cursor: wait; }
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; padding: 10px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+  .pane { flex: 1; overflow: auto; padding: 14px; display: none; }
+  .pane.active { display: block; }
+  .step { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .step .head { display: flex; justify-content: space-between; font-weight: 600; }
+  .step .task { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .badge { font-size: 11px; padding: 0 6px; border-radius: 8px; color: #fff; background: var(--ok); }
+  .badge.missing_info { background: var(--warn); } .badge.system, .badge.not_allowed, .badge.error { background: var(--err); }
+  table { border-collapse: collapse; font-size: 12px; }
+  th, td { border: 1px solid var(--line); padding: 3px 6px; white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .typing { color: var(--muted); font-style: italic; }
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 40vh; }
+    #chat { border-right: 0; border-bottom: 1px solid var(--line); }
+    .msg { max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>반도체 불량 분석 에이전트</h1>
+  <div class="status" id="status"></div>
+  <span class="mode" id="mode">연결 확인 중</span>
+</header>
+<main>
+  <section id="chat">
+    <div id="log">
+      <div class="msg">수율·불량 조회, 원인 분석, 설비용 C++ 인터록 코드 생성을 도와드려요. 아래 예시를 눌러 시작해 보세요.</div>
+    </div>
+    <div class="examples" id="examples"></div>
+    <form id="form">
+      <textarea id="input" placeholder="질문을 입력하세요 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+      <button id="send">보내기</button>
+    </form>
+  </section>
+  <aside>
+    <div class="tabs">
+      <button class="active" data-pane="flow">호출 흐름</button>
+      <button data-pane="viewer">산출물</button>
+    </div>
+    <div class="pane active" id="flow"><p class="muted">질문을 보내면 어떤 에이전트가 어떤 순서로 호출됐는지 여기에 표시됩니다.</p></div>
+    <div class="pane" id="viewer"><p class="muted">답변의 산출물 ID를 누르면 내용을 볼 수 있습니다.</p></div>
+  </aside>
+</main>
+<script>
+const EXAMPLES = [
+  "LT1120-02 Lot 수율 알려줘",
+  "ETCH-02 B챔버 알람 이력 보여줘",
+  "지난주 수율 떨어진 원인 분석해줘",
+  "지난주 수율 하락 원인 찾아서 그거 막는 FDC 인터록 C++로 만들어줘",
+];
+const $ = (id) => document.getElementById(id);
+let sessionId = null;
+try { sessionId = sessionStorage.getItem("fab_session"); } catch (e) {}
+
+function esc(s) { return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function inline(s) {
+  return s.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+}
+function renderBlock(src) {
+  // 최소 마크다운: 표, 제목, 구분선, 인용, 목록, 문단
+  const lines = src.split("\n");
+  const out = [];
+  let i = 0;
+  const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+      const head = cells(l); i += 2;
+      const rows = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { rows.push(cells(lines[i])); i++; }
+      out.push(`<div class="tbl"><table><tr>${head.map(c => `<th>${inline(c)}</th>`).join("")}</tr>` +
+        rows.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join("")}</tr>`).join("") + `</table></div>`);
+      continue;
+    }
+    const h = l.match(/^(#{1,4})\s+(.*)$/);
+    if (h) { out.push(`<div class="h h${h[1].length}">${inline(h[2])}</div>`); i++; continue; }
+    if (/^\s*---+\s*$/.test(l)) { out.push("<hr>"); i++; continue; }
+    if (/^\s*&gt;\s?/.test(l)) { out.push(`<div class="quote">${inline(l.replace(/^\s*&gt;\s?/, ""))}</div>`); i++; continue; }
+    const li = l.match(/^\s*(?:[-*]|\d+\.)\s+(.*)$/);
+    if (li) { out.push(`<div class="li">• ${inline(li[1])}</div>`); i++; continue; }
+    if (!l.trim()) { out.push(`<div class="gap"></div>`); i++; continue; }
+    out.push(`<div>${inline(l)}</div>`); i++;
+  }
+  return out.join("");
+}
+function render(text) {
+  const parts = esc(text).split(/```/);
+  return parts.map((p, i) => i % 2 ? `<pre>${p.replace(/^\w*\n/, "")}</pre>` : renderBlock(p)).join("");
+}
+// ---- 차트 (분석 agent가 만든 사양을 그대로 그린다. 외부 라이브러리 없이 SVG) ----
+const SERIES = ["#2f6fdf", "#d1453b", "#1f9d55", "#d08b00"];
+function chartSvg(c) {
+  const W = 560, H = 240, L = 48, R = 12, T = 12, B = 34;
+  const rows = c.rows || [], xs = rows.map(r => String(r[c.x]));
+  const vals = rows.flatMap(r => c.y.map(k => Number(r[k]))).concat((c.reference_lines || []).map(r => r.value)).filter(v => !isNaN(v));
+  if (!rows.length || !vals.length) return "<div class='muted'>차트 데이터 없음</div>";
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (c.type === "bar") lo = Math.min(0, lo);
+  const pad = (hi - lo) * 0.08 || 1; lo -= c.type === "bar" && lo === 0 ? 0 : pad; hi += pad;
+  const sx = i => L + (xs.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (xs.length - 1));
+  const sy = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  let g = `<line class="axis" x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}"/><line class="axis" x1="${L}" y1="${T}" x2="${L}" y2="${H - B}"/>`;
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; g += `<text class="tick" x="${L - 4}" y="${sy(v) + 3}" text-anchor="end">${v.toFixed(Math.abs(hi - lo) < 10 ? 1 : 0)}</text>`; }
+  const slot = (W - L - R) / xs.length;
+  const xpos = i => c.type === "bar" ? L + slot * (i + 0.5) : sx(i);
+  const step = Math.ceil(xs.length / 8);
+  xs.forEach((x, i) => { if (i % step === 0) g += `<text class="tick" x="${xpos(i)}" y="${H - B + 14}" text-anchor="middle">${esc(x.length > 10 ? x.slice(5) : x)}</text>`; });
+  if (c.type === "bar") {
+    const bw = Math.max(2, slot * 0.8 / c.y.length);
+    rows.forEach((r, i) => c.y.forEach((k, j) => {
+      const v = Number(r[k]), x0 = L + slot * i + slot * 0.1 + bw * j;
+      g += `<rect x="${x0}" y="${Math.min(sy(v), sy(Math.max(lo, 0)))}" width="${bw}" height="${Math.abs(sy(Math.max(lo, 0)) - sy(v))}" fill="${SERIES[j % 4]}"><title>${esc(String(r[c.x]))} ${esc(k)}: ${v}${esc(c.unit || "")}</title></rect>`;
+    }));
+  } else {
+    c.y.forEach((k, j) => {
+      const pts = rows.map((r, i) => `${sx(i)},${sy(Number(r[k]))}`).join(" ");
+      g += `<polyline fill="none" stroke="${SERIES[j % 4]}" stroke-width="2" points="${pts}"/>`;
+      rows.forEach((r, i) => g += `<circle cx="${sx(i)}" cy="${sy(Number(r[k]))}" r="2.5" fill="${SERIES[j % 4]}"><title>${esc(String(r[c.x]))} ${esc(k)}: ${r[k]}${esc(c.unit || "")}</title></circle>`);
+    });
+  }
+  (c.reference_lines || []).forEach(rl => {
+    g += `<line class="ref" x1="${L}" y1="${sy(rl.value)}" x2="${W - R}" y2="${sy(rl.value)}"/><text class="reflabel" x="${W - R}" y="${sy(rl.value) - 3}" text-anchor="end">${esc(rl.label)} ${rl.value}</text>`;
+  });
+  const legend = c.y.map((k, j) => `<span><span class="sw" style="background:${SERIES[j % 4]}"></span>${esc(k)}</span>`).join("");
+  return `<div class="ct">${esc(c.title || "")}${c.unit ? ` <span class="muted">(${esc(c.unit)})</span>` : ""}</div>` +
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title || "chart")}">${g}</svg><div class="legend">${legend}</div>`;
+}
+async function appendCharts(el, artifacts) {
+  for (const a of (artifacts || []).filter(a => a.kind === "chart")) {
+    try {
+      const r = await fetch("/api/artifact/" + encodeURIComponent(a.id));
+      if (!r.ok) continue;
+      const d = await r.json();
+      const box = document.createElement("div"); box.className = "chart"; box.innerHTML = chartSvg(d.chart);
+      el.insertBefore(box, el.querySelector(".meta"));
+    } catch (e) {}
+  }
+}
+
+function addMsg(html, cls = "") {
+  const d = document.createElement("div");
+  d.className = "msg " + cls; d.innerHTML = html;
+  $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+  return d;
+}
+function showPane(name) {
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.pane === name));
+  document.querySelectorAll(".pane").forEach(p => p.classList.toggle("active", p.id === name));
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showPane(b.dataset.pane));
+
+async function refreshHealth() {
+  try {
+    const h = await (await fetch("/api/health")).json();
+    $("status").innerHTML = Object.entries(h).map(([a, s]) => `<span><span class="dot ${s === "up" ? "up" : ""}"></span>${a}</span>`).join("");
+    $("mode").textContent = h.main === "up" ? "Main agent 연결됨" : "개발용 라우터 (Main 미연결)";
+  } catch (e) { $("mode").textContent = "서버 연결 실패"; }
+}
+
+function renderFlow(data) {
+  if (!data.steps || !data.steps.length) { $("flow").innerHTML = `<p class="muted">trace ${esc(data.trace_id)} · 하위 호출 없음</p>`; return; }
+  $("flow").innerHTML = `<p class="muted">trace ${esc(data.trace_id)} · ${esc(data.mode)}</p>` + data.steps.map((s, i) => `
+    <div class="step">
+      <div class="head"><span>${i + 1}. main → ${esc(s.agent)}</span><span><span class="badge ${esc(s.status)}">${esc(s.status)}</span> ${(s.elapsed_ms / 1000).toFixed(1)}s</span></div>
+      <div class="task">${esc(s.task)}</div>
+      ${(s.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("")}
+    </div>`).join("");
+}
+
+async function openArtifact(id) {
+  showPane("viewer");
+  $("viewer").innerHTML = `<p class="muted">${esc(id)} 불러오는 중…</p>`;
+  const r = await fetch("/api/artifact/" + encodeURIComponent(id));
+  if (!r.ok) { $("viewer").innerHTML = `<p class="muted">${esc((await r.json()).detail || "조회 실패")}</p>`; return; }
+  const a = await r.json();
+  let html = `<h3>${esc(id)}</h3>`;
+  if (a.kind === "result") {
+    html += `<p class="muted">${a.rows}행 (앞 30행 미리보기)</p><div style="overflow:auto"><table><tr>${a.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr>` +
+      a.preview.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("") + `</table></div>`;
+  } else if (a.kind === "analysis") {
+    html += `<pre>${esc(JSON.stringify(a.json, null, 2))}</pre>`;
+  } else if (a.kind === "chart") {
+    html += `<div class="chart">${chartSvg(a.chart)}</div><p class="muted">원본 데이터: ${esc(a.chart.source_data_id || "")}</p>`;
+  } else {
+    html += a.files.length ? a.files.map(f => `<h4>${esc(f.path)}</h4><pre>${esc(f.content)}</pre>`).join("") : `<p class="muted">파일 없음</p>`;
+  }
+  $("viewer").innerHTML = html;
+}
+document.addEventListener("click", e => { const b = e.target.closest(".ref"); if (b) openArtifact(b.dataset.id); });
+
+async function send(text) {
+  if (!text.trim()) return;
+  addMsg(esc(text), "user");
+  $("input").value = ""; $("send").disabled = true;
+  const wait = addMsg(`<span class="typing">에이전트가 작업 중입니다…</span>`);
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, session_id: sessionId }) });
+    const data = await r.json();
+    sessionId = data.session_id;
+    try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {}
+    const refs = (data.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("");
+    wait.innerHTML = render(data.answer) + (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
+    renderFlow(data); showPane("flow");
+    appendCharts(wait, data.artifacts);
+  } catch (e) {
+    wait.innerHTML = `[연결 오류] ${esc(String(e))}`;
+  } finally { $("send").disabled = false; refreshHealth(); }
+}
+
+$("examples").innerHTML = EXAMPLES.map(q => `<button>${esc(q)}</button>`).join("");
+$("examples").onclick = e => { if (e.target.tagName === "BUTTON") send(e.target.textContent); };
+$("form").onsubmit = e => { e.preventDefault(); send($("input").value); };
+$("input").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send($("input").value); } };
+refreshHealth(); setInterval(refreshHealth, 10000);
+</script>
+</body>
+</html>

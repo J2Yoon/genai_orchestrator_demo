@@ -1,0 +1,44 @@
+// 고정 템플릿 - FDC 인터록 모듈 헤더.
+// codegen LLM이 채우는 자리: {{CLASS_DOC}}, {{EXTRA_MEMBERS}}, {{EXTRA_CONFIG}}
+// purpose: {{PURPOSE}}
+// source_analysis_id: {{ANALYSIS_ID}}
+#pragma once
+
+#include <cstddef>
+#include <string>
+
+#include "consecutive_judge.hpp"
+#include "sensor_source.hpp"
+#include "sensors.generated.hpp"
+
+namespace fab {
+
+enum class Verdict { kOk, kWarn, kHold, kSkip };
+const char* to_string(Verdict v);
+
+struct {{CLASS_NAME}}Config {
+    std::string eqp_id;
+    std::string chamber;
+    std::string sensor_id;
+    double warn = 0.0;
+    double hold = 0.0;
+    std::size_t window = 3;
+    std::size_t min_hits = 2;
+    std::string source_analysis_id;
+    {{EXTRA_CONFIG}}
+};
+
+/// {{CLASS_DOC}}
+class {{CLASS_NAME}} {
+public:
+    explicit {{CLASS_NAME}}({{CLASS_NAME}}Config cfg);
+    Verdict evaluate(const SensorSummary& s);
+    const {{CLASS_NAME}}Config& config() const { return cfg_; }
+
+private:
+    {{CLASS_NAME}}Config cfg_;
+    ConsecutiveJudge judge_;
+    {{EXTRA_MEMBERS}}
+};
+
+}  // namespace fab

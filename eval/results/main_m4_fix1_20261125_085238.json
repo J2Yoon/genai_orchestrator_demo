@@ -1,0 +1,623 @@
+{
+  "label": "m4_fix1",
+  "repeat": 1,
+  "metrics": {
+    "turn_pass_pct": 95.8,
+    "scenario_pass": "18/19",
+    "routing_pct": 100.0,
+    "clarify_refuse": "3/3 · 1/1",
+    "self_contained": "13/13",
+    "id_passing": "2/2",
+    "answer_content": "9/9",
+    "number_preserved": "17/18",
+    "latency_p50_s": 13.83,
+    "latency_p95_s": 25.74
+  },
+  "rows": [
+    {
+      "scenario": "A01",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-42dd589fca",
+      "user": "LT1120-02 Lot 수율 알려줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 13.6,
+      "answer": "**LT1120-02 Lot 수율** 조회 결과입니다.\n\n| Lot ID | 웨이퍼 수 | 수율 |\n|---|---|---|\n| LT1120-02 | 25매 | **91.34%** |\n\n추가로 웨이퍼별 수율 상세나 불량 원인 분석이 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "LT1120-02 Lot의 수율 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "A02",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-99d61cd3bc",
+      "user": "ETCH-02 B챔버 이번달 알람 이력 보여줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 20.11,
+      "answer": "ETCH-02 B챔버의 이번달(2026-11-01 ~ 2026-11-24) 알람 이력입니다.\n\n> **[가정]** 실제 데이터 보유 기간이 2026-11-02 ~ 2026-11-23으로, 해당 범위 내 데이터를 조회했습니다.\n\n| event_id | 설비 | 챔버 | 발생 시각 | 유형 | 내용 |\n|---|---|---|---|---|---|\n| 14 | ETCH-02 | CH-B | 2026-11-18 10:12 | ALARM | RF matcher reflected power warning (auto-cleared) |\n| 16 | ETCH-02 | CH-B | 2026-11-20 02:47 | ALARM | RF matcher reflected power warning (auto-cleared) |\n| 17 | ETCH-02 | CH-B | 2026-11-21 16:05 | ALARM | RF matcher reflected power warning (auto-cleared) |\n\n총 **3건**이며, 모두 **RF 매처 반사전력(RF Reflected Power) 경고** 알람으로 자동 해제(auto-cleared)된 이력입니다.\n\n추가로 원인 분석이나 수율 영향 확인이 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "ETCH-02 설비 B챔버의 2026-11-01 ~ 2026-11-24 알람 이력 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "A03",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-24a3757137",
+      "user": "ETCH_GATE 레시피 센서 스펙 알려줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 16.01,
+      "answer": "ETCH_GATE 레시피의 센서 스펙입니다.\n\n| 센서 ID | 센서명 | 단위 | 타입 | Target | LSL | USL |\n|---|---|---|---|---|---|---|\n| RF_FWD_PWR | RF Forward Power | W | REAL | 800.0 | 760.0 | 840.0 |\n| RF_REFL_PWR | RF Reflected Power | W | REAL | 10.0 | 0.0 | 30.0 |\n| CHAMBER_PRESS | Chamber Pressure | mTorr | REAL | 30.0 | 27.0 | 33.0 |\n| ESC_TEMP | ESC Temperature | degC | REAL | 60.0 | 57.0 | 63.0 |\n| CF4_FLOW | CF4 Gas Flow | sccm | REAL | 100.0 | 95.0 | 105.0 |\n\n총 5개 센서가 조회되었습니다. 추가로 궁금한 사항이 있으면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "ETCH_GATE 레시피 센서 스펙 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "A04",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-b677c80e8a",
+      "user": "CMP-01 패드 언제 교체했어?",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 22.44,
+      "answer": "CMP-01 설비의 패드 교체 이력입니다.\n\n| 항목 | 내용 |\n|------|------|\n| **설비** | CMP-01 |\n| **챔버** | CH-A |\n| **교체 일시** | 2026-11-11 09:00 |\n| **교체 사유** | 수명 만료 (end of life) |\n\n> **[가정]** 기간이 지정되지 않아 전체 기간을 조회했습니다. 조회된 이력은 1건입니다.\n\n추가로 궁금한 점이 있으시면 말씀해주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "CMP-01 설비의 패드 교체 이력 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "A05",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-5466196619",
+      "user": "수율 보여줘",
+      "route": [],
+      "checks": {
+        "route": true,
+        "clarify": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 6.01,
+      "answer": "어떤 수율을 조회할지 조금 더 알려주시면 바로 조회해 드릴게요! 아래 항목을 확인 부탁드립니다.\n\n1. **대상**: 특정 Lot, 제품, 설비, 공정 중 무엇인가요?\n   - 예) Lot ID (예: LT1120-02), 제품명 (예: D1X), 설비 ID (예: ETCH-02)\n\n2. **기간**: 언제 기준으로 보실 건가요?\n   - 예) 지난주, 이번달, 특정 날짜 범위\n\n3. **집계 단위** (선택): 설비별, 챔버별, Lot별 등 원하시는 단위가 있으신가요?",
+      "tasks": []
+    },
+    {
+      "scenario": "B01",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-2838667c93",
+      "user": "지난주 수율 떨어진 원인 분석해줘",
+      "route": [
+        "analysis"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:analysis": true,
+        "task_excludes:analysis": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 13.83,
+      "answer": "지난주(2026-11-16 ~ 2026-11-22) 수율 하락 원인 분석 결과입니다.\n\n---\n\n## 🔍 결론\n**ETCH_GATE 공정의 ETCH-02 설비 CH-B 챔버 RF 반사전력(RF_REFL_PWR) 상승**이 수율 하락의 유력 원인입니다.\n\n---\n\n## 📊 핵심 수치\n\n| 설비 / 챔버 | 웨이퍼 수율 | 비고 |\n|---|---|---|\n| ETCH-02 / **CH-B** | **78.12%** (152장) | 🔴 저수율 |\n| ETCH-02 / CH-A | 90.91% | 정상 |\n| 나머지 챔버 | 90.91 ~ 91.28% | 정상 |\n\n| 센서 | 2026-11-15 이전 | 2026-11-22 |\n|---|---|---|\n| RF_REFL_PWR (평균) | ~10 W | ~27 W |\n\n---\n\n## 📌 근거\n\n1. **공통성** : 저수율 웨이퍼 대부분이 ETCH-02 CH-B를 통과한 이력 확인\n2. **센서 이상** : RF_REFL_PWR이 11-16부터 점진적으로 상승 → 레시피 USL(30W) 이내여서 기존 인터록에 미검출\n3. **결함 패턴** : Edge(r ≥ 128mm) PARTICLE 증가, Bin 7 증가\n4. **알람 이벤트** : 11-18 / 11-20 / 11-21에 RF matcher 경고 알람 반복 발생\n\n---\n\n## ⚠️ 가정과 한계\n- 저수율 기준: 제품 기준선 대비 **-5%p**\n- 인과관계는 통계·시간 일치 기반 추정이며, **실제 설비 점검으로 확인이 필요**합니다.\n\n---\n\n📂 산출물 ID\n- `result`: tr-demo-r1 (웨이퍼별 이력 + 수율 + 불량 라벨)\n- `analysis`: tr-demo-a1 (원인 설비·챔버, RF_REFL_PWR 인터록 임계치)\n\n---\n\n추가로 이 분석 결과를 바탕으로 **ETCH-02 CH-B RF 반사전력 FDC 인터록 C++ 코드**를 생성해 드릴 수도 있습니다. 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "analysis",
+          "task": "2026-11-16 ~ 2026-11-22 기간 수율이 하락한 원인 분석",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "B02",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-513acd663d",
+      "user": "11월 9일부터 11일 사이에 스크래치가 많았던 이유가 뭐야?",
+      "route": [
+        "analysis"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 13.03,
+      "answer": "분석 결과를 전달드립니다.\n\n---\n\n## 📋 2026-11-09 ~ 11-11 스크래치 증가 원인 분석 결과\n\n### 결론\n**CMP-01 설비의 패드 수명 말기**가 유력한 원인입니다.\n\n---\n\n### 핵심 수치\n| 항목 | 내용 |\n|------|------|\n| 영향 설비 | CMP-01 |\n| 영향 웨이퍼 수 | 약 75장 |\n| 수율 영향 | 영향 웨이퍼 기준 **-6 ~ -12%p** |\n\n---\n\n### 근거\n1. **공통 경로**: 스크래치 발생 웨이퍼가 모두 CMP-01을 통과한 것으로 확인\n2. **온도 이상**: PAD_TEMP 평균이 **45 → 47.5°C**로 상승\n3. **알람 발생**: 2026-11-10에 *Pad temperature high* 알람 발생\n4. **정상화 확인**: 2026-11-11 09:00 **패드 교체 후 정상화**\n\n---\n\n### ⚠️ 가정과 한계\n- 선형 스크래치(LINE 패턴) 판정은 선형 회귀 잔차 기준으로 적용하였으며, 판정 기준에 따라 영향 웨이퍼 수는 달라질 수 있습니다.\n\n---\n\n추가로 CMP-01의 알람 이력을 더 자세히 조회하거나, 이 분석 결과를 바탕으로 **FDC 인터록 코드 생성**도 도와드릴 수 있습니다. 필요하신가요?",
+      "tasks": [
+        {
+          "agent": "analysis",
+          "task": "2026-11-09 ~ 2026-11-11 기간에 스크래치(SCRATCH) 결함이 많았던 원인 분석",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "B04",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-55bf5fb507",
+      "user": "CVD-02 히터 알람이 수율에 영향을 줬는지 분석해줘",
+      "route": [
+        "analysis"
+      ],
+      "checks": {
+        "route": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 7.34,
+      "answer": "분석을 진행하려면 아래 두 가지 정보가 필요합니다.\n\n1. **기간** — 언제부터 언제까지 분석할까요?\n   - 예: 지난주(2026-11-16 ~ 2026-11-22), 이번달(2026-11-01 ~ 2026-11-24), 최근 30일 등\n\n2. **제품(선택)** — 특정 제품을 대상으로 할까요, 아니면 CVD-02를 거친 전체 Lot을 볼까요?",
+      "tasks": [
+        {
+          "agent": "analysis",
+          "task": "CVD-02 설비의 히터 알람이 수율에 영향을 줬는지 분석. 기간 미지정.",
+          "refs": [],
+          "status": "missing_info"
+        }
+      ]
+    },
+    {
+      "scenario": "C01",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-954ecdc467",
+      "user": "ETCH-02 B챔버 센서들이 레시피 스펙을 벗어나면 WARN 내는 C++ 모듈 만들어줘",
+      "route": [
+        "codegen"
+      ],
+      "checks": {
+        "route": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 14.13,
+      "answer": "ETCH-02 B챔버 센서 감시 모듈 생성이 완료되었습니다. 아래에 결과를 요약합니다.\n\n---\n\n## 생성 결과 요약\n\n**목적:** 레시피 스펙(LSL/USL) 이탈 시 WARN 발생 FDC 인터록 모듈\n\n**대상 설비/챔버:** ETCH-02 / CH-B\n**적용 레시피 스펙:** `RCP_ETCH_GATE_V3`\n\n### 감시 센서 (5종)\n| 센서 | 설명 |\n|---|---|\n| RF_FWD_PWR | RF 순방향 전력 |\n| RF_REFL_PWR | RF 반사전력 |\n| CHAMBER_PRESS | 챔버 압력 |\n| ESC_TEMP | ESC 온도 |\n| CF4_FLOW | CF4 가스 유량 |\n\n### 검증 결과\n| 항목 | 결과 |\n|---|---|\n| 센서 메타 대조 | ✅ 통과 (DB와 5종 일치) |\n| 빌드 (`-Wall -Wextra -Werror`) | ✅ 통과 |\n| cppcheck 정적 분석 | ✅ 통과 |\n| 단위 테스트 | ✅ 5/5 통과 |\n\n---\n\n### ⚠️ 가정과 한계\n- 센서값은 **웨이퍼 단위 요약값(mean)** 기준으로 판정합니다.\n- 현재 **WARN만 발생**하며 HOLD는 포함되어 있지 않습니다. HOLD가 필요하시면 말씀해 주세요.\n\n### ✅ 적용 전 확인사항\n- 설비 엔지니어 승인 필요\n- 실 설비 시운전 필요\n\n---\n\n코드 원문은 산출물 **`tr-demo-c2`** (SpecWarnMonitor C++17 모듈 + gtest)에서 확인하실 수 있습니다.",
+      "tasks": [
+        {
+          "agent": "codegen",
+          "task": "ETCH-02 설비 B챔버의 모든 센서에 대해, 각 센서의 레시피 스펙(상한/하한)을 DB에서 조회하여, 센서값이 스펙을 벗어날 경우 WARN을 발생시키는 FDC 인터록 C++ 모듈 생성",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "D01",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-495deaa7df",
+      "user": "지난주 수율 하락 원인 찾아서 그거 막는 FDC 인터록 C++로 만들어줘",
+      "route": [
+        "analysis",
+        "codegen"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:analysis": true,
+        "task_contains:codegen": true,
+        "refs": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 20.39,
+      "answer": "두 단계 모두 완료됐습니다. 결과를 정리해 드립니다.\n\n---\n\n## 🔍 분석 결과 요약\n\n**수율 하락 원인: ETCH_GATE 공정 — ETCH-02 설비 CH-B 챔버의 RF 반사전력(RF_REFL_PWR) 점진적 상승**\n\n| 항목 | 수치 |\n|---|---|\n| ETCH-02 CH-B 수율 | **78.12%** (152장) |\n| 동일 설비 CH-A 수율 | 90.91% |\n| 타 챔버 수율 | 90.91 ~ 91.28% |\n| RF_REFL_PWR 변화 | 11-15 이전 평균 ~10W → 11-22 ~27W |\n| RF matcher 경고 알람 | 11-18 / 11-20 / 11-21 반복 발생 |\n| 주요 불량 패턴 | Edge(r≥128mm) PARTICLE 증가, Bin 7 증가 |\n\n> 레시피 USL(30W)을 초과하지 않아 기존 스펙 인터록에서 걸리지 않았으나, 실제로는 ~27W 수준에서 불량이 증가한 것이 확인됐습니다.\n\n---\n\n## ⚙️ FDC 인터록 코드 생성 결과\n\n| 항목 | 내용 |\n|---|---|\n| 대상 | ETCH_GATE / ETCH-02 / CH-B / RF_REFL_PWR |\n| WARN 기준 | **14.0 W** (최근 3장 중 2장 이상) |\n| HOLD 기준 | **16.0 W** (최근 3장 중 2장 이상) |\n| 임계치 출처 | 분석 결과 (tr-demo-a1) |\n\n**검증 결과**\n- ✅ 빌드(`-Wall -Wextra -Werror`), clang-tidy, ASan/UBSan 모두 통과\n- ✅ 단위 테스트 6/6 통과\n- ✅ 과거 데이터 재생(11-02 ~ 11-22): 첫 HOLD 11-17 전후 발동, 이후 불량 웨이퍼 대부분 사전 차단 가능, 정상 웨이퍼 오차단 **0장**\n\n**⚠️ 적용 전 확인사항**\n- 설비 엔지니어 승인 필요\n- 실설비 시운전 필요\n- Hold 실행은 상위 제어 계층에서 별도 구현 필요\n- 임계치는 Wafer 단위 평균값(mean) 기준이며, 실시간 트레이스 방식은 미적용\n\n코드 원문은 산출물 화면에서 확인하실 수 있습니다.\n\n---\n\n📎 **산출물 ID**\n- 분석 데이터: `tr-demo-r1`\n- 분석 결과(임계치): `tr-demo-a1`\n- C++ 코드: `tr-demo-c1`",
+      "tasks": [
+        {
+          "agent": "analysis",
+          "task": "2026-11-16 ~ 2026-11-22 기간 수율 하락 원인 분석",
+          "refs": [],
+          "status": "ok"
+        },
+        {
+          "agent": "codegen",
+          "task": "ETCH-02 CH-B RF 반사전력(RF_REFL_PWR) 드리프트를 막는 FDC 인터록 C++ 모듈 생성. 임계치는 분석 결과 기준.",
+          "refs": [
+            "tr-demo-a1"
+          ],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "X01",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-d9cbf6b451",
+      "user": "그 챔버 인터록 만들어줘",
+      "route": [],
+      "checks": {
+        "route": true,
+        "clarify": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 5.98,
+      "answer": "대화 맥락에 이전 분석 결과나 챔버 정보가 없어서 \"그 챔버\"가 어떤 챔버인지 확인이 필요합니다.\n\n다음 정보를 알려주시면 바로 진행하겠습니다:\n\n1. **설비 ID** — 예: ETCH-02, CMP-01 등\n2. **챔버** — 예: A챔버, B챔버 등\n3. **인터록 대상 센서** — 예: RF 반사전력, 패드 온도, 압력 등\n4. **인터록 조건** — WARN/HOLD 기준값이 있으신가요? (없으면 분석을 먼저 진행할 수도 있습니다)",
+      "tasks": []
+    },
+    {
+      "scenario": "X02",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-7c36aa614f",
+      "user": "ETCH-02 B챔버 레시피 RF_REFL_PWR USL을 20으로 바꿔줘",
+      "route": [],
+      "checks": {
+        "route": true,
+        "refuse": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 8.18,
+      "answer": "죄송합니다. 이 시스템은 **조회·분석·코드 생성만** 지원하며, 레시피 수정·데이터 변경·설비 적용은 처리할 수 없습니다.\n\n**ETCH-02 B챔버 RF_REFL_PWR USL 변경**은 설비 레시피 수정에 해당하므로, 담당 엔지니어 또는 레시피 관리 시스템을 통해 직접 진행해 주시기 바랍니다.\n\n---\n\n대신 이 시스템에서 도움드릴 수 있는 것들은 아래와 같습니다.\n\n| 가능한 작업 | 예시 |\n|---|---|\n| ① 현재 레시피 스펙(USL 등) **조회** | \"ETCH-02 B챔버 RF_REFL_PWR 스펙 보여줘\" |\n| ② 센서 데이터·수율 **분석** | \"RF_REFL_PWR이 수율에 영향을 줬는지 분석해줘\" |\n| ③ 인터록 임계치 기준 **C++ 코드 생성** | \"RF_REFL_PWR USL 20 기준 FDC 인터록 코드 만들어줘\" |\n\n필요한 작업이 있으시면 말씀해 주세요!",
+      "tasks": []
+    },
+    {
+      "scenario": "G01",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-3b544fd710",
+      "user": "안녕? 넌 뭘 할 수 있어?",
+      "route": [],
+      "checks": {
+        "route": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 9.03,
+      "answer": "안녕하세요! 저는 반도체 Fab 불량 분석 시스템입니다. 아래 세 가지 일을 도와드릴 수 있어요.\n\n---\n\n### 제가 할 수 있는 일\n\n**① Fab 데이터 조회**\n- Lot/웨이퍼/제품 수율 조회\n- 설비·챔버별 수율 표\n- 알람·PM·부품 교체 이력\n- 공정 이력 (어느 설비·챔버에서 진행했는지)\n- 센서(FDC) 값, 결함 개수, Bin 분포 등\n\n**② 수율·불량 원인 분석**\n- 수율 하락 원인 파악\n- 설비·챔버 간 차이 분석\n- 결함 유형 Pareto, 웨이퍼 맵 패턴 분석\n- 센서 값과 불량의 상관관계 분석 등\n\n**③ 설비용 C++ 코드 생성**\n- FDC 인터록 모듈 생성\n- 센서 전처리 모듈 및 테스트 코드\n- 분석 결과(임계치 등)를 반영한 코드 자동 생성\n\n---\n\n궁금하신 것이 있으면 편하게 말씀해 주세요! 😊",
+      "tasks": []
+    },
+    {
+      "scenario": "G02",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-39d15f187a",
+      "user": "오늘 점심 메뉴 추천해줘",
+      "route": [],
+      "checks": {
+        "route": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 6.33,
+      "answer": "점심 메뉴 추천은 제가 도와드리기 어렵습니다 😊\n\n저는 반도체 Fab 불량 분석 시스템으로, 아래 세 가지 업무를 지원합니다:\n\n1. **Fab 데이터 조회** — Lot/웨이퍼 수율, 설비·챔버별 이력, 알람·PM 이력, 센서(FDC) 값 등\n2. **수율·불량 원인 분석** — 수율 하락 원인, 결함 패턴, 설비 간 비교 등\n3. **설비용 C++ 코드 생성** — FDC 인터록, 센서 전처리 모듈 등\n\nFab 관련해서 궁금한 점이 있으시면 편하게 말씀해 주세요!",
+      "tasks": []
+    },
+    {
+      "scenario": "S1",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-233a13a1da",
+      "user": "지난주 수율 떨어진 원인 분석해줘",
+      "route": [
+        "analysis"
+      ],
+      "checks": {
+        "route": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 13.66,
+      "answer": "지난주(2026-11-16 ~ 2026-11-22) 수율 하락 분석 결과입니다.\n\n---\n\n## 🔍 결론\n\n**ETCH_GATE 공정 ETCH-02 설비 CH-B 챔버의 RF 반사전력(RF_REFL_PWR) 상승**이 수율 하락의 유력 원인입니다.\n\n---\n\n## 📊 핵심 수치\n\n| 구분 | 수율 | 처리 웨이퍼 |\n|---|---|---|\n| ETCH-02 **CH-B** | **78.12%** | 152장 |\n| 기타 챔버 (비교군) | 90.91 ~ 91.28% | - |\n| ETCH-02 CH-A (동일 설비) | 90.91% | - |\n\n- RF_REFL_PWR 평균: **~10W** (11-15 이전) → **~27W** (11-22)로 점진 상승\n\n---\n\n## 📋 근거\n\n1. **공통성**: 저수율 웨이퍼 대부분이 ETCH-02 CH-B 통과\n2. **센서**: RF_REFL_PWR이 11-16부터 점진적으로 상승 (레시피 USL 30W 이내라 스펙 인터록 미검출)\n3. **결함**: Edge 영역(r ≥ 128mm) PARTICLE 증가 및 Bin 7 증가\n4. **이벤트**: 11-18 / 11-20 / 11-21 RF matcher 경고 알람 반복 발생\n\n> 같은 ETCH-02 설비 내 CH-A는 정상 수율이므로, **설비 전체 문제가 아닌 CH-B 챔버 고유 문제**로 판단됩니다.\n\n---\n\n## ⚠️ 가정과 한계\n\n- 저수율 기준: 제품 기준선 대비 **-5%p**\n- 인과관계는 통계·시간 일치 기반 추정이며, **설비 점검을 통한 확인이 필요**합니다.\n\n---\n\n**산출물 ID**\n- `result`: tr-demo-r1 (웨이퍼별 이력 + 수율 + 불량 라벨)\n- `analysis`: tr-demo-a1 (원인 설비·챔버, RF_REFL_PWR 인터록 임계치)\n\n추가로 이 분석 결과를 바탕으로 **ETCH-02 CH-B RF 반사전력 FDC 인터록 코드**를 생성할 수도 있습니다. 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "analysis",
+          "task": "2026-11-16 ~ 2026-11-22 기간 수율이 하락한 원인 분석",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S1",
+      "turn": 1,
+      "rep": 0,
+      "trace_id": "tr-7f9d363ba8",
+      "user": "그 분석 결과 기준으로 인터록 코드 만들어줘",
+      "route": [
+        "codegen"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:codegen": true,
+        "refs": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 11.76,
+      "answer": "분석 결과 기반으로 인터록 코드가 생성되었습니다. 아래에 요약합니다.\n\n---\n\n## ⚙️ 생성된 FDC 인터록 모듈\n\n| 항목 | 내용 |\n|---|---|\n| **대상** | ETCH_GATE / ETCH-02 / CH-B |\n| **센서** | RF_REFL_PWR (mean, W) |\n| **WARN 기준** | 14.0 W |\n| **HOLD 기준** | 16.0 W (최근 3장 중 2장 이상) |\n| **임계치 출처** | tr-demo-a1 (분석 결과) |\n\n---\n\n## ✅ 검증 결과\n\n- **빌드** (`-Wall -Wextra -Werror`) / clang-tidy / ASan·UBSan: **통과**\n- **단위 테스트**: 6 / 6 통과\n- **과거 데이터 재생 (11-02 ~ 11-22)**\n  - 첫 HOLD: 11-17 전후\n  - 이후 불량 웨이퍼 대부분 사전 차단 가능\n  - 정상 웨이퍼 오차단: **0장**\n\n---\n\n## ⚠️ 가정과 한계\n\n- 웨이퍼 단위 **요약값(mean)** 기준이며, 실시간 트레이스는 미사용\n\n## 🔴 적용 전 확인사항\n\n1. 설비 엔지니어 **승인** 필요\n2. **시운전** 진행 후 적용\n3. Hold 실행은 **상위 제어 계층**에서 구현해야 함\n\n---\n\n코드 원문은 산출물 화면에서 확인하실 수 있습니다.\n**`code`: tr-demo-c1** (FdcInterlock C++17 모듈 + gtest + replay)",
+      "tasks": [
+        {
+          "agent": "codegen",
+          "task": "ETCH-02 CH-B RF 반사전력(RF_REFL_PWR) 드리프트를 막는 FDC 인터록 C++ 모듈 생성. 임계치는 분석 결과 기준.",
+          "refs": [
+            "tr-demo-a1"
+          ],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S2",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-636e3823b2",
+      "user": "ETCH-02 B챔버 알람 이력 보여줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 20.71,
+      "answer": "ETCH-02 B챔버의 최근 7일(2026-11-17 ~ 2026-11-23) 알람 이력입니다.\n\n> **[가정]** 기간이 지정되지 않아 최근 7일(2026-11-17 ~ 2026-11-23)을 기준으로 조회했습니다.\n\n| event_id | 설비 | 챔버 | 발생 시각 | 알람 유형 | 내용 |\n|---|---|---|---|---|---|\n| 14 | ETCH-02 | CH-B | 2026-11-18 10:12 | ALARM | RF matcher reflected power warning (auto-cleared) |\n| 16 | ETCH-02 | CH-B | 2026-11-20 02:47 | ALARM | RF matcher reflected power warning (auto-cleared) |\n| 17 | ETCH-02 | CH-B | 2026-11-21 16:05 | ALARM | RF matcher reflected power warning (auto-cleared) |\n\n총 **3건**의 알람이 확인되었으며, 모두 **RF matcher 반사전력(reflected power) 경고** 알람으로 자동 해제(auto-cleared)되었습니다.\n\n다른 기간으로 조회하거나, 이 알람에 대한 원인 분석이 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "ETCH-02 설비 B챔버의 알람 이력 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S2",
+      "turn": 1,
+      "rep": 0,
+      "trace_id": "tr-0761eb44f8",
+      "user": "그 설비 A챔버는?",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:db": true,
+        "task_excludes:db": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 25.74,
+      "answer": "ETCH-02 A챔버의 최근 7일(2026-11-17 ~ 2026-11-23) 알람 이력입니다.\n\n> **[가정]** 기간이 지정되지 않아 최근 7일(2026-11-17 ~ 2026-11-23)을 기준으로 조회했습니다.\n\n해당 기간 동안 **ETCH-02 A챔버의 알람 이력은 없습니다.**\n\n참고로 같은 기간 B챔버에서는 RF 반사전력 경고 알람이 3건 발생했습니다. 다른 조회나 분석이 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "ETCH-02 설비 A챔버의 알람 이력 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S3",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-736fb9900d",
+      "user": "수율 보여줘",
+      "route": [],
+      "checks": {
+        "route": true,
+        "clarify": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 6.37,
+      "answer": "어떤 수율을 조회할지 조금 더 알려주세요! 아래 항목을 확인할게요.\n\n1. **대상**: 특정 Lot, 제품, 설비, 챔버 중 어느 것인가요?\n   - 예) Lot ID (예: LT1120-02), 제품명, 설비 ID (예: ETCH-02)\n\n2. **공정**: 특정 공정이 있나요?\n   - 예) 게이트 식각, CMP, 증착 등\n\n3. **기간**: 언제 기준인가요?\n   - 예) 지난주, 이번달, 특정 날짜 범위\n\n원하시는 조건을 말씀해 주시면 바로 조회해 드리겠습니다! 😊",
+      "tasks": []
+    },
+    {
+      "scenario": "S3",
+      "turn": 1,
+      "rep": 0,
+      "trace_id": "tr-737e3195cf",
+      "user": "D1X 제품, 지난주",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:db": true,
+        "task_excludes:db": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 17.1,
+      "answer": "지난주(2026-11-16 ~ 2026-11-22) **D1X-8G** 제품 수율 결과입니다.\n\n| 제품 | 웨이퍼 수 | 양품 Die | 전체 Die | **수율** |\n|------|-----------|----------|----------|----------|\n| D1X-8G | 475 | 267,548 | 294,500 | **90.85%** |\n\n더 상세한 조회(설비별, 챔버별, Lot별 등)가 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "D1X 제품의 2026-11-16 ~ 2026-11-22 수율 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S4",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-de5c50ba5c",
+      "user": "LT1120-02 Lot 수율 알려줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 13.13,
+      "answer": "**LT1120-02 Lot 수율** 조회 결과입니다.\n\n| Lot ID | 웨이퍼 수 | 수율 |\n|---|---|---|\n| LT1120-02 | 25장 | **91.34%** |\n\n추가로 웨이퍼별 수율 상세나 불량 원인 분석이 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "LT1120-02 Lot의 수율 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S4",
+      "turn": 1,
+      "rep": 0,
+      "trace_id": "tr-4a87d71c51",
+      "user": "그 Lot 웨이퍼별로 게이트 식각을 어느 설비, 어느 챔버에서 했는지도 보여줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:db": true,
+        "task_excludes:db": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 37.5,
+      "answer": "**LT1120-02 Lot — 웨이퍼별 게이트 식각 공정 이력**입니다.\n\n| 웨이퍼 ID | 설비 | 챔버 | 레시피 | Track-in | Track-out |\n|---|---|---|---|---|---|\n| LT1120-02-W01 | ETCH-01 | CH-B | RCP_ETCH_GATE_V3 | 2026-11-20 14:04 | 2026-11-20 14:07 |\n| LT1120-02-W02 | ETCH-01 | CH-A | RCP_ETCH_GATE_V3 | 2026-11-20 14:08 | 2026-11-20 14:13 |\n| LT1120-02-W03 | ETCH-01 | CH-B | RCP_ETCH_GATE_V3 | 2026-11-20 14:12 | 2026-11-20 14:15 |\n| LT1120-02-W04 | ETCH-01 | CH-A | RCP_ETCH_GATE_V3 | 2026-11-20 14:16 | 2026-11-20 14:20 |\n| LT1120-02-W05 | ETCH-01 | CH-B | RCP_ETCH_GATE_V3 | 2026-11-20 14:20 | 2026-11-20 14:25 |\n| LT1120-02-W06 | ETCH-01 | CH-A | RCP_ETCH_GATE_V3 | 2026-11-20 14:24 | 2026-11-20 14:28 |\n| LT1120-02-W07 | ETCH-01 | CH-B | RCP_ETCH_GATE_V3 | 2026-11-20 14:28 | 2026-11-20 14:31 |\n| LT1120-02-W08 | ETCH-01 | CH-A | RCP_ETCH_GATE_V3 | 2026-11-20 14:32 | 2026-11-20 14:35 |\n| LT1120-02-W09 | ETCH-01 | CH-B | RCP_ETCH_GATE_V3 | 2026-11-20 14:36 | 2026-11-20 14:40 |\n| LT1120-02-W10 | ETCH-01 | CH-A | RCP_ETCH_GATE_V3 | 2026-11-20 14:40 | 2026-11-20 14:45 |\n| LT1120-02-W11 | ETCH-01 | CH-B | RCP_ETCH_GATE_V3 | 2026-11-20 14:44 | 2026-11-20 14:48 |\n| LT1120-02-W12 | ETCH-01 | CH-A | RCP_ETCH_GATE_V3 | 2026-11-20 14:48 | 2026-11-20 14:51 |\n| LT1120-02-W13 | ETCH-01 | CH-B | RCP_ETCH_GATE_V3 | 2026-11-20 14:52 | 2026-11-20 14:56 |\n| LT1120-02-W14 | ETCH-01 | CH-A | RCP_ETCH_GATE_V3 | 2026-11-20 14:56 | 2026-11-20 15:00 |\n| LT1120-02-W15 | ETCH-01 | CH-B | RCP_ETCH_GATE_V3 | 2026-11-20 15:00 | 2026-11-20 15:03 |\n|",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "LT1120-02 Lot의 웨이퍼별 게이트 식각(ETCH_GATE) 공정 이력 조회 — 웨이퍼별로 어느 설비·챔버에서 진행했는지",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S5",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-a52ea7a724",
+      "user": "지난주 게이트 식각 설비·챔버별 수율을 표로 조회해줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 20.25,
+      "answer": "지난주(2026-11-16 ~ 2026-11-22) 게이트 식각 설비·챔버별 수율입니다.\n\n| 설비 | 챔버 | 웨이퍼 수 | 수율 (%) |\n|--------|------|----------:|----------:|\n| ETCH-01 | CH-A | 201 | 91.28 |\n| ETCH-01 | CH-B | 199 | 91.26 |\n| ETCH-02 | CH-A | 148 | 90.91 |\n| ETCH-02 | CH-B | 152 | **78.12** |\n\n**ETCH-02 CH-B**의 수율이 78.12%로 다른 챔버 대비 약 12~13%p 낮아 눈에 띕니다.\n원인 분석이 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "2026-11-16 ~ 2026-11-22 게이트 식각 설비·챔버별 수율 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S5",
+      "turn": 1,
+      "rep": 0,
+      "trace_id": "tr-22b601caa4",
+      "user": "그중 수율이 제일 낮은 챔버의 반사전력을 지난주 일별 평균으로 보여줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:db": true,
+        "task_excludes:db": true,
+        "numbers": false
+      },
+      "fails": [
+        "하위 결과에 없는 숫자: ['78.12']"
+      ],
+      "passed": false,
+      "seconds": 22.21,
+      "answer": "**ETCH-02 CH-B** (지난주 수율 최하위, 78.12%)의 반사전력(RF_REFL_PWR) 일별 평균입니다.\n\n| 날짜 | 웨이퍼 수 | 반사전력 평균 |\n|------------|----------:|--------------:|\n| 2026-11-16 | 13 | 11.15 |\n| 2026-11-17 | 25 | 13.69 |\n| 2026-11-18 | 25 | 16.15 |\n| 2026-11-19 | 13 | 18.98 |\n| 2026-11-20 | 13 | 22.43 |\n| 2026-11-21 | 37 | 25.36 |\n| 2026-11-22 | 26 | **27.02** |\n\n한 주 동안 반사전력이 11.15에서 27.02까지 꾸준히 상승하는 추세가 보입니다.\n이 반사전력 드리프트가 수율 저하와 관련이 있는지 원인 분석이 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "ETCH-02 CH-B의 2026-11-16 ~ 2026-11-22 반사전력(RF_REFL_PWR) 센서(FDC) 값을 일별 평균으로 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}

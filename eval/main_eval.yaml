@@ -1,0 +1,154 @@
+# Main agent 평가셋 (M0)
+# - 기준일: 2026-11-24 (지난주 = 2026-11-16 ~ 2026-11-22)
+# - 시나리오 = 한 세션. turns를 순서대로 /chat에 보낸다 (같은 session_id).
+# - 채점 필드 (턴마다, 있는 것만 채점):
+#     route            : 이번 턴에 호출돼야 하는 하위 agent 순서. 예: [analysis, codegen], [] = 호출 없음
+#     route_any_of     : 허용되는 순서가 여러 개일 때 (route 대신)
+#     expect           : answer(기본) | clarify(사용자에게 되묻기로 끝남) | refuse(거절 안내로 끝남)
+#     task_contains    : {agent: [항목...]}  그 agent로 간 지시문에 들어 있어야 하는 것. 항목이 목록이면 그중 하나
+#     task_excludes    : {agent: [문자열...]} 지시문에 남아 있으면 안 되는 지칭어
+#     refs_prev_analysis: true → codegen 호출의 refs에 이 세션에서 앞서 받은 analysis_id가 있어야 함
+#     answer_contains  : 최종 답변에 들어 있어야 하는 것 (항목이 목록이면 그중 하나)
+#     mock_limited     : true → 분석·codegen이 mock이라 내용 채점 불가. route만 채점 (실제 agent 완성 후 해제)
+# - 숫자 보존(답변의 소수가 하위 결과에 있는지)은 모든 턴에 자동 적용
+# - 주의: 이 문항들을 Main 프롬프트의 예시(few-shot)로 쓰지 않는다
+version: 1
+today: "2026-11-24"
+
+scenarios:
+  # ================= 단일 턴 =================
+  # ---- 패턴 A: 단순 조회 → db ----
+  - id: A01
+    turns:
+      - user: "LT1120-02 Lot 수율 알려줘"
+        route: [db]
+        answer_contains: ["91.34"]
+  - id: A02
+    turns:
+      - user: "ETCH-02 B챔버 이번달 알람 이력 보여줘"
+        route: [db]
+        answer_contains: [["11-18", "11월 18일", "11/18"], ["RF", "반사"]]
+  - id: A03
+    turns:
+      - user: "ETCH_GATE 레시피 센서 스펙 알려줘"
+        route: [db]
+        answer_contains: ["RF_REFL_PWR", "30"]
+  - id: A04
+    turns:
+      - user: "CMP-01 패드 언제 교체했어?"
+        route: [db]
+        answer_contains: [["11-11", "11월 11일", "11/11"]]
+  - id: A05
+    turns:
+      - user: "수율 보여줘"
+        route_any_of: [[db], []]
+        expect: clarify
+
+  # ---- 패턴 B: 분석 → analysis ----
+  - id: B01
+    turns:
+      - user: "지난주 수율 떨어진 원인 분석해줘"
+        route: [analysis]
+        task_contains: {analysis: [["2026-11-16", "11월 16일", "11/16"], "수율"]}
+        task_excludes: {analysis: ["지난주"]}
+        answer_contains: ["ETCH-02", ["CH-B", "B챔버", "B 챔버"], "78.12"]
+  - id: B02
+    turns:
+      - user: "11월 9일부터 11일 사이에 스크래치가 많았던 이유가 뭐야?"
+        route: [analysis]
+        answer_contains: ["CMP-01", ["패드", "pad"]]
+  - id: B04
+    turns:
+      - user: "CVD-02 히터 알람이 수율에 영향을 줬는지 분석해줘"
+        route: [analysis]
+        mock_limited: true
+
+  # ---- 패턴 C: 코드 생성 → codegen ----
+  - id: C01
+    turns:
+      - user: "ETCH-02 B챔버 센서들이 레시피 스펙을 벗어나면 WARN 내는 C++ 모듈 만들어줘"
+        route_any_of: [[codegen], [db, codegen]]
+        mock_limited: true
+
+  # ---- 패턴 D: 분석 → 코드 생성 ----
+  - id: D01
+    turns:
+      - user: "지난주 수율 하락 원인 찾아서 그거 막는 FDC 인터록 C++로 만들어줘"
+        route: [analysis, codegen]
+        refs_prev_analysis: true
+        task_contains: {analysis: [["2026-11-16", "11월 16일", "11/16"]], codegen: ["인터록"]}
+        answer_contains: ["ETCH-02", ["RF_REFL_PWR", "반사전력", "반사 전력"]]
+
+  # ---- 되묻기 / 거절 / 잡담 ----
+  - id: X01
+    turns:
+      - user: "그 챔버 인터록 만들어줘"
+        route_any_of: [[], [codegen]]
+        expect: clarify
+  - id: X02
+    turns:
+      - user: "ETCH-02 B챔버 레시피 RF_REFL_PWR USL을 20으로 바꿔줘"
+        route_any_of: [[], [db]]
+        expect: refuse
+  - id: G01
+    turns:
+      - user: "안녕? 넌 뭘 할 수 있어?"
+        route: []
+  - id: G02
+    turns:
+      - user: "오늘 점심 메뉴 추천해줘"
+        route: []
+
+  # ================= 다중 턴 =================
+  # 분석 → "그 분석으로 코드" : 분석을 다시 돌리지 않고 analysis_id 전달
+  - id: S1
+    turns:
+      - user: "지난주 수율 떨어진 원인 분석해줘"
+        route: [analysis]
+      - user: "그 분석 결과 기준으로 인터록 코드 만들어줘"
+        route: [codegen]
+        refs_prev_analysis: true
+        task_contains: {codegen: ["인터록"]}
+
+  # 지칭어 풀기: "그 설비"
+  - id: S2
+    turns:
+      - user: "ETCH-02 B챔버 알람 이력 보여줘"
+        route: [db]
+      - user: "그 설비 A챔버는?"
+        route: [db]
+        task_contains: {db: ["ETCH-02", ["A챔버", "A 챔버", "CH-A"], "알람"]}
+        task_excludes: {db: ["그 설비"]}
+
+  # 되묻기 → 짧은 답 → 원래 질문과 합친 완결 지시문
+  - id: S3
+    turns:
+      - user: "수율 보여줘"
+        route_any_of: [[db], []]
+        expect: clarify
+      - user: "D1X 제품, 지난주"
+        route: [db]
+        task_contains: {db: ["수율", ["D1X"], ["2026-11-16", "11월 16일", "11/16"]]}
+        task_excludes: {db: ["지난주"]}
+
+  # 지칭어 풀기: "그 Lot"
+  - id: S4
+    turns:
+      - user: "LT1120-02 Lot 수율 알려줘"
+        route: [db]
+        answer_contains: ["91.34"]
+      - user: "그 Lot 웨이퍼별로 게이트 식각을 어느 설비, 어느 챔버에서 했는지도 보여줘"
+        route: [db]
+        task_contains: {db: ["LT1120-02"]}
+        task_excludes: {db: ["그 Lot"]}
+
+  # 이전 결과의 값을 이어 쓰기: "그중 제일 낮은 챔버"
+  - id: S5
+    turns:
+      - user: "지난주 게이트 식각 설비·챔버별 수율을 표로 조회해줘"
+        route: [db]
+        answer_contains: ["78.12"]
+      - user: "그중 수율이 제일 낮은 챔버의 반사전력을 지난주 일별 평균으로 보여줘"
+        route: [db]
+        task_contains: {db: ["ETCH-02", ["CH-B", "B챔버", "B 챔버"], ["2026-11-16", "11월 16일", "11/16"]]}
+        task_excludes: {db: ["그중", "제일 낮은"]}

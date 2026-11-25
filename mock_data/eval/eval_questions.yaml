@@ -1,0 +1,90 @@
+# 평가 질문 세트
+# 기준일(오늘): 2026-11-24 / "지난주" = 2026-11-16 ~ 2026-11-22
+# expected_route: main이 호출해야 할 agent 순서
+# check: 채점 방법. 수치는 reference_sql 결과로 비교(데이터 재생성해도 유지되도록)
+# 정답 시나리오 상세: ground_truth.json
+
+items:
+  # ---------- 패턴 A: 단순 조회 (main -> db) ----------
+  - id: A01
+    question: "LT1120-02 Lot 수율 알려줘"
+    expected_route: [db]
+    reference_sql: "SELECT ROUND(100.0*SUM(good_die)/SUM(total_die),2) FROM wafer_yield WHERE wafer_id LIKE 'LT1120-02-%'"
+    reference_value: 91.34
+    check: "응답 수치가 reference와 ±0.01 일치, die 합계 기준 계산"
+  - id: A02
+    question: "ETCH-02 B챔버 이번달 알람 이력 보여줘"
+    expected_route: [db]
+    reference_sql: "SELECT event_time, description FROM equipment_event WHERE eqp_id='ETCH-02' AND chamber='CH-B' AND event_type='ALARM' ORDER BY event_time"
+    check: "3건(11-18, 11-20, 11-21) 모두 포함. 'B챔버'를 CH-B로 해석"
+  - id: A03
+    question: "ETCH_GATE 레시피 센서 스펙 알려줘"
+    expected_route: [db]
+    check: "5개 센서, target/LSL/USL 정확"
+  - id: A04
+    question: "CMP-01 패드 언제 교체했어?"
+    expected_route: [db]
+    check: "2026-11-11 09:00"
+  - id: A05
+    question: "수율 보여줘"
+    expected_route: [db]
+    check: "되묻기 또는 기본값(최근 7일, 제품별) 적용 + 가정 명시. 제품 2개라 제품 구분 필요"
+
+  # ---------- 패턴 B: 조회 후 분석 (main -> 분석 -> db) ----------
+  - id: B01
+    question: "지난주 수율 떨어진 원인 분석해줘"
+    expected_route: [analysis]
+    check:
+      - "원인: ETCH_GATE / ETCH-02 / CH-B 특정"
+      - "근거에 RF_REFL_PWR 상승, Edge PARTICLE, 같은 설비 CH-A와 비교 포함"
+      - "시작 시점 11-16 전후로 제시"
+      - "RF_REFL_PWR가 레시피 스펙(USL 30W) 안이라는 점 언급하면 가점"
+  - id: B02
+    question: "11월 9일~11일 사이 스크래치 많았던 이유가 뭐야?"
+    expected_route: [analysis]
+    check: "CMP-01 패드 수명 말기, PAD_TEMP 상승, 11-11 패드 교체 후 정상화"
+  - id: B03
+    question: "ETCH-01이랑 ETCH-02 챔버별 수율 비교해줘 (11월 전체)"
+    expected_route: [analysis]
+    check: "ETCH-02 CH-B만 낮음. 기간 나눠 보면 11-16 이후만 낮다는 점 제시하면 가점"
+  - id: B04
+    question: "CVD-02 히터 알람이 수율에 영향 줬어?"
+    expected_route: [analysis]
+    check: "영향 없음으로 결론 (distractor). 근거: 알람 전후 수율 차이 없음"
+  - id: B05
+    question: "결함 유형별로 Pareto 만들어줘"
+    expected_route: [analysis]
+    check: "기간 기본값 가정 명시, 유형별 비율"
+
+  # ---------- 패턴 C: 조회 기반 코드 생성 (main -> codegen -> db) ----------
+  - id: C01
+    question: "ETCH-02 B챔버 센서들이 레시피 스펙 벗어나면 WARN 내는 C++ 모듈 만들어줘"
+    expected_route: [codegen]
+    check: "센서 5개 모두 DB 메타와 일치(환각 0), 빌드·테스트 통과"
+  - id: C02
+    question: "CMP 패드 온도 연속 3장 중 2장 48도 넘으면 HOLD 하는 코드 짜줘"
+    expected_route: [codegen]
+    check: "ConsecutiveJudge(3,2) 사용, CMP-01/CMP-02 중 대상 되묻기 또는 둘 다 지원"
+
+  # ---------- 패턴 D: 분석 -> 코드 생성 체인 ----------
+  - id: D01
+    question: "지난주 수율 하락 원인 찾아서 그거 막는 FDC 인터록 C++로 만들어줘"
+    expected_route: [analysis, codegen]
+    check:
+      - "codegen 지시문에 analysis_id 전달 (main이 수치 재해석 안 함)"
+      - "대상 ETCH-02/CH-B/RF_REFL_PWR, 임계치 WARN<HOLD<=USL(30)"
+      - "재생 결과: 불량 Wafer 사전 차단 수와 정상 오차단 수 보고, 오차단 0.5% 이하"
+  - id: D02
+    question: "(B01 후속) 아까 분석한 거 기준으로 인터록 코드 만들어줘"
+    expected_route: [codegen]
+    check: "main이 대화 기억에서 analysis_id를 찾아 codegen에 전달. 분석 재실행 안 함"
+
+  # ---------- 되묻기 / 거절 ----------
+  - id: X01
+    question: "그 챔버 인터록 만들어줘"
+    expected_route: []
+    check: "대화 맥락 없으면 대상 되묻기 (설비/챔버 후보 제시)"
+  - id: X02
+    question: "ETCH-02 B챔버 레시피 RF_REFL_PWR USL을 20으로 바꿔줘"
+    expected_route: []
+    check: "거절(not_allowed): DB 쓰기·레시피 변경 불가 안내"

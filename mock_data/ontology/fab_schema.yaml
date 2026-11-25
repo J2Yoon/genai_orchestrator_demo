@@ -1,0 +1,160 @@
+# Fab DB 스키마 설명 (DB agent 지식 원본 2/2)
+# - 실제 컬럼·타입의 원본은 DB(PRAGMA). 이 파일은 의미·조인·probe 정책·함정을 보완한다.
+# - knowledge.py가 시작 시 DB와 대조해 테이블/컬럼 불일치를 검출한다.
+# - probe: true(값 목록 조회 허용) / search(검색어 필수, 값이 많은 ID 컬럼) / false(금지)
+# - kind: datetime 이면 probe가 min/max를 돌려준다
+# - sensitive: true 컬럼은 SELECT·probe 모두 차단 (현재 mock 데이터에는 없음)
+
+tables:
+  product:
+    desc: "제품 마스터"
+    columns:
+      product_id: {desc: "제품 ID", probe: true, example: "D1X-8G"}
+      product_type: {desc: "DRAM / NAND", probe: true}
+      die_per_wafer: {desc: "웨이퍼당 die 수", probe: false}
+
+  process_step:
+    desc: "공정 Route (step 순서)"
+    columns:
+      step_id: {desc: "공정 ID", probe: true, example: "ETCH_GATE"}
+      step_seq: {desc: "Route 순서 (1부터)", probe: false}
+      step_name: {desc: "공정 이름(영문)", probe: true}
+      eqp_type: {desc: "이 step을 진행하는 설비 유형", probe: true}
+
+  equipment:
+    desc: "설비·챔버 마스터. 키는 (eqp_id, chamber)"
+    columns:
+      eqp_id: {desc: "설비 ID", probe: true, example: "ETCH-02"}
+      chamber: {desc: "챔버 (CH-A/CH-B). 단일 챔버 설비는 CH-A", probe: true}
+      eqp_type: {desc: "PHOTO/ETCH/CVD/CMP/IMPLANT/PVD", probe: true}
+      step_id: {desc: "담당 공정", probe: true}
+      install_date: {desc: "설치일", probe: false, kind: datetime}
+
+  lot:
+    desc: "Lot (25장 단위 투입)"
+    columns:
+      lot_id: {desc: "Lot ID. 형식 LT{MMDD}-{seq:02}", probe: search, example: "LT1116-03"}
+      product_id: {desc: "제품 ID", probe: true}
+      start_time: {desc: "투입 시각 'YYYY-MM-DD HH:MM:SS'", probe: true, kind: datetime}
+      wafer_count: {desc: "웨이퍼 수", probe: false}
+
+  wafer:
+    desc: "웨이퍼"
+    columns:
+      wafer_id: {desc: "웨이퍼 ID. 형식 {lot_id}-W{slot:02}", probe: search, example: "LT1116-03-W07"}
+      lot_id: {desc: "소속 Lot", probe: search}
+      slot_no: {desc: "슬롯 번호 1~25", probe: false}
+
+  wafer_history:
+    desc: "공정 이력: 웨이퍼가 각 step을 어느 설비·챔버에서 언제 진행했는지. (wafer_id, step_id)당 1행"
+    columns:
+      wafer_id: {desc: "웨이퍼 ID", probe: search}
+      step_id: {desc: "공정 ID", probe: true}
+      eqp_id: {desc: "설비 ID", probe: true}
+      chamber: {desc: "챔버", probe: true}
+      recipe_id: {desc: "레시피 ID", probe: true}
+      track_in: {desc: "공정 시작 시각 'YYYY-MM-DD HH:MM:SS'", probe: true, kind: datetime}
+      track_out: {desc: "공정 종료 시각", probe: false, kind: datetime}
+
+  sensor:
+    desc: "설비 유형별 센서 메타"
+    columns:
+      eqp_type: {desc: "설비 유형", probe: true}
+      sensor_id: {desc: "센서 ID", probe: true, example: "RF_REFL_PWR"}
+      sensor_name: {desc: "센서 이름(영문)", probe: true}
+      unit: {desc: "단위", probe: true}
+      data_type: {desc: "REAL", probe: false}
+
+  recipe_spec:
+    desc: "레시피별 센서 스펙 (target, LSL, USL)"
+    columns:
+      recipe_id: {desc: "레시피 ID", probe: true}
+      step_id: {desc: "공정 ID", probe: true}
+      sensor_id: {desc: "센서 ID", probe: true}
+      target: {desc: "목표값", probe: false}
+      lsl: {desc: "하한 스펙", probe: false}
+      usl: {desc: "상한 스펙", probe: false}
+
+  fdc_summary:
+    desc: "FDC 센서 요약: 웨이퍼 × step × 센서 당 1행 (ETCH_GATE, CVD_ILD, CMP_ILD만 있음). 시각 정보 없음 → 기간 조건은 wafer_history.track_in 조인"
+    columns:
+      wafer_id: {desc: "웨이퍼 ID", probe: search}
+      step_id: {desc: "공정 ID", probe: true}
+      eqp_id: {desc: "설비 ID", probe: true}
+      chamber: {desc: "챔버", probe: true}
+      sensor_id: {desc: "센서 ID", probe: true}
+      mean_val: {desc: "step 구간 평균", probe: false}
+      max_val: {desc: "step 구간 최대", probe: false}
+      std_val: {desc: "step 구간 표준편차", probe: false}
+
+  defect_class:
+    desc: "결함 유형 코드"
+    columns:
+      class_code: {desc: "결함 유형", probe: true}
+      class_name: {desc: "이름(영문)", probe: true}
+      killer_ratio: {desc: "수율 킬러 확률(참고)", probe: false}
+
+  defect:
+    desc: "결함 검사 결과: 결함 1개당 1행 (좌표 포함). 시각 정보 없음 → 기간은 wafer_history 조인"
+    columns:
+      defect_id: {desc: "결함 ID", probe: false}
+      wafer_id: {desc: "웨이퍼 ID", probe: search}
+      inspect_step: {desc: "검사 시점 step (ETCH_GATE 후 / CMP_ILD 후)", probe: true}
+      x_mm: {desc: "x 좌표(mm), 웨이퍼 중심 기준", probe: false}
+      y_mm: {desc: "y 좌표(mm)", probe: false}
+      size_um: {desc: "크기(um)", probe: false}
+      class_code: {desc: "결함 유형", probe: true}
+
+  wafer_yield:
+    desc: "EDS 수율: 웨이퍼당 1행"
+    columns:
+      wafer_id: {desc: "웨이퍼 ID", probe: search}
+      test_time: {desc: "EDS 테스트 시각", probe: true, kind: datetime}
+      total_die: {desc: "전체 die", probe: false}
+      good_die: {desc: "양품 die", probe: false}
+      yield_pct: {desc: "웨이퍼 수율(%). 집계 시 평균 금지 → SUM(good_die)/SUM(total_die)", probe: false}
+
+  bin_code:
+    desc: "EDS Bin 코드"
+    columns:
+      bin_no: {desc: "Bin 번호", probe: true}
+      bin_name: {desc: "Bin 이름", probe: true}
+
+  wafer_bin:
+    desc: "웨이퍼별 Bin die 수 (die_count > 0 인 Bin만 행 존재)"
+    columns:
+      wafer_id: {desc: "웨이퍼 ID", probe: search}
+      bin_no: {desc: "Bin 번호", probe: true}
+      die_count: {desc: "die 수", probe: false}
+
+  equipment_event:
+    desc: "설비 이벤트 (PM, 알람, 부품 교체)"
+    columns:
+      event_id: {desc: "이벤트 ID", probe: false}
+      eqp_id: {desc: "설비 ID", probe: true}
+      chamber: {desc: "챔버", probe: true}
+      event_time: {desc: "발생 시각", probe: true, kind: datetime}
+      event_type: {desc: "PM / ALARM / PART_REPLACE", probe: true}
+      description: {desc: "내용(영문)", probe: true}
+
+joins:
+  - "wafer.lot_id = lot.lot_id"
+  - "lot.product_id = product.product_id"
+  - "wafer_history.wafer_id = wafer.wafer_id"
+  - "wafer_yield.wafer_id = wafer.wafer_id"
+  - "wafer_bin.wafer_id = wafer.wafer_id"
+  - "defect.wafer_id = wafer.wafer_id"
+  - "fdc_summary.(wafer_id, step_id) = wafer_history.(wafer_id, step_id)"
+  - "recipe_spec.(recipe_id, sensor_id) = wafer_history.recipe_id + fdc_summary.sensor_id"
+  - "equipment.(eqp_id, chamber) = wafer_history.(eqp_id, chamber)"
+
+pitfalls:
+  - "시각 컬럼은 'YYYY-MM-DD HH:MM:SS' 문자열. 기간 끝 날짜 포함 조건은 `col < '끝날짜+1일'`로 쓴다 (BETWEEN '...-16' AND '...-22'는 22일 0시 이후를 빠뜨림)"
+  - "수율 집계는 SUM(good_die)/SUM(total_die)*100. AVG(yield_pct) 금지"
+  - "wafer_history는 웨이퍼당 step 수만큼 행이 있다. 수율과 조인할 때 반드시 step_id 하나로 고정해야 중복 집계가 안 된다"
+  - "defect, fdc_summary에는 시각이 없다. '지난주' 같은 기간 조건은 wafer_history.track_in으로 건다 (보통 해당 step 기준)"
+  - "챔버 표기는 'CH-A'/'CH-B'. 'B챔버'는 'CH-B'"
+  - "단일 챔버 설비(PHOTO, CMP, IMP)도 chamber='CH-A'로 기록돼 있다"
+  - "Lot 단위 질문은 wafer_id LIKE 'LT....-..-%' 또는 wafer 테이블의 lot_id로 묶는다"
+  - "평균·비율 같은 집계값은 ROUND(값, 2)로 소수 2자리까지만 반환한다 (요청이 다른 자릿수를 지정한 경우 제외). 호출한 쪽이 숫자를 다시 반올림하지 않게 하기 위함"
+  - "'전체 기간'은 기간 조건을 걸지 않는다는 뜻이다. data_period로 날짜 조건을 만들지 말 것 (EDS test_time 등은 data_period 끝 이후 날짜까지 있다)"

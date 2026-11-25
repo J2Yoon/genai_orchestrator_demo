@@ -1,0 +1,32 @@
+# 고정 템플릿 - codegen이 {{...}} 자리만 채운다. LLM이 이 파일 구조를 바꾸지 않는다.
+cmake_minimum_required(VERSION 3.16)
+project({{PROJECT_NAME}} LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+add_compile_options(-Wall -Wextra -Werror)
+option(FAB_SANITIZE "Build with ASan/UBSan" ON)
+if(FAB_SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+include(FetchContent)
+FetchContent_Declare(googletest
+  URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip)
+FetchContent_MakeAvailable(googletest)
+
+add_library({{MODULE_NAME}} src/{{MODULE_NAME}}.cpp)
+target_include_directories({{MODULE_NAME}} PUBLIC include)
+
+add_executable({{MODULE_NAME}}_test tests/{{MODULE_NAME}}_test.cpp)
+target_link_libraries({{MODULE_NAME}}_test PRIVATE {{MODULE_NAME}} GTest::gtest_main)
+
+add_executable({{MODULE_NAME}}_replay tests/replay_main.cpp)
+target_link_libraries({{MODULE_NAME}}_replay PRIVATE {{MODULE_NAME}})
+
+enable_testing()
+include(GoogleTest)
+gtest_discover_tests({{MODULE_NAME}}_test)

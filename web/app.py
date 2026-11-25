@@ -1,0 +1,174 @@
+"""데모용 웹 화면 서버 (:8000).
+
+- 사용자 ↔ 웹 ↔ Main agent. Main이 떠 있으면 Main의 POST /chat 으로 전달한다.
+- Main이 아직 없으면(1~4단계 개발 중) '개발용 라우터'가 키워드로 서브 agent(실제 또는 mock)를 직접 호출한다.
+  → 화면은 지금부터 쓰고, 5단계에서 Main이 붙으면 자동으로 Main 경로로 전환된다.
+- 산출물 조회: result(표 미리보기), analysis(JSON), code(파일 목록·내용)
+
+사용: .venv\\Scripts\\python -m web.app  →  http://127.0.0.1:8000
+"""
+import re
+import time
+import uuid
+from pathlib import Path
+
+import httpx
+import uvicorn
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from contracts import store
+from contracts.client import call_agent, format_for_llm
+from contracts.config import DEFAULT_PORTS, TIMEOUTS, get_settings
+from contracts.context import new_trace_id, request_context
+
+HERE = Path(__file__).resolve().parent
+app = FastAPI(title="Fab Agents Demo UI")
+
+
+class ChatIn(BaseModel):
+    message: str
+    session_id: str | None = None
+
+
+class Step(BaseModel):
+    agent: str
+    task: str
+    status: str
+    elapsed_ms: int
+    artifacts: list[dict] = []
+
+
+class ChatOut(BaseModel):
+    session_id: str
+    trace_id: str
+    mode: str  # "main" | "dev-router"
+    answer: str
+    steps: list[Step] = []
+    artifacts: list[dict] = []
+
+
+@app.get("/")
+def index() -> FileResponse:
+    return FileResponse(HERE / "index.html", headers={"Cache-Control": "no-store"})  # 화면 수정이 바로 보이게
+
+
+@app.get("/api/health")
+def health() -> dict:
+    out = {}
+    for agent in DEFAULT_PORTS:
+        try:
+            r = httpx.get(get_settings().agent_url(agent) + "/health", timeout=1.0)
+            out[agent] = "up" if r.status_code == 200 else "down"
+        except httpx.HTTPError:
+            out[agent] = "down"
+    return out
+
+
+def _main_up() -> bool:
+    try:
+        return httpx.get(get_settings().agent_url("main") + "/health", timeout=1.0).status_code == 200
+    except httpx.HTTPError:
+        return False
+
+
+@app.post("/api/chat")
+def chat(body: ChatIn) -> ChatOut:
+    session_id = body.session_id or uuid.uuid4().hex[:12]
+    if _main_up():
+        try:
+            r = httpx.post(
+                get_settings().agent_url("main") + "/chat",
+                json={"message": body.message, "session_id": session_id},
+                timeout=TIMEOUTS["main"],
+            )
+            r.raise_for_status()
+            data = r.json()
+            return ChatOut(
+                session_id=session_id, mode="main", trace_id=data.get("trace_id", "-"), answer=data.get("answer", ""),
+                steps=data.get("steps", []), artifacts=data.get("artifacts", []),
+            )
+        except httpx.HTTPError as e:
+            return ChatOut(session_id=session_id, trace_id="-", mode="main", answer=f"[시스템 오류] Main agent 호출 실패: {e}")
+    return _dev_route(body.message, session_id)
+
+
+# ---------------- 개발용 라우터 (Main 대체, 5단계 전까지) ----------------
+_SESSION_REFS: dict[str, list[str]] = {}  # 세션별 마지막 analysis_id (D02 흉내)
+_CODE = re.compile(r"코드|인터록|C\+\+|c\+\+|모듈|스크립트")
+_ANALYSIS = re.compile(r"원인|분석|비교|추이|pareto|Pareto|패턴|영향|이유")
+
+
+def _run(agent: str, task: str, refs: list[str], steps: list[Step]):
+    t = time.perf_counter()
+    resp = call_agent(agent, task, refs)
+    steps.append(Step(
+        agent=agent, task=task, status=resp.error_kind or resp.status,
+        elapsed_ms=round((time.perf_counter() - t) * 1000), artifacts=[a.model_dump() for a in resp.artifacts],
+    ))
+    return resp
+
+
+def _dev_route(message: str, session_id: str) -> ChatOut:
+    trace_id = new_trace_id()
+    steps: list[Step] = []
+    with request_context(trace_id, 0, "main"):
+        wants_code, wants_analysis = bool(_CODE.search(message)), bool(_ANALYSIS.search(message))
+        if wants_code:
+            refs = list(_SESSION_REFS.get(session_id, []))
+            parts = []
+            if wants_analysis or not refs:
+                a = _run("analysis", message, [], steps)
+                parts.append(format_for_llm(a))
+                refs = [x.id for x in a.artifacts if x.kind == "analysis"] or refs
+                if a.status == "error":
+                    return _out(session_id, trace_id, "\n\n".join(parts), steps)
+            c = _run("codegen", f"{message} (분석 결과 참조: {', '.join(refs)})", refs, steps)
+            parts.append(format_for_llm(c))
+            answer = "\n\n---\n\n".join(parts)
+        elif wants_analysis:
+            a = _run("analysis", message, [], steps)
+            _SESSION_REFS[session_id] = [x.id for x in a.artifacts if x.kind == "analysis"]
+            answer = format_for_llm(a)
+        else:
+            answer = format_for_llm(_run("db", message, [], steps))
+    return _out(session_id, trace_id, answer, steps)
+
+
+def _out(session_id: str, trace_id: str, answer: str, steps: list[Step]) -> ChatOut:
+    arts = [a for s in steps for a in s.artifacts]
+    return ChatOut(session_id=session_id, trace_id=trace_id, mode="dev-router", answer=answer, steps=steps, artifacts=arts)
+
+
+# ---------------- 산출물 조회 ----------------
+@app.get("/api/artifact/{obj_id}")
+def artifact(obj_id: str) -> dict:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", obj_id):
+        raise HTTPException(400, "잘못된 ID")
+    try:
+        kind = store.kind_of(obj_id)
+        if kind == "result":
+            df = store.load_result(obj_id)
+            return {"kind": kind, "rows": len(df), "columns": list(map(str, df.columns)),
+                    "preview": df.head(30).astype(str).values.tolist()}
+        if kind == "analysis":
+            return {"kind": kind, "json": store.load_analysis(obj_id).model_dump(by_alias=True)}
+        if kind == "chart":
+            return {"kind": kind, "chart": store.load_chart(obj_id)}
+        root = store.artifact_dir(obj_id)
+        files = []
+        for p in sorted(root.rglob("*")):
+            if p.is_file() and p.stat().st_size < 200_000:
+                files.append({"path": p.relative_to(root).as_posix(), "content": p.read_text(encoding="utf-8", errors="replace")})
+        return {"kind": kind, "files": files}
+    except store.StoreError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+def main() -> None:
+    uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

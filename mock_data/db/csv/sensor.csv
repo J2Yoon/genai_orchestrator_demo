@@ -1,0 +1,12 @@
+eqp_type,sensor_id,sensor_name,unit,data_type
+ETCH,RF_FWD_PWR,RF Forward Power,W,REAL
+ETCH,RF_REFL_PWR,RF Reflected Power,W,REAL
+ETCH,CHAMBER_PRESS,Chamber Pressure,mTorr,REAL
+ETCH,ESC_TEMP,ESC Temperature,degC,REAL
+ETCH,CF4_FLOW,CF4 Gas Flow,sccm,REAL
+CVD,HEATER_TEMP,Heater Temperature,degC,REAL
+CVD,CHAMBER_PRESS,Chamber Pressure,Torr,REAL
+CVD,SIH4_FLOW,SiH4 Gas Flow,sccm,REAL
+CMP,DOWN_FORCE,Head Down Force,psi,REAL
+CMP,PAD_TEMP,Pad Temperature,degC,REAL
+CMP,SLURRY_FLOW,Slurry Flow,ml/min,REAL

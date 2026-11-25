@@ -16,7 +16,7 @@
 | 2. DB agent (`agents/db_agent/`, :3701) | ✅ D0~D7 | `agents/db_agent/plan.md` |
 | **3. Main agent (`agents/main_agent/`, :3700)** | **M0~M4 ✅ (평가 24턴 통과) / M5~M7 남음** | `agents/main_agent/plan.md` |
 | **4. 분석 agent** | **A0~A7 ✅ + 차트(make_chart → 웹 SVG)**. 실제 agent가 :3702에서 동작(분석 mock 내림). 기준선: 원인 적중 10/10·판정 6/6, 엄격 통과 4/11(숫자 대조). 재평가 `analysis_a7_full_*` 실행 중 → 결과 확인 후 A8(Main 재평가) | `agents/analysis_agent/plan.md` |
-| 5. 코드 생성 agent | 미착수 (mock 사용 중, `TOOL_DOC.md` 초안만) | `plan.md` |
+| **5. 코드 생성 agent** | **G0(평가셋)·G1(빌드 기반) ✅ — 정답 코드로 빌드·테스트·재생 약 4초. 다음은 G2(헤더·검사·사실 수집)** (Main은 아직 codegen mock 사용) | `agents/codegen_agent/plan.md` |
 | 6. 통합 평가·스트리밍 | 미착수 | `plan.md` |
 
 테스트: `.venv\Scripts\python -m pytest -q` → 208개 통과.
@@ -81,6 +81,8 @@ Start-Process .venv\Scripts\python.exe -ArgumentList '-m','agents.main_agent' -W
 - Windows PowerShell 5.1: 한글이 든 `.ps1`은 UTF-8 BOM이어야 한다. `Invoke-RestMethod`로 한글 응답을 보면 깨져 보이지만 서버 응답은 정상.
 - 코드를 고친 뒤에는 해당 agent 프로세스를 재시작해야 반영된다.
 - MinGW에서 ASan/UBSan이 안 될 수 있음 → 템플릿의 `FAB_SANITIZE=OFF`.
+- 코드 생성 빌드는 `%TEMP%\fab_codegen`(ASCII 경로)에서 한다. GoogleTest 캐시도 거기 있어서 임시 폴더를 지우면 사라진다 →
+  `.venv\Scripts\python -m agents.codegen_agent.setup_deps` 를 다시 실행(약 30초, 인터넷 필요).
 - 평가셋을 측정 중에 고친 문항: DB의 H02(문항 모호), M08(기본값 정책). 같은 문항으로 계속 다듬으면 과적합 → 새 문항 추가 필요.
 - 정답 파일 `mock_data/eval/ground_truth.json`은 에이전트 코드·프롬프트에서 읽지 않는다(평가 전용).
 - 미구현으로 보류: Main의 대화 길이 자르기(최근 20턴), 진행 스트리밍(SSE), 프롬프트 캐싱.

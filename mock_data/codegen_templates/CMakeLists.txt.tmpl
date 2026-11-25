@@ -7,16 +7,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(-Wall -Wextra -Werror)
-option(FAB_SANITIZE "Build with ASan/UBSan" ON)
+option(FAB_SANITIZE "Build with ASan/UBSan (MinGW에서는 미지원 → OFF)" OFF)
 if(FAB_SANITIZE)
   add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
-include(FetchContent)
-FetchContent_Declare(googletest
-  URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip)
-FetchContent_MakeAvailable(googletest)
+# GoogleTest는 미리 빌드해 둔 캐시를 쓴다 (setup_deps.py, CMAKE_PREFIX_PATH로 전달)
+find_package(GTest REQUIRED)
 
 add_library({{MODULE_NAME}} src/{{MODULE_NAME}}.cpp)
 target_include_directories({{MODULE_NAME}} PUBLIC include)
@@ -27,6 +25,8 @@ target_link_libraries({{MODULE_NAME}}_test PRIVATE {{MODULE_NAME}} GTest::gtest_
 add_executable({{MODULE_NAME}}_replay tests/replay_main.cpp)
 target_link_libraries({{MODULE_NAME}}_replay PRIVATE {{MODULE_NAME}})
 
-enable_testing()
-include(GoogleTest)
-gtest_discover_tests({{MODULE_NAME}}_test)
+# 실행 파일이 MinGW 런타임 DLL 없이도 돌도록 정적 링크
+if(MINGW)
+  target_link_options({{MODULE_NAME}}_test PRIVATE -static)
+  target_link_options({{MODULE_NAME}}_replay PRIVATE -static)
+endif()

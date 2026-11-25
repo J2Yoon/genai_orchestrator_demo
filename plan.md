@@ -85,7 +85,7 @@ final_project/
 - 반환: 결론/핵심 수치/근거/가정과 한계 + `analysis_id` 저장(스키마 검증)
 - **DoD**: B01(원인 ETCH-02/CH-B 적중), B02, B04(함정 회피) 통과. mock DB가 아니라 실제 DB agent로
 
-### 5단계 — codegen agent (2일)
+### 5단계 — codegen agent (2일, **다음 작업**) → 상세: [`agents/codegen_agent/plan.md`](agents/codegen_agent/plan.md)
 - 고정 워크플로(LangGraph 또는 순수 Python 함수 체인). LLM은 "템플릿 빈칸 채우기"와 "오류 수정" 두 곳만
 - `sensors.generated.hpp`는 **코드가** DB 센서 메타로 생성
 - 검증 파이프라인: 금지 패턴(정규식) → 센서 대조 → `cmake + g++ -Werror` 빌드 → `cppcheck` → gtest → 재생(replay)

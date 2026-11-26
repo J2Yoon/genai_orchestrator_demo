@@ -4,21 +4,35 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $root
 
-# 1) Python 3.12 이상
-$pyCmd = $null
-foreach ($c in @('py -3.12', 'python')) {
+# 1) Python 3.12 이상 — PATH의 python이 Microsoft Store 자리표시자(WindowsApps)인 PC가 많아 설치 위치도 직접 찾는다
+function Test-Py([string]$exe, [string[]]$pre = @()) {
     try {
-        $v = & ([scriptblock]::Create("$c --version")) 2>$null
-        if ($v -match 'Python 3\.(1[2-9]|[2-9]\d)') { $pyCmd = $c; break }
-    } catch {}
+        $v = (& $exe @pre --version) 2>$null
+        return ($v -match 'Python 3\.(1[2-9]|[2-9]\d)')
+    } catch { return $false }
 }
-if (-not $pyCmd) { Write-Error 'Python 3.12 이상이 필요합니다. https://www.python.org/downloads/ 에서 설치하세요.' }
-Write-Output "Python: $pyCmd"
+$candidates = @()
+foreach ($launcher in @((Get-Command py -ErrorAction SilentlyContinue).Source, "$env:LOCALAPPDATA\Programs\Python\Launcher\py.exe", "$env:WINDIR\py.exe")) {
+    if ($launcher -and (Test-Path $launcher)) { $candidates += , @($launcher, @('-3')) }
+}
+$onPath = (Get-Command python -ErrorAction SilentlyContinue).Source
+if ($onPath -and $onPath -notmatch 'WindowsApps') { $candidates += , @($onPath, @()) }
+foreach ($dir in @("$env:LOCALAPPDATA\Programs\Python", "$env:ProgramFiles", "${env:ProgramFiles(x86)}")) {
+    Get-ChildItem $dir -Directory -Filter 'Python3*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending |
+        ForEach-Object { $candidates += , @((Join-Path $_.FullName 'python.exe'), @()) }
+}
+$pyExe = $null; $pyPre = @()
+foreach ($c in $candidates) {
+    if ((Test-Path $c[0]) -and (Test-Py $c[0] $c[1])) { $pyExe = $c[0]; $pyPre = $c[1]; break }
+}
+if (-not $pyExe) { Write-Error 'Python 3.12 이상이 필요합니다. https://www.python.org/downloads/ 에서 설치하세요 (설치 후 새 PowerShell 창에서 다시).' }
+Write-Output "Python: $pyExe $($pyPre -join ' ')"
 
 # 2) 가상환경 + 패키지
 if (-not (Test-Path '.venv\Scripts\python.exe')) {
     Write-Output '가상환경 만드는 중 (.venv)...'
-    & ([scriptblock]::Create("$pyCmd -m venv .venv"))
+    & $pyExe @pyPre -m venv .venv
+    if ($LASTEXITCODE -ne 0) { Write-Error '가상환경을 만들지 못했습니다.' }
 }
 $py = Join-Path $root '.venv\Scripts\python.exe'
 Write-Output '패키지 설치 중 (1~3분)...'

@@ -31,6 +31,7 @@ class RequestState:
     last_ok_sql: str = ""
     last_ok_df: pd.DataFrame | None = None
     last_ok_source: str = ""  # "run_sql" | "run_template:{name}"
+    raw_days: float = 0.0  # 이 요청에서 기간으로 조회한 원시 데이터 일수 누적 (R2, B35 — 나눠 조회 방지)
 
     def elapsed(self) -> float:
         return time.perf_counter() - self.started

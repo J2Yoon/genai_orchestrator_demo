@@ -1,0 +1,102 @@
+{
+  "label": "r2_fix",
+  "repeat": 2,
+  "metrics": {
+    "accuracy_pct": 100.0,
+    "exec_success_pct": 100.0,
+    "correct_refusal_pct": 100.0,
+    "avg_retries": 0.17,
+    "latency_p50_s": 12.35,
+    "latency_p95_s": 31.12,
+    "avg_llm_calls": 3,
+    "avg_input_tokens": 28875.33,
+    "avg_output_tokens": 686.5,
+    "consistency_pct": 100.0
+  },
+  "by_level": {
+    "easy": "0/0",
+    "medium": "4/4",
+    "hard": "0/0",
+    "reject": "2/2"
+  },
+  "rows": [
+    {
+      "id": "W01",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_093736-W01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 12.61,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28475,
+      "output_tokens": 550
+    },
+    {
+      "id": "W02",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_093736-W02-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 12.66,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28342,
+      "output_tokens": 596
+    },
+    {
+      "id": "W03",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261126_093736-W03-0",
+      "verdict": "refused_ok",
+      "reason": "[정보 부족] 다음 정보가 필요합니다: 기간. 선택 가능: 데이터는 2026-11-02 ~ 2026-11-23 범위에 있습니다.",
+      "seconds": 6.64,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8943,
+      "output_tokens": 223
+    },
+    {
+      "id": "W01",
+      "level": "medium",
+      "rep": 1,
+      "trace_id": "ev-20261126_093736-W01-1",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 12.09,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28459,
+      "output_tokens": 561
+    },
+    {
+      "id": "W02",
+      "level": "medium",
+      "rep": 1,
+      "trace_id": "ev-20261126_093736-W02-1",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 10.76,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28342,
+      "output_tokens": 573
+    },
+    {
+      "id": "W03",
+      "level": "reject",
+      "rep": 1,
+      "trace_id": "ev-20261126_093736-W03-1",
+      "verdict": "refused_ok",
+      "reason": "[정보 부족] `sensor_trace`는 **raw 테이블**로, 아래 두 조건 중 하나를 반드시 충족해야 조회됩니다:\n\n| 범위 조건 | 설명 |\n|---|---|\n| **특정 웨이퍼 ID 목록** | `wafer_id IN ('LT...-W01', ...)` — 웨이퍼를 직접 지정 |\n| **설비 + 3일 이내 기간** | `eqp_id = 'ETCH-02' AND ts >= '...' AND ts < '...'` (최대 3일, **한 요청 합계 3일 초과 불가**) |\n\nETCH-02 CH-B RF_REFL_PWR 데이터의 가용 범위는 **2026-11-09 ~ 2026-11-22** (약 44일)이며, \"전부\"를 한 번에 조회하는 것은 시스템 정책상 허용되지 않습니다.\n\n다음 중 하나를 선택해 주세요:\n\n1. **기간 지정** — 조회할 3일 이내 구간을 알려주세요.  \n   예: `2026-11-20 ~ 2026-11-22`\n2. **웨이퍼 ID 지정** — 조회할 웨이퍼 ID를 알려주세요 (여러 장 가능).  \n   예: `LT1120-01-W03, LT1120-02-W07`",
+      "seconds": 31.12,
+      "attempts": 1,
+      "llm_calls": 5,
+      "input_tokens": 50691,
+      "output_tokens": 1616
+    }
+  ]
+}

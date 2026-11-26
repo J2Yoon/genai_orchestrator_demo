@@ -28,7 +28,7 @@
     }
   },
   "departments": {
-    "_comment": "규칙은 'agent:도구[:인자패턴]'. 부서 규칙과 위 agent 규칙을 둘 다 통과해야 실행된다. 목록에 없는 부서는 default.",
+    "_comment": "규칙은 'agent:도구[:인자패턴]'. 부서 규칙과 위 agent 규칙을 둘 다 통과해야 실행된다. 목록에 없는 부서는 default. allowed_tiers: 조회할 수 있는 테이블 등급(summary/raw, 없으면 전부) — R2",
     "default": "deny",
     "공정설계": {
       "allow": ["*:*"],
@@ -36,7 +36,8 @@
     },
     "회로설계": {
       "allow": ["main:call_db_agent", "main:call_analysis_agent", "db:*", "analysis:*"],
-      "deny": ["main:call_codegen_agent", "codegen:*"]
+      "deny": ["main:call_codegen_agent", "codegen:*"],
+      "allowed_tiers": ["summary"]
     },
     "인사": {
       "allow": [],

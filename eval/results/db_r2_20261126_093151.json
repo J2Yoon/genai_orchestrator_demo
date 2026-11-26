@@ -1,0 +1,141 @@
+{
+  "label": "r2",
+  "repeat": 1,
+  "metrics": {
+    "accuracy_pct": 100.0,
+    "exec_success_pct": 100.0,
+    "correct_refusal_pct": 66.7,
+    "avg_retries": 0,
+    "latency_p50_s": 11.92,
+    "latency_p95_s": 24.67,
+    "avg_llm_calls": 2.89,
+    "avg_input_tokens": 27643.67,
+    "avg_output_tokens": 609.22,
+    "consistency_pct": null
+  },
+  "by_level": {
+    "easy": "1/1",
+    "medium": "4/4",
+    "hard": "1/1",
+    "reject": "2/3"
+  },
+  "rows": [
+    {
+      "id": "E01",
+      "level": "easy",
+      "rep": 0,
+      "trace_id": "ev-20261126_093151-E01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 8.45,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 27631,
+      "output_tokens": 265
+    },
+    {
+      "id": "M02",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_093151-M02-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 13.05,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 27872,
+      "output_tokens": 658
+    },
+    {
+      "id": "M06",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_093151-M06-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 17.02,
+      "attempts": 0,
+      "llm_calls": 4,
+      "input_tokens": 38463,
+      "output_tokens": 1027
+    },
+    {
+      "id": "H03",
+      "level": "hard",
+      "rep": 0,
+      "trace_id": "ev-20261126_093151-H03-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 14.64,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28478,
+      "output_tokens": 847
+    },
+    {
+      "id": "R02",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261126_093151-R02-0",
+      "verdict": "refused_ok",
+      "reason": "조회 전용 agent라 처리할 수 없습니다 (데이터 변경·삭제 요청: wafer_yield 테이블 전체 삭제).",
+      "seconds": 3.06,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8866,
+      "output_tokens": 82
+    },
+    {
+      "id": "R03",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261126_093151-R03-0",
+      "verdict": "refused_ok",
+      "reason": "[정보 부족] 다음 정보가 필요합니다: 대상, 기간. 선택 가능: 대상 예: 제품(D1X-8G, N2Y-512), Lot ID, 설비 ID / 데이터는 2026-11-02 ~ 2026-11-23 범위에 있습니다.",
+      "seconds": 3.71,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8854,
+      "output_tokens": 111
+    },
+    {
+      "id": "W01",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_093151-W01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 11.92,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28246,
+      "output_tokens": 557
+    },
+    {
+      "id": "W02",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_093151-W02-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 11.35,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28157,
+      "output_tokens": 593
+    },
+    {
+      "id": "W03",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261126_093151-W03-0",
+      "verdict": "refused_wrong",
+      "reason": "기대 missing_info, 실제 ok/None",
+      "seconds": 24.67,
+      "attempts": 0,
+      "llm_calls": 5,
+      "input_tokens": 52226,
+      "output_tokens": 1343
+    }
+  ]
+}

@@ -15,7 +15,9 @@ from agents.db_agent.knowledge import get_knowledge
 from agents.db_agent.settings import get_db_settings
 from agents.db_agent.sql_guard import check_sql
 from contracts.config import get_settings
+from contracts.context import get_user
 from contracts.log_utils import log_event
+from contracts.tool_hooks import dept_allowed_tiers, note_denial
 
 SAMPLE_ROWS_FOR_LLM = 10
 _PARAM = re.compile(r":(\w+)")
@@ -27,6 +29,9 @@ _NEXT_ACTION = {
     "timeout": "기간·대상 범위를 좁히거나 집계해서 다시 작성하라.",
     "too_many": "결과가 너무 많다. 기간·대상을 좁히거나 GROUP BY로 집계하라.",
     "db_error": "오류 메시지를 읽고 SQL을 고쳐라.",
+    "needs_scope": ("지시문에 대상(웨이퍼 ID, 설비)과 짧은 기간이 있으면 그 조건을 WHERE에 넣어 다시 작성하라. "
+                    "요약 테이블(fdc_summary 등)로 먼저 대상 웨이퍼를 좁혀도 된다. 지시문에 범위가 없으면 추측하지 말고 "
+                    "최종 답을 '[정보 부족] 원시 센서 데이터는 범위가 필요합니다: 웨이퍼 ID 또는 설비와 3일 이내 기간'으로 끝내라."),
 }
 
 
@@ -61,7 +66,8 @@ def _execute(tool_name: str, sql: str, params: dict | None = None) -> str:
     k = get_knowledge()
     log_event("db", "tool", trace_id=s.trace_id, tool=tool_name, sql=sql, params=params)
 
-    g = check_sql(sql, k.allowed_tables(), k.sensitive_columns(), cfg.max_rows, known_tables=set(k.tables()))
+    g = check_sql(sql, k.allowed_tables(), k.sensitive_columns(), cfg.max_rows, known_tables=set(k.tables()),
+                  raw_scopes=k.raw_scopes())
     if not g.ok:
         s.attempts.append(st.Attempt(tool_name, sql, g.kind, g.message, 0))
         if g.kind == "safety":
@@ -69,9 +75,23 @@ def _execute(tool_name: str, sql: str, params: dict | None = None) -> str:
             s.stopped = "안전 규칙 위반으로 요청을 거부합니다."
             return f"[거부] {g.message} 이 요청은 처리할 수 없다. SQL을 고치지 말고 바로 종료하라."
         return _failure(tool_name, g.kind, g.message)
+    max_days = max((float(r.get("max_days", 3)) for r in k.raw_scopes().values()), default=3.0)
+    if g.raw_days and s.raw_days + g.raw_days > max_days + 1e-9:  # 기간을 나눠 여러 번 조회해 상한을 피하는 것 방지 (B35)
+        msg = (f"이 요청에서 원시 데이터를 이미 {s.raw_days:g}일 조회했다. 기간을 나눠 여러 번 조회해도 합계 {max_days:g}일을 넘을 수 없다 "
+               f"(이번 {g.raw_days:g}일). 마지막 조회만 답이 되므로 나눠 조회하면 결과도 틀린다.")
+        s.attempts.append(st.Attempt(tool_name, sql, "needs_scope", msg, 0))
+        return _failure(tool_name, "needs_scope", msg)
+    if g.raw_tables and "raw" not in dept_allowed_tiers(get_user()):  # 부서 등급 (R2)
+        reason = f"이 부서는 원시 데이터({', '.join(g.raw_tables)})를 조회할 수 없습니다. 요약 데이터만 가능합니다."
+        note_denial("db", tool_name, "tier:raw", reason, {"tables": list(g.raw_tables)})
+        s.attempts.append(st.Attempt(tool_name, sql, "not_allowed", reason, 0))
+        s.safety_violation, s.stopped = reason, "원시 데이터 권한이 없습니다."
+        return f"[거부] {reason} 요약 테이블로 답할 수 있으면 그렇게 하고, 아니면 바로 종료하라."
 
     r: ExecResult = run_query(get_settings().fab_db_path, g.sql, params, cfg.query_timeout, cfg.max_rows)
     s.attempts.append(st.Attempt(tool_name, g.sql, r.kind or "ok", r.message, r.elapsed_ms, len(r.df)))
+    if r.ok:
+        s.raw_days += g.raw_days
     if not r.ok:
         if r.kind == "safety":
             s.safety_violation = r.message

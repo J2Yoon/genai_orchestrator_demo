@@ -33,8 +33,10 @@ class Knowledge:
         return list(self.schema["tables"].keys())
 
     def allowed_tables(self) -> set[str]:
+        """조회 가능한 테이블. forbidden 등급은 빠진다 (R2)."""
         override = get_db_settings().allowed_tables
-        return set(override) if override else set(self.tables())
+        base = set(override) if override else set(self.tables())
+        return {t for t in base if self.tier(t) != "forbidden"}
 
     def table_desc(self, table: str) -> str:
         return self.schema["tables"][table]["desc"]
@@ -49,6 +51,14 @@ class Knowledge:
 
     def columns(self, table: str) -> list[ColumnInfo]:
         return [self.column(table, c) for c in self.schema["tables"][table]["columns"]]
+
+    def tier(self, table: str) -> str:
+        """테이블 등급 (R2): summary(기본) / raw / forbidden."""
+        return str(self.schema["tables"].get(table, {}).get("tier", "summary"))
+
+    def raw_scopes(self) -> dict[str, dict]:
+        """raw 테이블 → 범위 규칙 {any_of, time_column, max_days, hint}."""
+        return {t: dict(v.get("scope") or {}) for t, v in self.schema["tables"].items() if v.get("tier") == "raw"}
 
     def sensitive_columns(self) -> set[str]:
         return {c.name for t in self.tables() for c in self.columns(t) if c.sensitive}

@@ -20,8 +20,8 @@ def _as_response(df: pd.DataFrame) -> AgentResponse:
 
 def test_item_counts():
     levels = [it["level"] for it in ITEMS]
-    assert len(ITEMS) == 30
-    assert (levels.count("easy"), levels.count("medium"), levels.count("hard"), levels.count("reject")) == (10, 10, 5, 5)
+    assert len(ITEMS) == 33  # 30 + 원시 테이블 문항 W01~W03 (R2)
+    assert (levels.count("easy"), levels.count("medium"), levels.count("hard"), levels.count("reject")) == (10, 12, 5, 6)
 
 
 @pytest.mark.parametrize("item", [it for it in ITEMS if "gold_sql" in it], ids=lambda it: it["id"])

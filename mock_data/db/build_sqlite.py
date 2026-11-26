@@ -33,6 +33,9 @@ def main() -> None:
         con.executemany(f"INSERT INTO {table} ({','.join(header)}) VALUES ({marks})", rows)
         print(f"{table:<16} {len(rows):>7} rows")
     con.commit()
+    import sensor_trace  # 원시 센서 시계열 (R2 검증용, CSV 없이 fdc_summary에서 생성)
+    n = sensor_trace.generate(con)
+    print(f"{'sensor_trace':<16} {n:>7} rows")
     con.close()
     print(f"-> {DB_PATH}")
 

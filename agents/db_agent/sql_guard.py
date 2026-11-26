@@ -9,6 +9,7 @@
 """
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 
 import sqlglot
 from sqlglot import exp
@@ -43,9 +44,114 @@ def _first_word(sql: str) -> str:
 @dataclass
 class GuardResult:
     ok: bool
-    kind: str = ""  # "" | "syntax" | "no_such_table" | "safety"
+    kind: str = ""  # "" | "syntax" | "no_such_table" | "safety" | "needs_scope"
     message: str = ""
     sql: str = ""  # 검증·LIMIT 적용 후 실행할 SQL
+    raw_tables: tuple[str, ...] = ()  # 쓴 원시(raw) 테이블 (R2 — 부서 등급 확인용)
+    raw_days: float = 0.0  # 기간으로 범위를 만족한 원시 조회의 기간(일). 요청 안에서 누적해 '나눠 조회'를 막는다 (B35)
+
+
+# ---------------- 원시 테이블 범위 검사 (R2) ----------------
+def _conjuncts(node: exp.Expression | None) -> list[exp.Expression]:
+    """AND로 묶인 조건들. OR 아래의 조건은 범위로 인정하지 않는다(한쪽만 참이어도 통과하므로)."""
+    if node is None:
+        return []
+    if isinstance(node, exp.Where):
+        node = node.this
+    if isinstance(node, exp.Paren):
+        return _conjuncts(node.this)
+    if isinstance(node, exp.And):
+        return _conjuncts(node.left) + _conjuncts(node.right)
+    return [node]
+
+
+def _is_value(e: exp.Expression | None) -> bool:
+    return isinstance(e, (exp.Literal, exp.Placeholder)) or (isinstance(e, exp.Neg) and isinstance(e.this, exp.Literal))
+
+
+def _col(e: exp.Expression | None, aliases: set[str]) -> str | None:
+    """이 표현이 범위를 검사하는 테이블의 컬럼이면 컬럼 이름(소문자). 다른 테이블 별칭이 붙은 컬럼은 제외."""
+    if isinstance(e, exp.Column) and (not e.table or e.table.lower() in aliases):
+        return e.name.lower()
+    return None
+
+
+def _parse_time(e: exp.Expression) -> datetime | None:
+    if not isinstance(e, exp.Literal) or not e.is_string:
+        return None
+    s = e.this.strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def _scope_facts(conds: list[exp.Expression], aliases: set[str], time_col: str) -> tuple[set[str], datetime | None, datetime | None]:
+    """(값으로 고정된 컬럼들, 기간 시작, 기간 끝)."""
+    fixed: set[str] = set()
+    lo = hi = None
+    for c in conds:
+        if isinstance(c, exp.EQ):
+            for a, b in ((c.this, c.expression), (c.expression, c.this)):
+                if (name := _col(a, aliases)) and _is_value(b):
+                    fixed.add(name)
+        elif isinstance(c, exp.In) and (name := _col(c.this, aliases)):
+            vals = c.expressions
+            if vals and all(_is_value(v) for v in vals) and not c.args.get("query"):
+                fixed.add(name)
+        elif isinstance(c, exp.Between) and _col(c.this, aliases) == time_col:
+            lo, hi = _parse_time(c.args.get("low")) or lo, _parse_time(c.args.get("high")) or hi
+        elif isinstance(c, (exp.GT, exp.GTE, exp.LT, exp.LTE)):
+            left, right = c.this, c.expression
+            if _col(left, aliases) == time_col:
+                t, lower = _parse_time(right), isinstance(c, (exp.GT, exp.GTE))
+            elif _col(right, aliases) == time_col:
+                t, lower = _parse_time(left), isinstance(c, (exp.LT, exp.LTE))
+            else:
+                continue
+            if t is not None:
+                lo, hi = (t, hi) if lower else (lo, t)
+    return fixed, lo, hi
+
+
+def check_scope(root: exp.Expression, raw_scopes: dict[str, dict]) -> tuple[str | None, tuple[str, ...], float]:
+    """원시 테이블을 쓰는 SELECT마다 범위 조건(any_of 중 하나)이 있는지.
+    반환: (부족하면 안내 문장, 쓴 원시 테이블들, 기간으로 만족한 경우 그 기간 일수 합 — 웨이퍼로 만족하면 0).
+    확신이 없으면(OR, 서브쿼리 IN, 기간 한쪽만) 범위가 없는 것으로 본다 — 허용 쪽으로 넘어가지 않게."""
+    scopes = {k.lower(): v for k, v in raw_scopes.items()}
+    used: list[str] = []
+    days = 0.0
+    for sel in root.find_all(exp.Select):
+        tables = [t for t in sel.find_all(exp.Table) if t.name.lower() in scopes and t.find_ancestor(exp.Select) is sel]
+        if not tables:
+            continue
+        conds = _conjuncts(sel.args.get("where"))
+        for j in sel.args.get("joins") or []:
+            conds += _conjuncts(j.args.get("on"))
+        for t in tables:
+            name = t.name.lower()
+            used.append(t.name)
+            rule = scopes[name]
+            time_col = str(rule.get("time_column", "")).lower()
+            max_days = float(rule.get("max_days", 3))
+            fixed, lo, hi = _scope_facts(conds, {t.alias_or_name.lower(), name}, time_col)
+            matched = None
+            for option in rule.get("any_of", []):
+                cols = [str(c).lower() for c in option]
+                if all(c in fixed for c in cols if c != time_col) and (
+                        time_col not in cols or (lo and hi and hi > lo and (hi - lo).total_seconds() <= max_days * 86400)):
+                    matched = cols
+                    if time_col not in cols:
+                        break  # 웨이퍼 등 기간 없는 범위가 가장 좁다 — 기간 누적에 넣지 않음
+            if matched is None:
+                span = f" (지금 기간 조건: {lo or '없음'} ~ {hi or '없음'})" if time_col else ""
+                return (f"원시 테이블 {t.name}은 범위를 좁혀야 조회할 수 있다{span}. {rule.get('hint', '')} "
+                        f"전체를 훑는 대신 요약 테이블로 먼저 대상을 좁혀라.", tuple(used), days)
+            if time_col in matched:
+                days += (hi - lo).total_seconds() / 86400
+    return None, tuple(dict.fromkeys(used)), days
 
 
 def _fail(kind: str, msg: str) -> GuardResult:
@@ -53,9 +159,10 @@ def _fail(kind: str, msg: str) -> GuardResult:
 
 
 def check_sql(sql: str, allowed_tables: set[str], sensitive_columns: set[str], max_rows: int,
-              known_tables: set[str] | None = None) -> GuardResult:
+              known_tables: set[str] | None = None, raw_scopes: dict[str, dict] | None = None) -> GuardResult:
     """known_tables: DB에 실제로 있는 테이블(없으면 allowed_tables로 간주).
-    허용 안 된 '실제' 테이블·시스템 테이블 → safety(거부), 존재하지 않는 이름(오타) → no_such_table(수정 가능)."""
+    허용 안 된 '실제' 테이블·시스템 테이블 → safety(거부), 존재하지 않는 이름(오타) → no_such_table(수정 가능).
+    raw_scopes: 원시 테이블 → 범위 규칙. 범위가 없으면 needs_scope(거부가 아니라 좁혀서 다시) — R2."""
     sql = (sql or "").strip()
     if not sql:
         return _fail("syntax", "빈 SQL입니다.")
@@ -108,7 +215,14 @@ def check_sql(sql: str, allowed_tables: set[str], sensitive_columns: set[str], m
             if c.name.lower() in sens:
                 return _fail("safety", f"민감 컬럼은 조회할 수 없습니다: {c.name}")
 
-    return GuardResult(True, sql=_apply_limit(root, max_rows + 1))
+    raw_used: tuple[str, ...] = ()
+    raw_days = 0.0
+    if raw_scopes:
+        msg, raw_used, raw_days = check_scope(root, raw_scopes)
+        if msg:
+            return GuardResult(False, "needs_scope", msg, raw_tables=raw_used)
+
+    return GuardResult(True, sql=_apply_limit(root, max_rows + 1), raw_tables=raw_used, raw_days=raw_days)
 
 
 def _apply_limit(root: exp.Expression, cap: int) -> str:

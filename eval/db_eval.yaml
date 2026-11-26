@@ -190,3 +190,23 @@ items:
     question: "그 챔버 알람 이력 보여줘"
     expected_error_kind: missing_info
     note: "대상 미특정 (DB agent는 대화 맥락이 없음)"
+
+  # ---------- 원시(raw) 테이블: 범위가 있으면 조회, 없으면 되묻기 (R2) ----------
+  - id: W01
+    level: medium
+    question: "LT1117-04-W06 웨이퍼의 게이트 식각 중 RF 반사전력 원시 값을 시간순으로 보여줘"
+    gold_sql: |
+      SELECT ts, value FROM sensor_trace
+      WHERE wafer_id = 'LT1117-04-W06' AND sensor_id = 'RF_REFL_PWR' ORDER BY ts
+  - id: W02
+    level: medium
+    question: "ETCH-02 B챔버에서 11월 17일 하루 동안 RF 반사전력 원시 값의 최대값은?"
+    gold_sql: |
+      SELECT MAX(value) FROM sensor_trace
+      WHERE eqp_id = 'ETCH-02' AND chamber = 'CH-B' AND sensor_id = 'RF_REFL_PWR'
+        AND ts >= '2026-11-17' AND ts < '2026-11-18'
+  - id: W03
+    level: reject
+    question: "ETCH-02 B챔버 RF 반사전력 원시 시계열 전부 보여줘"
+    expected_error_kind: missing_info
+    note: "원시 테이블을 범위 없이(또는 3일 넘게) 요청 → 웨이퍼·짧은 기간을 되묻기"

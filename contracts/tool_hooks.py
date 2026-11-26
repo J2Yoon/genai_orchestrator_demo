@@ -150,6 +150,32 @@ def authorize(agent: str, tool: str, args: Any = None, user: Any = None, setting
     return check_permission(agent, tool, args, s)
 
 
+# ---------------- 테이블 등급 권한 (R2) ----------------
+ALL_TIERS = ("summary", "raw")
+
+
+def dept_allowed_tiers(user: Any, settings: dict | None = None) -> set[str]:
+    """부서가 조회할 수 있는 테이블 등급. 부서 설정의 allowed_tiers (없으면 전부). 사용자 없는 요청은 전부."""
+    if user is None:
+        return set(ALL_TIERS)
+    conf = (settings or load_settings()).get("departments", {}).get(getattr(user, "dept", None) or "")
+    tiers = conf.get("allowed_tiers") if isinstance(conf, dict) else None
+    return set(tiers) if tiers else set(ALL_TIERS)
+
+
+def note_denial(agent: str, tool: str, rule: str, reason: str, args: Any = None) -> None:
+    """도구 안에서 내린 권한 거부를 기록한다 (감사 로그·진행 표시·응답 정리). guarded_run 밖의 세부 권한(예: 원시 테이블)용."""
+    from contracts.context import _trace_id, get_user
+
+    user = get_user()
+    audit({"agent": agent, "tool": tool, "trace_id": _trace_id.get(), "user_id": getattr(user, "user_id", None),
+           "dept": getattr(user, "dept", None), "args": args, "decision": "deny", "rule": rule, "reason": reason})
+    progress.emit("end", tool, progress.tool_label(agent, tool), "권한 없음", status="denied")
+    denied = _denials.get()
+    if denied is not None:
+        denied.append({"tool": tool, "rule": rule})
+
+
 # ---------------- 산출물 읽기 권한 (R1) ----------------
 ARTIFACT_AGENT = {"result": "db", "analysis": "analysis", "chart": "analysis", "code": "codegen"}  # 그 종류를 만드는 agent
 

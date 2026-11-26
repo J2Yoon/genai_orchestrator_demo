@@ -16,6 +16,7 @@ from agents.main_agent.agent import get_agent
 from agents.main_agent.memory_repair import is_dangling_error
 from agents.main_agent.memory_repair import repair as repair_memory
 from agents.main_agent.notes import collect as collect_notes
+from agents.main_agent.suggest import build as build_suggestions
 from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
 from contracts import progress
@@ -122,8 +123,14 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
             clarify_streak=session.clarify_streak, llm_calls=calls, input_tokens=inp, output_tokens=outp,
             elapsed_s=round(s.elapsed(), 2),
         )
+        notes = collect_notes(steps)  # 판단 근거 '어떻게 찾았나' (U0)
+        try:
+            suggestions = build_suggestions(message, steps, notes, user)  # 다음 질문 추천 (U3)
+        except Exception as e:  # noqa: BLE001 - 추천이 실패해도 답은 나간다
+            log_event("main", "suggest_error", trace_id=trace_id, error=f"{type(e).__name__}: {e}")
+            suggestions = []
     return {"trace_id": trace_id, "session_id": session_id, "answer": answer, "steps": steps, "artifacts": artifacts,
-            "notes": collect_notes(steps)}  # 판단 근거 '어떻게 찾았나' (U0)
+            "notes": notes, "suggestions": suggestions}
 
 
 app = FastAPI(title="main agent", version=CONTRACT_VERSION)

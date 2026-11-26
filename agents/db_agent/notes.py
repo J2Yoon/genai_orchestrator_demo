@@ -53,6 +53,15 @@ def _conjuncts(node):
     return [node]
 
 
+_INTERNAL = re.compile(r"\b[a-z][a-z0-9]*_[a-z0-9_]+\b|\b(CASE|WHEN|SELECT|JOIN|GROUP BY|MAX|MIN|피벗|서브쿼리|조건부 집계)\b")
+
+
+def user_facing(assumption: str) -> bool:
+    """사용자가 읽고 바로잡을 수 있는 가정인가. 구현 메모(컬럼 이름·SQL 방법)는 아니다.
+    예: '제품 미지정 → 전 제품 포함'(O) / '피벗은 step_id별 MAX/MIN 조건부 집계로 구현'(X)"""
+    return not _INTERNAL.search(assumption or "")
+
+
 def sql_facts(sql: str, params: dict | None = None) -> dict:
     """{tables: [...], equals: {col: [값...]}, ranges: {col: [하한, 상한, 상한 미포함?]}} — 실행한 SQL(+매개변수 값)에서만."""
     params = dict(params or {})
@@ -114,7 +123,7 @@ def build_notes(k: Knowledge, sql: str, rows: int, structured=None, params: dict
         conds.append(f"{_col_label(k, tables, col)}: {span}")
     if conds:
         notes.append(TraceNote(kind="조건", text="조건: " + " / ".join(conds)))
-    for a in (getattr(structured, "assumptions", None) or [])[:3]:
+    for a in [a for a in (getattr(structured, "assumptions", None) or []) if user_facing(a)][:3]:
         notes.append(TraceNote(kind="가정", text=a))
     for n in notes:
         n.agent = "db"

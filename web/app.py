@@ -52,6 +52,7 @@ class ChatOut(BaseModel):
     steps: list[Step] = []
     artifacts: list[dict] = []
     notes: list[dict] = []  # 판단 근거 '어떻게 찾았나' (U0) — {kind, text, agent}
+    suggestions: list[dict] = []  # 다음 질문 추천 (U3) — {label, kind: send|fill|open, prompt?, artifact?}
 
 
 @app.get("/")
@@ -93,6 +94,7 @@ def chat(body: ChatIn) -> ChatOut:
             return ChatOut(
                 session_id=session_id, mode="main", trace_id=data.get("trace_id", "-"), answer=data.get("answer", ""),
                 steps=data.get("steps", []), artifacts=data.get("artifacts", []), notes=data.get("notes", []),
+                suggestions=data.get("suggestions", []),
             )
         except httpx.HTTPError as e:
             return ChatOut(session_id=session_id, trace_id="-", mode="main", answer=f"[시스템 오류] Main agent 호출 실패: {e}")

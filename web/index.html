@@ -99,6 +99,12 @@
              background: var(--accent-soft); color: var(--accent); }
   .why .wx { overflow-wrap: anywhere; }
   .why details summary { cursor: pointer; color: var(--muted); margin-top: 2px; }
+  /* 다음 질문 추천 (U3) */
+  .sugg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .sugg button { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 14px; cursor: pointer;
+                 border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .sugg button.fill { border-style: dashed; background: var(--panel); color: var(--text); }
+  .sugg button:disabled { opacity: .5; cursor: default; }
   details.progdone { margin-bottom: 8px; font-size: 12.5px; }
   details.progdone summary { cursor: pointer; color: var(--muted); }
   details.progdone .prog { max-height: 320px; }
@@ -425,6 +431,23 @@ function notesHtml(notes) {
     (rest.length ? `<details><summary>자세히 (${rest.length}줄 더)</summary>${rest.map(line).join("")}</details>` : "") + `</div>`;
 }
 
+// 다음 질문 추천 (U3): send=바로 보내기 / fill=입력창에 채우기(사용자가 고쳐서 보냄) / open=산출물 열기
+function suggHtml(list) {
+  if (!list || !list.length) return "";
+  return `<div class="sugg">` + list.map((s, i) =>
+    `<button type="button" class="${s.kind === "fill" ? "fill" : ""}" data-sugg="${i}" title="${esc(s.prompt || s.label)}">` +
+    `${s.kind === "fill" ? "✎ " : s.kind === "open" ? "▤ " : "→ "}${esc(s.label)}</button>`).join("") + `</div>`;
+}
+function bindSugg(el, list) {
+  el.querySelectorAll("[data-sugg]").forEach(b => b.onclick = () => {
+    const s = list[Number(b.dataset.sugg)];
+    if (s.kind === "open") { openArtifact(s.artifact); return; }
+    if (s.kind === "fill") { $("input").value = s.prompt; $("input").focus(); return; }
+    if ($("send").disabled) return;  // 이전 요청이 끝나기 전에는 보내지 않음
+    send(s.prompt);
+  });
+}
+
 async function send(text) {
   if (!text.trim()) return;
   addMsg(esc(text), "user");
@@ -449,8 +472,9 @@ async function send(text) {
     sessionId = data.session_id;
     try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {}
     const refs = (data.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("");
-    wait.innerHTML = prog.doneHtml() + render(data.answer) + notesHtml(data.notes) +
+    wait.innerHTML = prog.doneHtml() + render(data.answer) + notesHtml(data.notes) + suggHtml(data.suggestions) +
       (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
+    bindSugg(wait, data.suggestions || []);
     renderFlow(data); showPane("flow");
     appendCharts(wait, data.artifacts);
     notifyDone(text, !String(data.answer || "").startsWith("요청을 끝까지 처리하지 못했습니다"));

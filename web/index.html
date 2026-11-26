@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fab 불량 분석 에이전트</title>
+<title>Fab AI 어시스턴트</title>
 <style>
   :root {
     --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6ea; --text: #1d2228; --muted: #6b7480;
@@ -21,6 +21,7 @@
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 system-ui, "Malgun Gothic", sans-serif; height: 100vh; display: flex; flex-direction: column; }
   header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   header h1 { font-size: 16px; margin: 0; }
+  header .sub { font-size: 12px; color: var(--muted); margin-left: -8px; }
   .status { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--err); margin-right: 4px; }
   .dot.up { background: var(--ok); }
@@ -117,7 +118,8 @@
 </head>
 <body>
 <header>
-  <h1>반도체 불량 분석 에이전트</h1>
+  <h1>Fab AI 어시스턴트</h1>
+  <span class="sub">데이터 조회 · 원인 분석 · 설비 코드 생성</span>
   <div class="status" id="status"></div>
   <span class="mode" id="mode">연결 확인 중</span>
   <label class="mode">사용자 <select id="user" aria-label="사용자(부서)"></select></label>
@@ -126,7 +128,7 @@
 <main>
   <section id="chat">
     <div id="log">
-      <div class="msg">수율·불량 조회, 원인 분석, 설비용 C++ 인터록 코드 생성을 도와드려요. 아래 예시를 눌러 시작해 보세요.</div>
+      <div class="msg">Fab 데이터를 묻고(수율·이력·센서·알람 조회), 원인을 찾고(수율 하락·결함·센서 분석), 설비 코드를 만듭니다(FDC 인터록 C++ 생성·검증). 아래 예시를 눌러 시작해 보세요.</div>
     </div>
     <div class="examples" id="examples"></div>
     <form id="form">

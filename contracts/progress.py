@@ -153,7 +153,7 @@ def _prune(d: Path) -> None:
 
 
 def emit(kind: str, step: str, label: str, detail: str = "", status: str = "", elapsed_ms: int | None = None,
-         *, trace_id: str | None = None, agent: str | None = None, depth: int | None = None) -> None:
+         *, trace_id: str | None = None, agent: str | None = None, depth: int | None = None, eta: dict | None = None) -> None:
     """현재 요청(contextvars)의 진행 파일에 한 줄. 요청 밖이면 아무것도 안 한다."""
     from contracts.context import _depth, _trace_id, get_agent
 
@@ -169,6 +169,8 @@ def emit(kind: str, step: str, label: str, detail: str = "", status: str = "", e
         ev["status"] = status
     if elapsed_ms is not None:
         ev["elapsed_ms"] = elapsed_ms
+    if eta:
+        ev["eta"] = eta
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
         new = not p.exists()
@@ -181,7 +183,48 @@ def emit(kind: str, step: str, label: str, detail: str = "", status: str = "", e
 
 
 def tool_start(agent: str, tool: str, args: Any) -> None:
-    emit("start", tool, tool_label(agent, tool), _detail(agent, tool, args))
+    eta = None
+    if agent == "main" and tool.startswith("call_") and tool.endswith("_agent"):  # 하위 agent 호출 → 예상 시간 (U1)
+        eta = expected_seconds(tool[len("call_"):-len("_agent")])
+    emit("start", tool, tool_label(agent, tool), _detail(agent, tool, args), eta=eta)
+
+
+# ---------------- 예상 시간 (U1) ----------------
+# 실제 소요 기록(각 agent 서버의 invoke 로그)에서 최근 14일 성공 요청의 중앙값·90% 값. 기록이 적으면 기본값.
+ETA_DEFAULT = {"db": (10, 25), "analysis": (180, 300), "codegen": (70, 120)}
+ETA_MIN_SAMPLES = 5
+ETA_DAYS = 14
+_ETA_TTL = 600
+_eta_cache: dict[str, tuple[float, dict]] = {}
+
+
+def expected_seconds(agent: str) -> dict | None:
+    """{'p50': 초, 'p90': 초, 'n': 표본 수, 'source': 'log'|'default'} — 화면의 '보통 N~M분 걸립니다'."""
+    hit = _eta_cache.get(agent)
+    if hit and time.time() - hit[0] < _ETA_TTL:
+        return hit[1]
+    from datetime import datetime, timedelta
+
+    from contracts.log_utils import read_events
+
+    secs: list[float] = []
+    try:
+        since = datetime.now().date() - timedelta(days=ETA_DAYS)
+        secs = [e["elapsed_ms"] / 1000 for e in read_events(agent, since=since, event="invoke")
+                if e.get("status") == "ok" and isinstance(e.get("elapsed_ms"), (int, float))]
+    except OSError:
+        secs = []
+    if len(secs) >= ETA_MIN_SAMPLES:
+        secs.sort()
+        out = {"p50": round(secs[len(secs) // 2]), "p90": round(secs[min(len(secs) - 1, int(len(secs) * 0.9))]),
+               "n": len(secs), "source": "log"}
+    elif agent in ETA_DEFAULT:
+        p50, p90 = ETA_DEFAULT[agent]
+        out = {"p50": p50, "p90": p90, "n": len(secs), "source": "default"}
+    else:
+        return None
+    _eta_cache[agent] = (time.time(), out)
+    return out
 
 
 def tool_end(agent: str, tool: str, status: str, elapsed_ms: int) -> None:

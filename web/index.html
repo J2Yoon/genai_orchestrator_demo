@@ -77,6 +77,10 @@
   .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
   @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+  .eta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .eta.slow { color: var(--warn); }
+  .notify { font: inherit; font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; }
+  .notify.on { color: var(--ok); border-color: var(--ok); }
   .prog { margin-top: 8px; max-height: 260px; overflow-y: auto; font-size: 12.5px; border-top: 1px dashed var(--line); padding-top: 6px; }
   .pl { display: flex; gap: 6px; align-items: baseline; padding: 1px 0; color: var(--muted); }
   .pl .ic { width: 12px; flex: none; text-align: center; font-size: 11px; }
@@ -111,6 +115,7 @@
   <div class="status" id="status"></div>
   <span class="mode" id="mode">연결 확인 중</span>
   <label class="mode">사용자 <select id="user" aria-label="사용자(부서)"></select></label>
+  <button class="notify" id="notify" type="button" hidden>완료 알림 켜기</button>
 </header>
 <main>
   <section id="chat">
@@ -318,6 +323,7 @@ class Progress {
       else this.insert({ ...ev, state: bad ? "bad" : "ok", ms });
       return;
     }
+    if (ev.eta) this.eta = { ...ev.eta, label: ev.label.replace(/ 호출 중$/, ""), since: Date.now() };  // 예상 시간 (U1)
     this.insert({ ...ev, state: "run", ms: "" });
   }
   // 시간순으로 그냥 붙이면 병렬 호출(예: 분석이 DB 조회와 문서 검색을 동시에) 때 하위 agent 줄이 형제 줄 뒤로 흩어진다.
@@ -364,8 +370,19 @@ class Progress {
       (l.detail ? `<span class="dt">— ${esc(l.detail)}</span>` : "") +
       (l.ms ? `<span class="ms">${esc(l.ms)}</span>` : "") + `</div>`).join("");
   }
+  etaHtml() {
+    if (!this.eta) return "";
+    const fmt = s => s < 90 ? `${s}초` : `${Math.round(s / 60)}분`;
+    const { p50, p90, n, source, label } = this.eta;
+    const range = fmt(p50) === fmt(p90) ? `약 ${fmt(p50)}` : `${fmt(p50)}~${fmt(p90)}`;
+    const basis = source === "log" ? `최근 ${n}건 기준` : "기본값";
+    if (this.elapsed() > p90 * 1.2)
+      return `<div class="eta slow">평소(${range})보다 오래 걸리고 있습니다 — 계속 진행 중입니다</div>`;
+    return `<div class="eta">${esc(label)}: 보통 ${range} 걸립니다 (${basis})</div>`;
+  }
   liveHtml() {
     return `<div class="now"><span class="pulse"></span><span>${esc(this.current())}</span><span class="el">${this.elapsed()}초</span></div>` +
+      this.etaHtml() +
       (this.lines.length ? `<div class="prog" role="log" aria-live="polite">${this.listHtml()}</div>` : "");
   }
   doneHtml() {
@@ -374,6 +391,28 @@ class Progress {
     return `<details class="progdone"><summary>진행 과정 · ${n}단계 · ${this.elapsed()}초</summary><div class="prog">${this.listHtml()}</div></details>`;
   }
 }
+
+// ---- 완료 알림 (U1): 다른 탭에 가 있어도 답이 온 걸 알 수 있게 — 탭 제목 + (허용한 경우) 브라우저 알림 ----
+const BASE_TITLE = document.title;
+function setupNotify() {
+  const b = $("notify");
+  if (!("Notification" in window)) return;  // 지원 안 하면 버튼 숨김 유지
+  b.hidden = false;
+  const paint = () => { const on = Notification.permission === "granted"; b.classList.toggle("on", on);
+    b.textContent = on ? "완료 알림 켜짐" : (Notification.permission === "denied" ? "알림 차단됨" : "완료 알림 켜기"); };
+  b.onclick = async () => { if (Notification.permission === "default") { try { await Notification.requestPermission(); } catch (e) {} } paint(); };
+  paint();
+}
+function notifyDone(question, ok) {
+  if (!document.hidden) return;  // 보고 있으면 알릴 필요 없음
+  document.title = (ok ? "✓ 답변 도착 · " : "⚠ 처리 실패 · ") + BASE_TITLE;
+  try {
+    if ("Notification" in window && Notification.permission === "granted")
+      new Notification(ok ? "답변이 도착했습니다" : "요청을 처리하지 못했습니다", { body: question.slice(0, 80), tag: "fab-answer" });
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = BASE_TITLE; });
+setupNotify();
 
 // 판단 근거 '어떻게 찾았나' (U0): 실행 기록에서 코드가 만든 줄들. 앞 6줄만 보이고 나머지는 '자세히'
 const NOTE_SHOW = 6;
@@ -414,9 +453,11 @@ async function send(text) {
       (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
     renderFlow(data); showPane("flow");
     appendCharts(wait, data.artifacts);
+    notifyDone(text, !String(data.answer || "").startsWith("요청을 끝까지 처리하지 못했습니다"));
   } catch (e) {
     finish();
     wait.innerHTML = prog.doneHtml() + `[연결 오류] ${esc(String(e))}`;
+    notifyDone(text, false);
   } finally { $("send").disabled = false; refreshHealth(); }
 }
 

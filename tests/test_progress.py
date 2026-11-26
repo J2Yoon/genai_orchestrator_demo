@@ -183,6 +183,27 @@ def test_codegen_db_call_uses_fixed_purpose():
     assert (start["label"], start["detail"]) == ("설비·센서 정보 조회 중", "설비 목록 확인")
 
 
+def test_eta_from_invoke_logs_and_default(monkeypatch):  # U1
+    from contracts.log_utils import log_event
+    pg._eta_cache.clear()
+    assert pg.expected_seconds("codegen") == {"p50": 70, "p90": 120, "n": 0, "source": "default"}  # 기록 없음
+    for ms in (10_000, 20_000, 30_000, 40_000, 50_000, 60_000, 200_000):
+        log_event("analysis", "invoke", trace_id="t", status="ok", elapsed_ms=ms)
+    log_event("analysis", "invoke", trace_id="t", status="error", elapsed_ms=999_000)  # 실패는 빼고
+    e = pg.expected_seconds("analysis")
+    assert e["source"] == "log" and e["n"] == 7 and e["p50"] == 40 and e["p90"] == 200
+    assert pg.expected_seconds("unknown") is None
+
+
+def test_main_subcall_start_carries_eta():
+    pg._eta_cache.clear()
+    with request_context("tr-pg10", 0, "main"):
+        th.guarded_run("main", "call_analysis_agent", {"task": "원인 분석"}, lambda: AgentResponse.ok("x"))
+        th.guarded_run("db", "run_sql", {"sql": "x"}, lambda: "ok")
+    starts = [e for e in pg.read("tr-pg10") if e["kind"] == "start"]
+    assert starts[0]["eta"]["p50"] == 180 and "eta" not in starts[1]  # 하위 agent 호출에만
+
+
 def test_old_files_pruned():
     old = pg.progress_dir() / "tr-old0.jsonl"
     old.parent.mkdir(parents=True, exist_ok=True)

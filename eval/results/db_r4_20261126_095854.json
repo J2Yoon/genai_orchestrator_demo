@@ -1,0 +1,76 @@
+{
+  "label": "r4",
+  "repeat": 1,
+  "metrics": {
+    "accuracy_pct": 100.0,
+    "exec_success_pct": 100.0,
+    "correct_refusal_pct": null,
+    "avg_retries": 0,
+    "latency_p50_s": 12.52,
+    "latency_p95_s": 18.88,
+    "avg_llm_calls": 3.25,
+    "avg_input_tokens": 31428.75,
+    "avg_output_tokens": 630.25,
+    "consistency_pct": null
+  },
+  "by_level": {
+    "easy": "1/1",
+    "medium": "2/2",
+    "hard": "1/1",
+    "reject": "0/0"
+  },
+  "rows": [
+    {
+      "id": "E01",
+      "level": "easy",
+      "rep": 0,
+      "trace_id": "ev-20261126_095854-E01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 7.25,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28078,
+      "output_tokens": 247
+    },
+    {
+      "id": "M03",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_095854-M03-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 12.44,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28454,
+      "output_tokens": 609
+    },
+    {
+      "id": "H03",
+      "level": "hard",
+      "rep": 0,
+      "trace_id": "ev-20261126_095854-H03-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 18.88,
+      "attempts": 0,
+      "llm_calls": 4,
+      "input_tokens": 39996,
+      "output_tokens": 1114
+    },
+    {
+      "id": "W01",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_095854-W01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 12.61,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 29187,
+      "output_tokens": 551
+    }
+  ]
+}

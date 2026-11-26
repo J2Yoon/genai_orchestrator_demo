@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-CONTRACT_VERSION = "1.3.0"  # 1.2: ArtifactKind에 chart 추가 / 1.3: AgentRequest.user (부서별 도구 권한)
+CONTRACT_VERSION = "1.4.0"  # 1.2: ArtifactKind에 chart / 1.3: AgentRequest.user (부서별 권한) / 1.4: Artifact 위치 정보 (R4)
 MAX_DEPTH = 2
 
 AgentName = Literal["main", "analysis", "db", "codegen"]
@@ -33,6 +33,11 @@ class Artifact(BaseModel):
     kind: ArtifactKind
     id: str
     summary: str  # 사람이 읽는 한 줄 설명
+    # 1.4 (R4): 데이터를 값이 아니라 위치로 — 저장 위치가 바뀌어도(로컬 → S3) 계약은 그대로. 모두 선택 필드(호환 변경)
+    uri: str | None = None  # file://… / s3://…  (읽을 때는 store 함수로. 직접 열지 말 것)
+    format: str | None = None  # parquet / json / dir
+    rows: int | None = None  # 결과 표의 행 수
+    bytes: int | None = None
 
 
 class AgentResponse(BaseModel):

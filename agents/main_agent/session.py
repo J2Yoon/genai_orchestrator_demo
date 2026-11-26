@@ -84,18 +84,10 @@ class Session:
 
 
 def artifact_exists(obj_id: str) -> bool:
+    """있고 현재 사용자가 읽을 수 있는 산출물인가 (store가 위치·권한을 확인 — R1·R4)."""
     try:
-        kind = store.kind_of(obj_id)
-        if kind == "result":
-            store.result_path(obj_id)
-        elif kind == "analysis":
-            store.load_analysis(obj_id)
-        elif kind == "chart":
-            store.load_chart(obj_id)
-        else:
-            store.artifact_dir(obj_id)
-        return True
-    except (store.StoreError, ValueError):
+        return store.exists(obj_id)
+    except ValueError:
         return False
 
 

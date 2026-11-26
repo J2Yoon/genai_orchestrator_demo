@@ -14,7 +14,7 @@ from agents.codegen_agent.headergen import render
 from agents.codegen_agent.settings import get_codegen_settings
 from contracts import progress, store
 from contracts.log_utils import log_event
-from contracts.schemas import AgentRequest, AgentResponse, Artifact
+from contracts.schemas import AgentRequest, AgentResponse
 
 FALSE_HOLD_LIMIT = 0.005  # fdc_interlock_policy.md: 정상 웨이퍼 오차단 0.5% 이하
 
@@ -209,5 +209,5 @@ def _generate_and_verify(req: AgentRequest, f: fx.Facts, cfg, generator_model=No
     store.commit_artifact(aid, tmp)
     title = "FdcInterlock" if f.kind == "fdc_interlock" else "SpecMonitor"
     return AgentResponse.ok(summary_text(f, res, aid, s.fix_attempts, replay_note),
-                            artifacts=[Artifact(kind="code", id=aid, summary=f"{title} C++17 모듈 + gtest"
-                                                + (" + replay" if res.replay else ""))]), res
+                            artifacts=[store.make_artifact("code", aid, f"{title} C++17 모듈 + gtest"
+                                                           + (" + replay" if res.replay else ""))]), res

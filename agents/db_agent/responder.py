@@ -11,7 +11,7 @@ import re
 
 from agents.db_agent.state import RequestState
 from contracts import store
-from contracts.schemas import AgentResponse, Artifact
+from contracts.schemas import AgentResponse
 
 _TAG = re.compile(r"^\s*\[(조건|가정)\]\s*(.+)$", re.M)
 
@@ -70,7 +70,7 @@ def build_response(state: RequestState, text: str, structured=None) -> AgentResp
     body = f"{len(df)}행, 컬럼: {cols} (전체 데이터는 result_id {rid})\n샘플 {store.SAMPLE_ROWS}행:\n{sample}"
     return AgentResponse.ok(
         "\n".join([*head, body]),
-        artifacts=[Artifact(kind="result", id=rid, summary=f"{tags.get('조건', '조회 결과')} · {len(df)}행")],
+        artifacts=[store.make_artifact("result", rid, f"{tags.get('조건', '조회 결과')} · {len(df)}행", rows=len(df))],
     )
 
 

@@ -1,0 +1,145 @@
+{
+  "label": "r4",
+  "repeat": 1,
+  "metrics": {
+    "pass_pct": 50.0,
+    "by_kind": {
+      "threshold": "1/1",
+      "root_cause": "0/1"
+    },
+    "root_cause_hit": "3/4",
+    "verdict": "1/1",
+    "onset": null,
+    "threshold": "1/1",
+    "sections": "2/2",
+    "missing_info": "0/0",
+    "numbers": "2/2",
+    "avg_db_calls": 3.5,
+    "latency_p50_s": 246.3,
+    "latency_max_s": 246.3
+  },
+  "rows": [
+    {
+      "id": "T1",
+      "kind": "threshold",
+      "rep": 0,
+      "trace_id": "ea-20261126_095854-T1-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "root_cause:eqp_id": true,
+        "root_cause:chamber": true,
+        "threshold": true,
+        "numbers": true
+      },
+      "fails": [],
+      "seconds": 188.5,
+      "db_calls": 2,
+      "skill": "sensor_threshold",
+      "record": {
+        "analysis_id": "ea-20261126_095854-T1-0-a5c4328",
+        "type": "threshold",
+        "period": {
+          "from": "2026-11-02",
+          "to": "2026-11-22"
+        },
+        "root_cause": {
+          "step": "ETCH_GATE",
+          "eqp_id": "ETCH-02",
+          "chamber": "CH-B",
+          "evidence": "2026-11-16부터 RF_REFL_MEAN이 급격히 드리프트(9.95→27.02 W)하며 불량률 100%에 도달; 정상 구간(11-02~11-14) 대비 명확한 이탈"
+        },
+        "thresholds": [
+          {
+            "sensor": "RF_REFL_PWR",
+            "stat": "mean",
+            "unit": "W",
+            "warn": 13.5,
+            "hold": 14.5,
+            "window": 3,
+            "min_hits": 2,
+            "method": "WARN=max(정상 p99=12.86, mu+3σ=13.55)=13.5; HOLD=min(불량 p10=14.46, mu+6σ=17.15)=14.5; 정상 구간 2026-11-02~2026-11-14, mu=9.95W, σ=1.20W",
+            "recipe_usl": 30.0
+          }
+        ],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261126_095854-T1-0-reace44",
+          "ea-20261126_095854-T1-0-reb7df6"
+        ],
+        "assumptions": [
+          "정상 구간: 2026-11-02~2026-11-14 (센서 rf_refl_mean이 10W 수준으로 안정적인 구간)",
+          "이상 구간: 2026-11-16 이후 (드리프트 급격히 가속, 불량률 100%)",
+          "불량 기준: 제품별 기준 수율(D1X-8G=91.5%, N2Y-512=89.0%) 대비 -5%p 이하",
+          "웨이퍼 단위 mean 요약값 기준; 실시간 트레이스(step 내 순간 튐)는 미검토",
+          "11-08~11-09 불량은 RF 센서 드리프트 외 원인으로 판단(해당 일 rf_mean은 정상 수준)"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-16",
+        "skill": "sensor_threshold"
+      },
+      "result": "결론: **ETCH-02 / CH-B** 챔버의 `RF_REFL_PWR`(rf_refl_mean 기준)에 대한 FDC 인터록 임계치를 도출하였으며, **2026-11-16부터 급격한 센서 드리프트**가 확인됩니다.\n\n| 구분 | 값 |\n|------|-----|\n| **WARN** | **13.5 W** |\n| **HOLD** | **14.5 W** (최근 3장 중 2장 초과 시 발동) |\n| 레시피 USL | 30.0 W |\n\n---\n\n## 핵심 수치\n\n| 항목 | 값 |\n|------|-----|\n| 정상 구간(11-02~11-14) 평균 (μ) | 9.95 W |\n| 정상 구간 표준편차 (σ) | 1.20 W |\n| 정상 구간 p99 | 12.86 W |\n| μ + 3σ | 13.55 W → **WARN = 13.5 W** |\n| 드리프트 불량 웨이퍼 rf_refl_mean p10 | 14.46 W |\n| μ + 6σ | 17.15 W → **HOLD = 14.5 W (p10 선택)** |\n| HOLD 연속 판정 | 최근 3장 중 2장 ≥ HOLD |\n| 재생 검증 — 불량 사전 차단 수 | 114장 / 125장 (91.2%) |\n| 재생 검증 — 정상 오차단 수 | 4장 / 393장 (1.0%) |\n| 드리프트 이상 시작 | 2026-11-16 (일평균 11.146 W → 11-22 일평균 27.021 W까지 상승) |\n\n---\n\n## 근거\n\n1. **정상 구간 정의**: 2026-11-02~2026-11-14 — 일별 rf_refl_mean이 9.730~10.315 W로 안정적이며, 11-16 이후 급격한 드리프트와 명확히 구분됨.\n2. **WARN = max(p99, μ+3σ)**: p99(12.86 W) < μ+3σ(13.55 W) → μ+3σ 선택 → **13.5 W** [POL-FDC-001]\n3. **HOLD = min(불량 p10, μ+6σ)**: 불량 p10(14.46 W) < μ+6σ(17.15 W) → 불량 p10 선택 → **14.5 W** [POL-FDC-001]\n4. **연속 판정 조건**: HOLD는 단발 노이즈 방지를 위해 최근 3장 중 2장 초과 시 발동 [POL-FDC-001]\n5. **조건 충족**: 13.5(WARN) ≤ 14.5(HOLD) ≤ 30.0(USL) — 레시피 인터록 범위 내 [POL-FDC-001]\n6. **재생 검증**: HOLD 임계치 적용 시 드리프트 불량 웨이퍼 91.2% 사전 차단, 정상 오차단은 1.0%(4장/393장)으로 낮음.\n\n---\n\n## 가정과 한계\n\n- **정상 구간**: 11-08~11-09에 불량률 급등(30~53%)이 있으나, 해당 일의 rf_refl_mean은 정상 수준(9.730~9.989 W)이어서 RF 센서 외 다른 원인으로 판단, 정상 구간에 포함함.\n- **웨이퍼 단위 mean 요약값** 기준; Step 내 순간 튐(실시간 트레이스)은 미검토.\n- **불량 기준**: 제품별 기준 수율(D1X-8G 91.5%, N2Y-512 89.0%) 대비 −5%p 이하.\n- 11-15 데이터가 없어 이상 시작의 정확한 시점은 11-16 첫 웨이퍼(16:04) 기준.\n- PM 직후 Seasoning 웨이퍼 여부는 메타데이터가 없어 미제외.\n\n---\n\n**산출물**: analysis_id `ea-20261126_095854-T1-0-a5c4328`"
+    },
+    {
+      "id": "S2",
+      "kind": "root_cause",
+      "rep": 0,
+      "trace_id": "ea-20261126_095854-S2-0",
+      "passed": false,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "root_cause:step": false,
+        "root_cause:eqp_id": true,
+        "text": true,
+        "numbers": true
+      },
+      "fails": [
+        "root_cause.step = ILD CMP (기대 CMP_ILD)"
+      ],
+      "seconds": 246.3,
+      "db_calls": 5,
+      "skill": "defect_pattern",
+      "record": {
+        "analysis_id": "ea-20261126_095854-S2-0-a6cc1f8",
+        "type": "defect_pattern",
+        "period": {
+          "from": "2026-11-09",
+          "to": "2026-11-11"
+        },
+        "root_cause": {
+          "step": "ILD CMP",
+          "eqp_id": "CMP-01",
+          "chamber": "CH-A",
+          "evidence": "SCRATCH 1,583건 전량이 CMP-01 처리 웨이퍼(75매)에서 발생; PAD_TEMP 평균 +1.75°C 상승(47.72~47.50°C, 최고 49.42°C), CMP-02는 정상(44.96°C), 웨이퍼별 결함 LINE 패턴 R² 중앙값 0.996"
+        },
+        "thresholds": [],
+        "defect_signature": {
+          "class": "SCRATCH",
+          "map_pattern": "LINE",
+          "bin": 8
+        },
+        "source_result_ids": [
+          "ea-20261126_095854-S2-0-rca0435",
+          "ea-20261126_095854-S2-0-r7a3013",
+          "ea-20261126_095854-S2-0-r4bc054",
+          "ea-20261126_095854-S2-0-re3bd26",
+          "ea-20261126_095854-S2-0-r71a6d9"
+        ],
+        "assumptions": [
+          "기저 기간을 2026-10-26~11-08(14일)로 설정",
+          "SCRATCH 결함의 직전 공정 설비를 inspect_step=CMP_ILD 직전 eqp_id로 정의",
+          "PAD_TEMP 데이터는 fdc_summary 기준 일별 평균값 사용",
+          "11-11은 PAD_TEMP가 정상 복귀(44.91°C)로 패드 교체 또는 조치 가능성 있음",
+          "시간 초과로 썋(CMP-01 차체) 확인 불가"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-09",
+        "skill": "defect_pattern"
+      },
+      "result": "---\n\n## 결론\n**2026-11-09~11에 발생한 SCRATCH 결함 1,583건은 ILD CMP 공정의 설비 CMP-01의 연마 패드 수명 말기(Glazing/마찰 과다)가 원인**이다. CMP-02는 같은 기간 정상이었으며, SCRATCH는 기저 기간(2026-10-26~11-08) 14일간 단 한 건도 없었던 신규 발생이다. 이상 시작 시점은 2026-11-09이고, 2026-11-11에는 PAD_TEMP가 정상 수준으로 복귀했다.\n\n---\n\n## 핵심 수치\n\n| 항목 | 값 |\n|---|---|\n| 문제 기간 SCRATCH 결함 | **1,583건** (전체 결함의 **36.69%**, 1위) |\n| 기저 기간 SCRATCH 결함 | **0건** (기저 14일, 신규 발생) |\n| 문제 기간 일평균 SCRATCH | **527.7건/일** |\n| 발생 설비 | **CMP-01 전량** (대상 웨이퍼 75매, CMP-02 관여 없음) |\n| CMP-01 PAD_TEMP (기저, 11-03~08) | 평균 **44.96°C** |\n| CMP-01 PAD_TEMP (11-09~10) | **47.72°C / 47.50°C** (기저 대비 **+1.75°C**) |\n| CMP-01 PAD_TEMP 최고값 | **49.42°C** (2026-11-09) |\n| CMP-01 PAD_TEMP (11-11) | **44.91°C** (정상 복귀) |\n| CMP-02 PAD_TEMP 변화 | **-0.06°C** (변화 없음, 대조군) |\n| 결함 공간 패턴 (LINE, R² 중앙값) | **0.996** (75매 중 68매가 R²≥0.9) |\n\n---\n\n## 근거\n\n1. **설비 편중**: SCRATCH 결함 1,583건이 발생한 웨이퍼 75매 전량이 **CMP-01** 처리 웨이퍼였고 CMP-02 관여 웨이퍼는 0건. 원인 설비를 단일하게 특정 가능.\n\n2. **PAD_TEMP 이상**: CMP-01의 PAD_TEMP가 11-09~10 양일간 평균 47.72°C/47.50°C로 기저 대비 **+1.75°C** 상승했으며 최고 49.42°C까지 도달. CMP-02는 동기간 44.96°C로 정상. [MAN-CMP-001]의 `Pad temperature high warning(PAD_TEMP > 48°C)` 조건에 근접/초과했음.\n\n3. **패드 수명 말기 메커니즘**: [MAN-CMP-001]에 따르면 패드 수명 말기(Glazing) 시 마찰 증가 → PAD_TEMP 상승(평소 대비 +2~3°C) → 슬러리 응집 입자가 웨이퍼 표면에 선형 Scratch 생성. [TS-YLD-001]도 \"선형 Scratch 증가 → CMP 패드 수명 말기·컨디셔너 이상·슬러리 응집\" 을 원인 1순위로 제시.\n\n4. **LINE 공간 패턴 확인**: 75매 웨이퍼의 결함 좌표에 선형 회귀 적용 시 R² 평균 0.965, 중앙값 0.996. 68매(91%)가 R²≥0.9의 강한 선형 패턴. [GUIDE-DEF-001]의 LINE 패턴(CMP Scratch·핸들링 의심) 판별 기준을 명확히 충족.\n\n5. **11-11 PAD_TEMP 정상 복귀(44.91°C)**: 패드 교체 또는 컨디셔너 조치가 11-11 중 이루어졌을 가능성을 시사.\n\n---\n\n## 가정과 한계\n\n- 기저 기간은 2026-10-26~11-08(14일)으로 설정 (별도 지정 없음).\n- PAD_TEMP 데이터는 fdc_summary 기준 일별 평균값이며, 웨이퍼 단위 실시간 값 아님.\n- CMP-01의 챔버 구분 정보는 시간 초과로 최종 확인 불가 (eqp_id 수준까지 특정).\n- SCRATCH 결함과 Bin 8(SCRATCH_RELATED_FAIL) 수율 손실의 직접 연결은 본 분석 범위 외.\n- 컨디셔너 이력·패드 교체 이력 데이터는 조회하지 못함 (추가 확인 권고).\n\n산출물: analysis_id **ea-20261126_095854-S2-0-a6cc1f8**"
+    }
+  ]
+}

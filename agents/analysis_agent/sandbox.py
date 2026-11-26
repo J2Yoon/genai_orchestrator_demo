@@ -75,7 +75,7 @@ def run_code(code: str, data_ids: list[str], trace_id: str, timeout: int = 30, m
     data = {}
     for did in data_ids:
         try:
-            data[did] = str(store.result_path(did))
+            data[did] = str(store.local_path(did))  # 계산 프로세스에 넘길 로컬 파일 (S3면 내려받은 캐시) — R4
         except store.StoreError:
             continue
     with tempfile.TemporaryDirectory(prefix="ana_") as tmp:

@@ -17,7 +17,7 @@ from agents.analysis_agent.settings import get_analysis_settings
 from agents.analysis_agent.tools import skill_catalog
 from contracts import progress, store
 from contracts.log_utils import log_event
-from contracts.schemas import AgentRequest, AgentResponse, Artifact
+from contracts.schemas import AgentRequest, AgentResponse
 
 _DECIMAL = re.compile(r"(?<![\w.])\d+\.\d+(?!\d|\.\d)")
 # 비교 기준값(p < 0.001, |ρ|<0.05, ≥ 0.5)은 데이터 주장이 아니라 판정 문턱이다 → 대조 대상에서 뺀다
@@ -88,10 +88,11 @@ def build_response(s: st.AnalysisState, text: str, unresolved: list[str] | None 
         return AgentResponse.fail("분석을 끝내지 못했습니다(시간·반복 상한). 범위를 좁혀 다시 요청하세요.")
     if unresolved:
         text += f"\n\n(검증 메모: 다음 숫자는 계산 출력에서 확인되지 않았습니다: {', '.join(unresolved)})"
-    arts = [Artifact(kind="analysis", id=a, summary="분석 결과(원인·판정·임계치)") for a in s.analysis_ids]
-    arts += [Artifact(kind="chart", id=cid, summary=title or "차트") for cid, title in s.charts]
+    # 위치 정보(uri·형식·행 수)를 채운 산출물 — R4
+    arts = [store.make_artifact("analysis", a, "분석 결과(원인·판정·임계치)") for a in s.analysis_ids]
+    arts += [store.make_artifact("chart", cid, title or "차트") for cid, title in s.charts]
     used = [d for d in s.data.values() if d.source == "db"][:3]
-    arts += [Artifact(kind="result", id=d.data_id, summary=f"분석에 쓴 데이터 {d.rows}행") for d in used]
+    arts += [store.make_artifact("result", d.data_id, f"분석에 쓴 데이터 {d.rows}행", rows=d.rows) for d in used]
     return AgentResponse.ok(text, artifacts=arts)
 
 

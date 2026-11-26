@@ -158,6 +158,12 @@ R을 먼저 하는 이유: 나중에 바꾸기 비싼 계약·권한·데이터 
 - **테스트**: 기존 store 테스트 전체 + 백엔드 교체 테스트(가짜 메모리 백엔드로 전 agent 흐름이 도는지) + `result_path` 직접 사용이 남지 않았는지 검색 테스트
 - **평가**: 4개 agent 표본 전체 (계약 변경이라)
 - **위험**: 계약 변경 → 모든 agent 재시작 필요, 진행 중 요청과 섞이지 않게. 호환 필드만 추가하므로 이전 형식도 읽힌다
+- **결과 (완료, 2026-11-26)**
+  - 계약 1.4.0: `Artifact`에 `uri`·`format`·`rows`·`bytes` (선택 필드, 1.3 형식도 그대로 읽힘)
+  - `store`: 저장 백엔드 인터페이스(`put_file`·`put_dir`·`new_tmp_dir`·`local_path`·`exists`·`uri`·`size`·`cleanup`) + `LocalBackend`(기존 동작) + `S3Backend` 틀(경로 규칙 `s3://<버킷>/<접두어>/<종류>/<부서>/<사용자>/<trace_id>/<이름>`, 메서드는 C1에서). 설정 `STORE_BACKEND=local|s3`. 공개 함수 이름은 그대로, 만든 사람 기록(R1)도 백엔드 경유
+  - `result_path` → `local_path`(다른 프로세스에 넘길 때만, S3면 내려받은 캐시), `exists`·`describe`·`make_artifact` 추가. DB·분석·코드 생성이 위치 정보를 채운 산출물을 응답, Main 세션의 참조 확인은 `store.exists`(권한 포함)
+  - 테스트 400개 통과(새 6개: 다른 배치의 가짜 백엔드로 전 종류 저장·읽기·권한, S3 틀, 계약 호환, agent·웹·eval에 저장 경로 직접 사용이 없는지 검사)
+  - 표본 평가: DB 4/4, 코드 생성 2/2, Main 2/2, 분석 1/2(S2 실패는 공정 ID 대신 이름 — B37, 저장 방식과 무관). 실제 DB 응답에 `uri=file:///…/tr-…-r926138.parquet, format=parquet, rows=700, bytes=9488`
 
 ---
 

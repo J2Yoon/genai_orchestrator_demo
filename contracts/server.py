@@ -36,7 +36,8 @@ def make_app(agent: str, handler: Handler) -> FastAPI:
             return AgentResponse.fail(f"호출 깊이 초과 (depth={req.depth} > {MAX_DEPTH})", kind="not_allowed")
         started = time.perf_counter()
         dept = req.user.dept if req.user else None
-        with request_context(req.trace_id, req.depth, agent, req.user), track_denials() as denied:
+        timed_out = False
+        with request_context(req.trace_id, req.depth, agent, req.user, req.time_budget_s), track_denials() as denied:
             name = progress.AGENT_NAME.get(agent, agent)
             progress.emit("start", "agent", f"{name} 작업 시작", progress.plain_task(req.task))
             if agent_blocked(dept, agent):  # 이 부서는 이 agent를 아예 못 쓴다 → LLM 부르기 전에 거절
@@ -47,6 +48,8 @@ def make_app(agent: str, handler: Handler) -> FastAPI:
                 try:
                     cancel.raise_if_cancelled()
                     resp = handler(req)
+                except cancel.DeadlineExceeded:  # 호출자의 시간 예산이 끝남 → 더 일해도 버려진다 (M-7)
+                    timed_out, resp = True, AgentResponse.fail(cancel.DEADLINE_MESSAGE)
                 except cancel.RequestCancelled:
                     resp = AgentResponse.fail(cancel.CANCELLED_MESSAGE, kind="cancelled")
                 except Exception as e:  # noqa: BLE001 - 계약상 모든 내부 실패는 응답으로
@@ -54,14 +57,20 @@ def make_app(agent: str, handler: Handler) -> FastAPI:
                     resp = AgentResponse.fail(f"{agent} agent 내부 오류: {type(e).__name__}: {e}")
                 if cancel.is_cancelled(req.trace_id):  # handler 안에서 예외가 삼켜졌어도 취소된 요청의 결과는 버린다 (U7)
                     resp = AgentResponse.fail(cancel.CANCELLED_MESSAGE, kind="cancelled")
+                elif resp.status != "ok" and cancel.deadline_passed():  # 마감 때문에 실패했는데 예외가 삼켜진 경우 (M-7)
+                    timed_out, resp = True, AgentResponse.fail(cancel.DEADLINE_MESSAGE)
+                    # 마감 직후 끝난 성공 결과는 버리지 않는다 — 호출자는 여유(3초) 동안 아직 기다리고 있다
                 elif denied and resp.status != "ok":  # 실행 중 거부 때문에 실패 → LLM 문장 대신 정해진 not_allowed
                     resp = AgentResponse.fail(DENIED_MESSAGE, kind="not_allowed")
             done = {"ok": "완료", "not_allowed": "권한 없음", "missing_info": "정보 부족", "cancelled": "취소됨"}.get(
                 resp.status if resp.status == "ok" else (resp.error_kind or ""), "실패")
+            if timed_out:
+                done = "시간 초과"
             progress.emit("end", "agent", f"{name} {done}", status=resp.status if resp.status == "ok" else (resp.error_kind or "error"),
                           elapsed_ms=round((time.perf_counter() - started) * 1000))
         elapsed = round((time.perf_counter() - started) * 1000)
-        fields = dict(trace_id=req.trace_id, depth=req.depth, elapsed_ms=elapsed, status=resp.status, error_kind=resp.error_kind)
+        fields = dict(trace_id=req.trace_id, depth=req.depth, elapsed_ms=elapsed, status=resp.status, error_kind=resp.error_kind,
+                      time_budget_s=req.time_budget_s, timed_out=timed_out)
         if resp.status == "error" and resp.error_kind != "missing_info":
             fields["error"] = resp.error
             fields["task"] = req.task

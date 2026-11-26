@@ -142,6 +142,7 @@ class AgentResponse(BaseModel):
     artifacts: list[Artifact] = []  # 신규: 산출물 목록 (result/analysis/code)
     error: str | None = None
     error_kind: Literal["missing_info", "not_allowed", "system", "cancelled"] | None = None  # cancelled: 1.6 (U7 요청 취소)
+    # (AgentRequest 쪽) time_budget_s: float | None — 1.7 (M-7): 호출자가 기다려 줄 남은 초. 지나면 하위 agent도 멈추고 system '[시간 초과]'
     missing: list[str] = []       # 빠진 항목 (clarification-flow 6.2)
 
 

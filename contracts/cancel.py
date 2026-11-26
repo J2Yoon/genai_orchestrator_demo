@@ -15,10 +15,23 @@ from pathlib import Path
 from contracts import progress
 
 CANCELLED_MESSAGE = "요청을 취소했습니다."
+DEADLINE_MESSAGE = "[시간 초과] 호출한 쪽의 시간 예산이 끝나 작업을 멈췄다. 범위를 좁혀 다시 요청하라."
 
 
 class RequestCancelled(Exception):
     """사용자가 요청을 취소했다. 서버 입구(contracts/server.py · Main)에서 'cancelled' 응답으로 바뀐다."""
+
+
+class DeadlineExceeded(RequestCancelled):
+    """호출자가 기다려 줄 시간(AgentRequest.time_budget_s)이 끝났다 (M-7). 서버 입구에서 system 오류 '[시간 초과]'로.
+    RequestCancelled의 하위 종류라 취소와 같은 확인 지점·같은 정리 경로를 탄다."""
+
+
+def deadline_passed() -> bool:
+    from contracts.context import remaining_time
+
+    rem = remaining_time()
+    return rem is not None and rem <= 0
 
 
 def _path(trace_id: str | None, suffix: str) -> Path | None:
@@ -73,8 +86,11 @@ def is_cancelled(trace_id: str | None = None) -> bool:
 
 
 def raise_if_cancelled() -> None:
+    """취소됐거나 마감이 지났으면 멈춘다 (취소가 우선)."""
     if is_cancelled():
         raise RequestCancelled(CANCELLED_MESSAGE)
+    if deadline_passed():
+        raise DeadlineExceeded(DEADLINE_MESSAGE)
 
 
 def run_process(args: list[str], *, timeout: float, input: str | None = None, **kw) -> subprocess.CompletedProcess:
@@ -93,6 +109,7 @@ def run_process(args: list[str], *, timeout: float, input: str | None = None, **
             pending = None  # 입력은 첫 호출에만 (다시 넘기면 ValueError)
             if check():
                 _kill_tree(proc)
+                raise_if_cancelled()  # 취소면 RequestCancelled, 마감이면 DeadlineExceeded
                 raise RequestCancelled(CANCELLED_MESSAGE) from None
             if time.perf_counter() > deadline:
                 _kill_tree(proc)
@@ -115,14 +132,19 @@ def _kill_tree(proc: subprocess.Popen) -> None:
 
 
 def checker(interval: float = 0.5):
-    """자주 불리는 곳(SQLite progress handler, 프로세스 대기)용 — 파일 확인을 interval초에 한 번으로 줄인다."""
-    from contracts.context import _trace_id
+    """자주 불리는 곳(SQLite progress handler, 프로세스 대기)용 — 파일 확인을 interval초에 한 번으로 줄인다.
+    마감(M-7)은 시계만 보면 되니 매번 확인한다."""
+    from contracts.context import _deadline, _trace_id
 
     trace_id = _trace_id.get()
+    deadline = _deadline.get()
     state = {"next": 0.0, "hit": False}
 
     def check() -> bool:
         if state["hit"]:
+            return True
+        if deadline is not None and time.monotonic() >= deadline:
+            state["hit"] = True
             return True
         now = time.perf_counter()
         if now >= state["next"]:

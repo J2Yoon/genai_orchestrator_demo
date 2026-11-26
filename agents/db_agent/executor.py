@@ -106,6 +106,7 @@ def run_query(db_path: Path, sql: str, params: dict | None, timeout_s: float, ma
         df = pd.read_sql_query(sql, con, params=params or None)
     except (sqlite3.Error, pd.errors.DatabaseError) as e:
         if cancelled():
+            cancel.raise_if_cancelled()  # 취소면 RequestCancelled, 마감이면 DeadlineExceeded (M-7)
             raise cancel.RequestCancelled(cancel.CANCELLED_MESSAGE) from e
         msg = str(e)
         cause = e.__cause__ or e.__context__

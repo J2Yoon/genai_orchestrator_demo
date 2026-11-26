@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-CONTRACT_VERSION = "1.6.0"  # 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0) / 1.6: cancelled (U7)
+CONTRACT_VERSION = "1.7.0"  # 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0) / 1.6: cancelled (U7) / 1.7: time_budget_s (M-7)
 MAX_DEPTH = 2
 
 AgentName = Literal["main", "analysis", "db", "codegen"]
@@ -27,6 +27,9 @@ class AgentRequest(BaseModel):
     depth: int = 0  # 호출할 때마다 +1
     input_refs: list[str] = Field(default_factory=list)  # 참조할 result_id / analysis_id / artifact_id
     user: UserInfo | None = None  # 1.3: 도구 권한 판정용. 없으면 '사용자 없음' 규칙(평가·개발 스크립트)
+    # 1.7 (M-7): 호출자가 기다려 줄 남은 시간(초). 절대 시각이 아니라 남은 초 — 받는 쪽이 자기 시계로 마감을 계산(서버 간 시계 차이 무관).
+    # 지나면 하위 agent도 스스로 멈춘다. 없으면 제한 없음(옛 호출자·평가 스크립트).
+    time_budget_s: float | None = None
 
 
 class Artifact(BaseModel):

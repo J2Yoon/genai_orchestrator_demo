@@ -99,6 +99,7 @@ plan을 다 이해하지 못해도 아래 6가지는 확인할 수 있다.
 | 항목 | 참조 위치 | 옮길 때 주의 |
 |---|---|---|
 | Main 호출 제한 | `agents/main_agent/tools.py`, `server.py`, `docs/main_fixes_plan.md` | 호출 수·시간 예산은 LLM이 아니라 코드가 검사. 하위 호출 타임아웃은 **남은 예산**으로(버그 B40) — 화면 대기 한도보다 짧게. 같은 세션 동시 요청은 잠금으로 거절(B41) — Main이 여러 대면 공유 저장소 잠금으로 |
+| 하위 agent 마감 | `contracts/client.py`, `context.py`, `cancel.py`, `docs/deadline_plan.md` | 요청에 **남은 초**(절대 시각 아님 — 서버 간 시계 차이)를 실어 보내고, 하위는 호출자보다 몇 초 먼저 멈춰 정상 응답으로 "시간 초과"를 돌려준다. 중첩 호출은 자기 남은 시간 안에서. 취소와 같은 확인 지점을 쓰면 agent 코드를 거의 안 바꿔도 된다 (먼저 취소 기능이 있어야 싸다) |
 | 추적 번호·요청 문맥 | `contracts/context.py`, `contracts/client.py` | 스레드·비동기 경계에서 문맥이 끊기지 않는지 테스트로 확인 |
 | 공통 응답 형식 | `contracts/schemas.py` | 오류를 종류로 나눈다(정보 부족 / 권한 없음 / 시스템 / 취소). 종류에 따라 다음 행동이 달라진다 |
 | 권한 hook·감사 로그 | `contracts/tool_hooks.py`, `docs/tool_hooks_plan.md` | 부서 규칙 파일 대신 사내 권한 시스템을 조회하도록. 거부 사유는 사용자에게 내부 이름을 드러내지 않게. LLM 호출을 감쌀 때 그래프 노드를 늘리지 않는 방식으로(버그 B34) |

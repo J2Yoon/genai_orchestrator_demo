@@ -9,9 +9,11 @@ import time
 import httpx
 
 from contracts.config import TIMEOUTS, get_settings
-from contracts.context import get_agent, get_depth, get_trace_id, get_user
+from contracts.context import get_agent, get_depth, get_trace_id, get_user, remaining_time
 from contracts.log_utils import log_event
 from contracts.schemas import AgentRequest, AgentResponse
+
+DEADLINE_MARGIN_S = 3.0  # 하위 agent에 주는 시간 = 내 타임아웃 − 이만큼 (M-7)
 
 
 def call_agent(
@@ -24,11 +26,16 @@ def call_agent(
 ) -> AgentResponse:
     from contracts.cancel import raise_if_cancelled
 
-    raise_if_cancelled()  # 취소된 요청이 하위 agent를 새로 깨우지 않게 (U7)
-    req = AgentRequest(task=task, trace_id=get_trace_id(), depth=get_depth() + 1, input_refs=input_refs or [],
-                       user=get_user())  # 사용자는 그대로 하위 agent로 (부서별 권한)
-    url = get_settings().agent_url(target) + "/v1/invoke"
+    raise_if_cancelled()  # 취소·마감 지난 요청이 하위 agent를 새로 깨우지 않게 (U7·M-7)
     timeout = timeout or TIMEOUTS[target]
+    rem = remaining_time()
+    if rem is not None:
+        timeout = min(timeout, rem)  # 내 마감보다 오래 기다리지 않는다 — 분석 → DB처럼 중첩돼도 (M-7)
+    # 하위 agent는 호출자보다 조금 먼저 멈춰서, 끊긴 연결 대신 '[시간 초과]' 응답을 돌려준다
+    req = AgentRequest(task=task, trace_id=get_trace_id(), depth=get_depth() + 1, input_refs=input_refs or [],
+                       user=get_user(),  # 사용자는 그대로 하위 agent로 (부서별 권한)
+                       time_budget_s=max(timeout - DEADLINE_MARGIN_S, 0.0))
+    url = get_settings().agent_url(target) + "/v1/invoke"
     started = time.perf_counter()
     resp: AgentResponse
     for attempt in (1, 2):

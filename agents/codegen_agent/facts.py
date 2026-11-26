@@ -160,6 +160,8 @@ def from_analysis(analysis_id: str, sensor_hint: str | None) -> tuple[dict, Thre
     """(root_cause dict, 임계치, 센서). 임계치가 없으면 빈 Thresholds."""
     try:
         rec = store.load_analysis(analysis_id)
+    except store.StoreAccessError as e:  # 다른 사용자·부서의 분석 결과 (R1)
+        raise FactsError("not_allowed", f"[권한 없음] 분석 결과 {analysis_id}를 볼 권한이 없습니다.") from e
     except store.StoreError as e:
         raise FactsError("missing_info", f"분석 결과 {analysis_id}를 찾을 수 없습니다(만료 또는 잘못된 ID). 분석을 다시 요청해 주세요.",
                          ["분석 결과"]) from e

@@ -4,6 +4,10 @@
     "_path_comment": "폴더면 날짜별 파일(<폴더>/<YYYY-MM-DD>.jsonl), .jsonl로 끝나면 파일 하나. 보관 기간은 환경변수 AUDIT_RETENTION_DAYS(기본 90일)",
     "max_arg_chars": 300
   },
+  "artifacts": {
+    "_comment": "산출물(결과 표·분석·차트·코드) 읽기 권한 (R1). 본인은 항상 허용. same_dept_read: 같은 부서 사람의 산출물도 볼 수 있나",
+    "same_dept_read": true
+  },
   "permissions": {
     "default": "deny",
     "db": {

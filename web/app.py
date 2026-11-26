@@ -186,27 +186,38 @@ def _out(session_id: str, trace_id: str, answer: str, steps: list[Step]) -> Chat
 
 # ---------------- 산출물 조회 ----------------
 @app.get("/api/artifact/{obj_id}")
-def artifact(obj_id: str) -> dict:
+def artifact(obj_id: str, user_id: str | None = None) -> dict:
+    """산출물 조회. 서버가 user_id로 부서를 찾아 읽기 권한을 확인한다 (R1) — 본인·같은 부서만, 거부는 403 + 감사 로그."""
     if not re.fullmatch(r"[A-Za-z0-9_-]+", obj_id):
         raise HTTPException(400, "잘못된 ID")
+    user = resolve_user(user_id)
+    if user is None:
+        raise HTTPException(403, "등록되지 않은 사용자입니다")
     try:
-        kind = store.kind_of(obj_id)
-        if kind == "result":
-            df = store.load_result(obj_id)
-            return {"kind": kind, "rows": len(df), "columns": list(map(str, df.columns)),
-                    "preview": df.head(30).astype(str).values.tolist()}
-        if kind == "analysis":
-            return {"kind": kind, "json": store.load_analysis(obj_id).model_dump(by_alias=True)}
-        if kind == "chart":
-            return {"kind": kind, "chart": store.load_chart(obj_id)}
-        root = store.artifact_dir(obj_id)
-        files = []
-        for p in sorted(root.rglob("*")):
-            if p.is_file() and p.stat().st_size < 200_000:
-                files.append({"path": p.relative_to(root).as_posix(), "content": p.read_text(encoding="utf-8", errors="replace")})
-        return {"kind": kind, "files": files}
+        with request_context("web-artifact", 0, "web", user):  # store가 현재 사용자로 권한 확인
+            return _artifact_body(obj_id)
+    except store.StoreAccessError as e:
+        raise HTTPException(403, str(e)) from e
     except store.StoreError as e:
         raise HTTPException(404, str(e)) from e
+
+
+def _artifact_body(obj_id: str) -> dict:
+    kind = store.kind_of(obj_id)
+    if kind == "result":
+        df = store.load_result(obj_id)
+        return {"kind": kind, "rows": len(df), "columns": list(map(str, df.columns)),
+                "preview": df.head(30).astype(str).values.tolist()}
+    if kind == "analysis":
+        return {"kind": kind, "json": store.load_analysis(obj_id).model_dump(by_alias=True)}
+    if kind == "chart":
+        return {"kind": kind, "chart": store.load_chart(obj_id)}
+    root = store.artifact_dir(obj_id)
+    files = []
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and p.stat().st_size < 200_000:
+            files.append({"path": p.relative_to(root).as_posix(), "content": p.read_text(encoding="utf-8", errors="replace")})
+    return {"kind": kind, "files": files}
 
 
 def main() -> None:

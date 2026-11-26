@@ -150,6 +150,33 @@ def authorize(agent: str, tool: str, args: Any = None, user: Any = None, setting
     return check_permission(agent, tool, args, s)
 
 
+# ---------------- 산출물 읽기 권한 (R1) ----------------
+ARTIFACT_AGENT = {"result": "db", "analysis": "analysis", "chart": "analysis", "code": "codegen"}  # 그 종류를 만드는 agent
+
+
+def can_read_artifact(user: Any, meta: dict | None, kind: str, settings: dict | None = None) -> Decision:
+    """산출물을 읽어도 되나.
+    - 사용자 정보 없는 요청(평가·개발 스크립트, agent 내부 호출 중 사용자 없음): 허용 — 도구 권한의 _anonymous 규칙과 같다
+    - 만든 사람 기록이 없는 산출물(R1 이전, mock 고정 데이터): 사용자가 있는 요청에는 거부 (누구 것인지 모르면 보여 주지 않는다)
+    - 본인이 만든 것: 허용
+    - 같은 부서: 설정 artifacts.same_dept_read(기본 true)이고, 그 종류를 만드는 agent를 그 부서가 쓸 수 있으면 허용
+    - 그 외: 거부"""
+    if user is None:
+        return Decision(True, "artifact:anonymous", "허용 (사용자 정보 없는 요청)")
+    if not meta:
+        return Decision(False, "artifact:no-owner", "만든 사람 기록이 없는 산출물이라 볼 수 없습니다.")
+    uid, dept = getattr(user, "user_id", None), getattr(user, "dept", None)
+    if meta.get("user_id") is None and meta.get("dept") is None:
+        return Decision(False, "artifact:anonymous-owned", "사용자 정보 없이 만들어진 산출물이라 볼 수 없습니다.")
+    if meta.get("user_id") == uid:
+        return Decision(True, "artifact:owner", "허용 (본인)")
+    s = settings or load_settings()
+    share = bool(s.get("artifacts", {}).get("same_dept_read", True))
+    if share and dept and meta.get("dept") == dept and not agent_blocked(dept, ARTIFACT_AGENT.get(kind, kind), s):
+        return Decision(True, "artifact:same-dept", "허용 (같은 부서)")
+    return Decision(False, "artifact:other", "다른 사용자의 산출물이라 볼 수 없습니다.")
+
+
 # ---------------- 사용자 목록 ----------------
 def users_path() -> Path:
     return Path(os.environ.get("USERS_PATH", ROOT / "config" / "users.json"))

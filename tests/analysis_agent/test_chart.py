@@ -65,11 +65,18 @@ def test_chart_becomes_artifact(s):
 
 
 def test_web_serves_chart(s):
+    from contracts.context import request_context
+    from contracts.schemas import UserInfo
     from web.app import app
-    make_chart_impl(s.did, "bar", "day", ["CH-A", "CH-B"], "비교", "%")
+    df = store.load_result(s.did)
+    with request_context("tr-ch", 1, "analysis", UserInfo(user_id="proc01", dept="공정설계")):  # 만든 사람 기록 (R1)
+        did = store.save_result("tr-ch", df)  # 실제 흐름처럼 같은 사용자의 요청이 만든 데이터로
+        s.data[did] = st.DataItem(did, "python", "일별", 3, list(s.data[s.did].columns))
+        make_chart_impl(did, "bar", "day", ["CH-A", "CH-B"], "비교", "%")
     cid = s.charts[-1][0]
-    r = TestClient(app).get(f"/api/artifact/{cid}")
+    r = TestClient(app).get(f"/api/artifact/{cid}?user_id=proc01")
     assert r.status_code == 200 and r.json()["kind"] == "chart" and len(r.json()["chart"]["rows"]) == 3
+    assert TestClient(app).get(f"/api/artifact/{cid}?user_id=hr01").status_code == 403
 
 
 def test_contract_accepts_chart_kind():

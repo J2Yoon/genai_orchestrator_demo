@@ -144,6 +144,11 @@ fetch("/api/users").then(r => r.json()).then(list => {
 }).catch(() => {});
 try { sessionId = sessionStorage.getItem("fab_session"); } catch (e) {}
 
+// 산출물 조회: 서버가 사용자로 읽기 권한을 확인한다 (R1)
+function artifactUrl(id) {
+  const uid = document.getElementById("user").value || "";
+  return "/api/artifact/" + encodeURIComponent(id) + (uid ? "?user_id=" + encodeURIComponent(uid) : "");
+}
 function esc(s) { return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function inline(s) {
   return s.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
@@ -220,7 +225,7 @@ function chartSvg(c) {
 async function appendCharts(el, artifacts) {
   for (const a of (artifacts || []).filter(a => a.kind === "chart")) {
     try {
-      const r = await fetch("/api/artifact/" + encodeURIComponent(a.id));
+      const r = await fetch(artifactUrl(a.id));
       if (!r.ok) continue;
       const d = await r.json();
       const box = document.createElement("div"); box.className = "chart"; box.innerHTML = chartSvg(d.chart);
@@ -262,7 +267,7 @@ function renderFlow(data) {
 async function openArtifact(id) {
   showPane("viewer");
   $("viewer").innerHTML = `<p class="muted">${esc(id)} 불러오는 중…</p>`;
-  const r = await fetch("/api/artifact/" + encodeURIComponent(id));
+  const r = await fetch(artifactUrl(id));
   if (!r.ok) { $("viewer").innerHTML = `<p class="muted">${esc((await r.json()).detail || "조회 실패")}</p>`; return; }
   const a = await r.json();
   let html = `<h3>${esc(id)}</h3>`;

@@ -13,7 +13,7 @@ from typing import Callable
 import uvicorn
 from fastapi import FastAPI
 
-from contracts import progress
+from contracts import cancel, progress
 from contracts.config import get_settings
 from contracts.context import request_context
 from contracts.log_utils import log_event
@@ -45,13 +45,18 @@ def make_app(agent: str, handler: Handler) -> FastAPI:
                 resp = AgentResponse.fail(DENIED_MESSAGE, kind="not_allowed")
             else:
                 try:
+                    cancel.raise_if_cancelled()
                     resp = handler(req)
+                except cancel.RequestCancelled:
+                    resp = AgentResponse.fail(cancel.CANCELLED_MESSAGE, kind="cancelled")
                 except Exception as e:  # noqa: BLE001 - 계약상 모든 내부 실패는 응답으로
                     log_event(agent, "exception", trace_id=req.trace_id, depth=req.depth, tb=traceback.format_exc())
                     resp = AgentResponse.fail(f"{agent} agent 내부 오류: {type(e).__name__}: {e}")
-                if denied and resp.status != "ok":  # 실행 중 거부 때문에 실패 → LLM 문장 대신 정해진 not_allowed
+                if cancel.is_cancelled(req.trace_id):  # handler 안에서 예외가 삼켜졌어도 취소된 요청의 결과는 버린다 (U7)
+                    resp = AgentResponse.fail(cancel.CANCELLED_MESSAGE, kind="cancelled")
+                elif denied and resp.status != "ok":  # 실행 중 거부 때문에 실패 → LLM 문장 대신 정해진 not_allowed
                     resp = AgentResponse.fail(DENIED_MESSAGE, kind="not_allowed")
-            done = {"ok": "완료", "not_allowed": "권한 없음", "missing_info": "정보 부족"}.get(
+            done = {"ok": "완료", "not_allowed": "권한 없음", "missing_info": "정보 부족", "cancelled": "취소됨"}.get(
                 resp.status if resp.status == "ok" else (resp.error_kind or ""), "실패")
             progress.emit("end", "agent", f"{name} {done}", status=resp.status if resp.status == "ok" else (resp.error_kind or "error"),
                           elapsed_ms=round((time.perf_counter() - started) * 1000))

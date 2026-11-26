@@ -19,11 +19,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from contracts import progress, store
+from contracts import cancel, progress, store
 from contracts.client import call_agent, format_for_llm
 from contracts.config import DEFAULT_PORTS, TIMEOUTS, get_settings
 from contracts.context import new_trace_id, request_context
-from contracts.tool_hooks import list_users, resolve_user
+from contracts.tool_hooks import audit, list_users, resolve_user
 
 HERE = Path(__file__).resolve().parent
 app = FastAPI(title="Fab Agents Demo UI")
@@ -110,7 +110,24 @@ def users() -> list[dict]:
     return list_users()
 
 
-LONG_POLL_MAX = 20.0      # 초. 사내 프록시의 유휴 연결 제한(보통 30~60초)보다 짧게
+class CancelIn(BaseModel):
+    user_id: str | None = None
+
+
+@app.post("/api/cancel/{trace_id}")
+def cancel_request(trace_id: str, body: CancelIn) -> dict:
+    """요청 취소 (U7, docs/cancel_plan.md) — 표시 파일만 남긴다. 각 agent가 다음 단계 전에 보고 멈춘다. 요청한 본인만."""
+    if progress.path_for(trace_id) is None:
+        raise HTTPException(400, "잘못된 trace_id")
+    ok, reason = cancel.request(trace_id, body.user_id or "")
+    audit({"agent": "web", "tool": "cancel", "trace_id": trace_id, "user_id": body.user_id,
+           "decision": "allow" if ok else "deny", "reason": reason or "사용자 취소"})
+    if not ok:
+        raise HTTPException(404 if reason == "진행 중인 요청이 없습니다" else 403, reason)
+    return {"trace_id": trace_id, "cancelled": True}
+
+
+LONG_POLL_MAX = 20.0     # 초. 사내 프록시의 유휴 연결 제한(보통 30~60초)보다 짧게
 LONG_POLL_CHECK = 0.3     # 초. 서버 안에서 진행 파일을 확인하는 간격 (네트워크 트래픽 아님)
 
 
@@ -158,6 +175,7 @@ def _run(agent: str, task: str, refs: list[str], steps: list[Step]):
 
 def _dev_route(message: str, session_id: str, user=None, trace_id: str | None = None) -> ChatOut:
     trace_id = trace_id if progress.valid_client_trace(trace_id) else new_trace_id()
+    cancel.register_owner(trace_id, getattr(user, "user_id", None))
     steps: list[Step] = []
     with request_context(trace_id, 0, "main", user):
         wants_code, wants_analysis = bool(_CODE.search(message)), bool(_ANALYSIS.search(message))

@@ -7,11 +7,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-CONTRACT_VERSION = "1.5.0"  # 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0)
+CONTRACT_VERSION = "1.6.0"  # 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0) / 1.6: cancelled (U7)
 MAX_DEPTH = 2
 
 AgentName = Literal["main", "analysis", "db", "codegen"]
-ErrorKind = Literal["missing_info", "not_allowed", "system"]
+ErrorKind = Literal["missing_info", "not_allowed", "system", "cancelled"]
 ArtifactKind = Literal["result", "analysis", "code", "chart"]
 
 

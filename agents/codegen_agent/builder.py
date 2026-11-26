@@ -16,6 +16,7 @@ import pandas as pd
 
 from agents.codegen_agent.settings import get_codegen_settings
 from agents.codegen_agent.setup_deps import gtest_prefix, is_ready
+from contracts import cancel
 from contracts.config import get_settings
 from contracts.tool_hooks import guarded_run
 
@@ -159,8 +160,8 @@ def _run(name: str, args: list[str], cwd: Path, timeout: int) -> StepResult:
 def _exec(name: str, args: list[str], cwd: Path, timeout: int) -> StepResult:
     t0 = time.perf_counter()
     try:
-        p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, env=_env())
+        p = cancel.run_process(args, cwd=cwd, text=True, encoding="utf-8", errors="replace",
+                               timeout=timeout, env=_env())  # 빌드 도중 취소되면 프로세스 트리를 끝낸다 (U7)
         out = (p.stdout or "") + (p.stderr or "")
         return StepResult(name, p.returncode == 0, round(time.perf_counter() - t0, 1), out.strip())
     except subprocess.TimeoutExpired:

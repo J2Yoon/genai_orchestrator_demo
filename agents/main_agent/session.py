@@ -31,6 +31,7 @@ class TurnRecord:
     turn: int
     user: str
     calls: list[dict]  # [{agent, task, refs, status}]
+    cancelled: bool = False  # 사용자가 중단한 턴 (U7) — 이어서 처리하지 않는다
 
 
 @dataclass
@@ -56,11 +57,16 @@ class Session:
         return alive
 
     # ---------- 턴 ----------
-    def record_turn(self, user: str, steps: list[dict]) -> None:
+    def record_turn(self, user: str, steps: list[dict], cancelled: bool = False) -> None:
+        turn = len(self.turns)
         self.turns.append(TurnRecord(
-            len(self.turns), user,
+            turn, user,
             [{"agent": s["agent"], "task": s["task"], "refs": s["refs"], "status": s["status"]} for s in steps],
+            cancelled,
         ))
+        if cancelled:  # 취소된 턴의 중간 산출물은 다음 턴이 이어 쓰지 않게 목록에서 뺀다 (U7)
+            self.artifacts = {k: v for k, v in self.artifacts.items() if v.turn != turn}
+            return
         asked = any(s["status"] == "missing_info" for s in steps)
         answered = any(s["status"] == "ok" for s in steps)
         self.clarify_streak = self.clarify_streak + 1 if (asked and not answered) else 0
@@ -72,7 +78,10 @@ class Session:
         if arts:
             lines.append("이 대화에서 받은 산출물 (ID는 정확히 이대로 쓸 것):")
             lines += [f"- {a.kind}: {a.id} — {a.summary}" for a in arts]
-        last = next((t for t in reversed(self.turns) if t.calls), None)
+        if self.turns and self.turns[-1].cancelled:
+            lines.append(f"직전 질문 '{self.turns[-1].user[:80]}'은 사용자가 처리 도중 취소했다(결과 없음). "
+                         "사용자가 다시 요청하지 않는 한 그 작업을 이어서 하지 말 것.")
+        last = next((t for t in reversed(self.turns) if t.calls and not t.cancelled), None)
         if last:
             lines.append("직전에 하위 agent로 보낸 지시문 (후속 질문은 이 조건에 새 조건을 더해 완결된 지시문으로 다시 쓸 것):")
             lines += [f"- {c['agent']}: {c['task']}" for c in last.calls]

@@ -285,6 +285,9 @@ def guarded_run(agent: str, tool: str, args: Any, run):
     반환: (실행했나, 결과 또는 거부 사유). run 안의 예외는 로그를 남기고 다시 던진다."""
     from contracts.context import _trace_id, get_user
 
+    from contracts.cancel import raise_if_cancelled
+
+    raise_if_cancelled()  # 취소된 요청이면 도구를 실행하지 않는다 (U7)
     user = get_user()
     base = {"agent": agent, "tool": tool, "trace_id": _trace_id.get(),
             "user_id": getattr(user, "user_id", None), "dept": getattr(user, "dept", None), "args": args}
@@ -327,6 +330,9 @@ def tool_hook_middleware(agent: str):
         # before_model이 아니라 wrap_model_call을 쓴다 — before_model은 그래프 노드가 하나 더 생겨 모델 호출마다
         # recursion_limit 단계를 추가로 써서 분석 agent가 상한에 걸렸다 (B34). wrap은 노드를 늘리지 않는다.
         def wrap_model_call(self, request, handler):
+            from contracts.cancel import raise_if_cancelled
+
+            raise_if_cancelled()  # 취소면 LLM을 부르지 않는다 (U7) — 도구 오류로 삼켜져도 다음 모델 호출 전에 여기서 멈춘다
             progress.thinking(agent, list(getattr(request, "messages", []) or []))
             return handler(request)
 

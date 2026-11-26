@@ -57,6 +57,8 @@
   textarea { flex: 1; resize: none; height: 46px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; }
   form button { padding: 0 18px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
   form button:disabled { opacity: .5; cursor: wait; }
+  form button#stop { background: var(--panel); color: var(--err); border: 1px solid var(--err); }
+  form button[hidden] { display: none; }
   aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
   .tabs { display: flex; border-bottom: 1px solid var(--line); }
   .tabs button { flex: 1; padding: 10px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; border-bottom: 2px solid transparent; }
@@ -89,6 +91,8 @@
   .pl.run .ic::before { content: "●"; color: var(--accent); }
   .pl.ok .ic::before { content: "✓"; color: var(--ok); }
   .pl.bad .ic::before { content: "✗"; color: var(--err); }
+  .pl.cx .ic::before { content: "■"; color: var(--muted); }
+  .badge.cancelled { background: var(--muted); }
   .pl .dt { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .pl .ms { margin-left: auto; padding-left: 8px; flex: none; font-variant-numeric: tabular-nums; }
   .pl.agent { font-weight: 600; }
@@ -134,6 +138,7 @@
     <form id="form">
       <textarea id="input" placeholder="질문을 입력하세요 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
       <button id="send">보내기</button>
+      <button type="button" id="stop" hidden title="지금 하는 단계가 끝나면 멈춥니다">■ 중단</button>
     </form>
   </section>
   <aside>
@@ -319,6 +324,12 @@ class Progress {
     this.lines.forEach(l => { if (l.state === "run" && l.kind === "info" && sameScope(l)) l.state = "ok"; });
     if (ev.kind === "end") {
       const bad = ["error", "denied", "not_allowed", "system", "recursion_limit"].includes(ev.status) || ev.status === "missing_info";
+      if (ev.status === "cancelled") {  // 취소 (U7): 아직 도는 줄을 모두 '멈춤'으로
+        this.lines.forEach(l => { if (l.state === "run") l.state = "cx"; });
+        const start = [...this.lines].reverse().find(l => l.step === "agent" && sameScope(l));
+        if (start) { start.state = "cx"; start.label = ev.label; }
+        return;
+      }
       const ms = ev.elapsed_ms != null ? (ev.elapsed_ms / 1000).toFixed(1) + "s" : "";
       if (ev.step === "agent") {  // agent 끝: 그 agent 안에서 아직 도는 줄 정리 + 끝 줄
         this.lines.forEach(l => { if (l.state === "run" && l.agent === ev.agent && l.depth >= ev.depth) l.state = "ok"; });
@@ -450,11 +461,27 @@ function bindSugg(el, list) {
   });
 }
 
+// 요청 취소 (U7): 처리 중에는 '보내기' 자리에 '중단'. 누르면 취소 표시 → 각 agent가 다음 단계 전에 멈춘다
+function setBusy(busy, traceId) {
+  $("send").disabled = busy; $("send").hidden = busy;
+  const b = $("stop");
+  b.hidden = !busy; b.disabled = false; b.textContent = "■ 중단";
+  b.onclick = busy ? async () => {
+    b.disabled = true; b.textContent = "멈추는 중…";
+    try {
+      const r = await fetch(`/api/cancel/${traceId}`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: document.getElementById("user").value || null }) });
+      if (!r.ok) { const d = await r.json().catch(() => ({})); b.disabled = false; b.textContent = "■ 중단"; alert("취소하지 못했습니다: " + (d.detail || r.status)); }
+    } catch (e) { b.disabled = false; b.textContent = "■ 중단"; }
+  } : null;
+}
+
 async function send(text) {
-  if (!text.trim()) return;
+  if (!text.trim() || $("send").disabled) return;  // 이전 요청이 끝나기 전에는 보내지 않음
   addMsg(esc(text), "user");
-  $("input").value = ""; $("send").disabled = true;
+  $("input").value = "";
   const prog = new Progress(newTraceId());
+  setBusy(true, prog.traceId);
   const wait = addMsg(prog.liveHtml());
   const paint = () => {
     const box = wait.querySelector(".prog"), stick = !box || box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
@@ -484,7 +511,7 @@ async function send(text) {
     finish();
     wait.innerHTML = prog.doneHtml() + `[연결 오류] ${esc(String(e))}`;
     notifyDone(text, false);
-  } finally { $("send").disabled = false; refreshHealth(); }
+  } finally { setBusy(false); refreshHealth(); }
 }
 
 $("examples").innerHTML = EXAMPLES.map(q => `<button>${esc(q)}</button>`).join("");

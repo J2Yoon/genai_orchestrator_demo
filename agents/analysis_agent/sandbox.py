@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from contracts import store
+from contracts import cancel, store
 
 _RUNNER = Path(__file__).resolve().parent / "sandbox_runner.py"
 ALLOWED_MODULES = {"pandas", "numpy", "scipy", "math", "statistics", "datetime", "collections", "itertools",
@@ -81,8 +81,8 @@ def run_code(code: str, data_ids: list[str], trace_id: str, timeout: int = 30, m
     with tempfile.TemporaryDirectory(prefix="ana_") as tmp:
         payload = json.dumps({"code": code, "data": data, "save_dir": tmp}, ensure_ascii=False)
         try:
-            proc = subprocess.run(
-                [sys.executable, "-I", str(_RUNNER)], input=payload, capture_output=True, text=True,
+            proc = cancel.run_process(  # 계산 도중 취소되면 프로세스를 끝낸다 (U7)
+                [sys.executable, "-I", str(_RUNNER)], input=payload, text=True,
                 encoding="utf-8", timeout=timeout, cwd=tmp, env=_clean_env(),
             )
         except subprocess.TimeoutExpired:

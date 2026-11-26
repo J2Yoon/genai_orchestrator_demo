@@ -22,6 +22,9 @@ def call_agent(
     timeout: float | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> AgentResponse:
+    from contracts.cancel import raise_if_cancelled
+
+    raise_if_cancelled()  # 취소된 요청이 하위 agent를 새로 깨우지 않게 (U7)
     req = AgentRequest(task=task, trace_id=get_trace_id(), depth=get_depth() + 1, input_refs=input_refs or [],
                        user=get_user())  # 사용자는 그대로 하위 agent로 (부서별 권한)
     url = get_settings().agent_url(target) + "/v1/invoke"
@@ -59,7 +62,7 @@ def call_agent(
 def format_for_llm(resp: AgentResponse) -> str:
     """툴 return용 문자열. LLM이 읽고 재시도·되묻기·설명을 판단할 수 있게."""
     if resp.status == "error":
-        head = {"missing_info": "[정보 부족]", "not_allowed": "[처리 불가]", "system": "[시스템 오류]"}.get(
+        head = {"missing_info": "[정보 부족]", "not_allowed": "[처리 불가]", "system": "[시스템 오류]", "cancelled": "[취소됨]"}.get(
             resp.error_kind or "system", "[오류]"
         )
         msg = resp.error or ""

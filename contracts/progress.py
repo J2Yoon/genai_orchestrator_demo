@@ -144,7 +144,7 @@ def path_for(trace_id: str) -> Path | None:
 
 def _prune(d: Path) -> None:
     cutoff = time.time() - KEEP_SECONDS
-    for p in d.glob("*.jsonl"):
+    for p in [*d.glob("*.jsonl"), *d.glob("*.owner"), *d.glob("*.cancel")]:  # 취소 표시도 같은 주기 (U7)
         try:
             if p.stat().st_mtime < cutoff:
                 p.unlink()

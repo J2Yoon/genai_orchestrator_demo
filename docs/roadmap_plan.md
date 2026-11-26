@@ -264,7 +264,7 @@ R을 먼저 하는 이유: 나중에 바꾸기 비싼 계약·권한·데이터 
 ## U7. 요청 취소 (중, 1일)
 - 화면 취소 버튼 → `/api/cancel/<trace_id>` → `shared/progress/<trace_id>.cancel`(R4 이후엔 store/상태 저장소 경유)
 - `tool_hooks.guarded_run`과 `wrap_model_call`이 실행 전마다 확인 → 있으면 `CancelledError` → 각 agent가 `not_allowed`가 아닌 새 종류(`cancelled`)로 응답, Main이 "취소했습니다"
-- 계약: `ErrorKind`에 `cancelled` 추가(1.4.0에 같이)
+- 계약: `ErrorKind`에 `cancelled` 추가 → 실제로는 1.6.0 (상세 설계·결과: `docs/cancel_plan.md`)
 - **테스트**: 도구 사이 취소, 하위 agent까지 전파, 감사 로그·진행 기록 / 브라우저에서 분석 도중 취소
 - **위험**: 진행 중인 LLM 호출 하나는 끝나야 멈춘다 — 화면에 "곧 멈춥니다" 표시
 

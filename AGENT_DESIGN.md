@@ -141,7 +141,7 @@ class AgentResponse(BaseModel):
     result_id: str | None = None  # (원본 호환) 큰 데이터 참조
     artifacts: list[Artifact] = []  # 신규: 산출물 목록 (result/analysis/code)
     error: str | None = None
-    error_kind: Literal["missing_info", "not_allowed", "system"] | None = None
+    error_kind: Literal["missing_info", "not_allowed", "system", "cancelled"] | None = None  # cancelled: 1.6 (U7 요청 취소)
     missing: list[str] = []       # 빠진 항목 (clarification-flow 6.2)
 
 

@@ -13,6 +13,8 @@ import pandas as pd
 import sqlglot
 from sqlglot import exp
 
+from contracts import cancel
+
 
 @dataclass
 class ExecResult:
@@ -98,10 +100,13 @@ def run_query(db_path: Path, sql: str, params: dict | None, timeout_s: float, ma
     started = time.perf_counter()
     deadline = started + timeout_s
     con = connect_ro(db_path)
-    con.set_progress_handler(lambda: 1 if time.perf_counter() > deadline else 0, 10_000)
+    cancelled = cancel.checker()  # 긴 쿼리 도중에도 취소 확인 (U7)
+    con.set_progress_handler(lambda: 1 if time.perf_counter() > deadline or cancelled() else 0, 10_000)
     try:
         df = pd.read_sql_query(sql, con, params=params or None)
     except (sqlite3.Error, pd.errors.DatabaseError) as e:
+        if cancelled():
+            raise cancel.RequestCancelled(cancel.CANCELLED_MESSAGE) from e
         msg = str(e)
         cause = e.__cause__ or e.__context__
         if cause is not None and isinstance(cause, sqlite3.Error):

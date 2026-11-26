@@ -19,7 +19,7 @@ from agents.main_agent.notes import collect as collect_notes
 from agents.main_agent.suggest import build as build_suggestions
 from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
-from contracts import progress
+from contracts import cancel, progress
 from contracts.context import new_trace_id, request_context
 from contracts.log_utils import log_event
 from contracts.schemas import CONTRACT_VERSION, UserInfo
@@ -59,6 +59,15 @@ def _usage(messages: list, since: int) -> tuple[int, int, int]:
     return calls, inp, out
 
 
+def _cancelled_answer(steps: list[dict]) -> str:
+    """취소 응답 — 그때까지 끝난 단계만 짧게 (U7). 반쯤 된 결과가 결론처럼 보이지 않게 내용은 넣지 않는다."""
+    done = list(dict.fromkeys(progress.AGENT_NAME.get(x["agent"], x["agent"]) for x in steps if x.get("status") == "ok"))
+    if done:
+        return (f"{cancel.CANCELLED_MESSAGE} 취소 전에 끝난 단계: {', '.join(done)}. "
+                "중간 결과는 답으로 쓰지 않았습니다 — 필요하면 범위를 바꿔 다시 질문해 주세요.")
+    return f"{cancel.CANCELLED_MESSAGE} 필요하면 범위를 바꿔 다시 질문해 주세요."
+
+
 def handle_chat(message: str, session_id: str | None = None, agent=None, user: UserInfo | None = None,
                 trace_id: str | None = None) -> dict:
     """agent 인자는 테스트용(가짜 LLM 에이전트). user가 None이면 '사용자 정보 없는 요청' 규칙(평가 스크립트)."""
@@ -74,6 +83,7 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
 
     answer, status, messages, before = "", "ok", [], 0
     with request_context(trace_id, 0, "main", user), st.turn_state(trace_id, session_id) as s:
+        cancel.register_owner(trace_id, getattr(user, "user_id", None))  # 본인만 취소 가능 (U7)
         progress.emit("start", "agent", "Main 작업 시작", message[:60])
         try:
             fixed = repair_memory(agent, config)  # 이전 턴이 도구 호출 중에 끊겼으면 기억을 고친다 (B38)
@@ -93,19 +103,25 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
                 out = agent.invoke({"messages": [{"role": "user", "content": content}]}, config=config)
             messages = out["messages"]
             answer = _final_text(messages[before:])
+        except cancel.RequestCancelled:
+            status = "cancelled"
         except GraphRecursionError:
             status = "recursion_limit"
         except Exception as e:  # noqa: BLE001 - 사용자에게는 문장으로, 스택은 로그로
             status = "error"
             log_event("main", "exception", trace_id=trace_id, error=f"{type(e).__name__}: {e}", tb=traceback.format_exc())
+        if cancel.is_cancelled(trace_id):  # 하위 agent·도구에서 멈췄거나 끝난 직후 취소 — 반쯤 된 결과는 버린다
+            status = "cancelled"
         steps = [x.to_dict() for x in s.steps]
-        if not answer:
+        if status == "cancelled":
+            answer = _cancelled_answer(steps)
+        elif not answer:
             done = [x for x in steps if x["status"] == "ok"]
             answer = "요청을 끝까지 처리하지 못했습니다." + (
                 " 지금까지 받은 결과는 호출 흐름과 산출물에서 확인할 수 있습니다." if done else " 잠시 후 다시 시도해 주세요.")
-        progress.emit("end", "agent", "Main 완료" if status == "ok" else "Main 처리 중단", status=status,
+        progress.emit("end", "agent", {"ok": "Main 완료", "cancelled": "Main 취소됨"}.get(status, "Main 처리 중단"), status=status,
                       elapsed_ms=round(s.elapsed() * 1000))
-        session.record_turn(message, steps)
+        session.record_turn(message, steps, cancelled=status == "cancelled")
         save_session(session)
         artifacts, seen = [], set()
         for x in steps:
@@ -123,12 +139,17 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
             clarify_streak=session.clarify_streak, llm_calls=calls, input_tokens=inp, output_tokens=outp,
             elapsed_s=round(s.elapsed(), 2),
         )
-        notes = collect_notes(steps)  # 판단 근거 '어떻게 찾았나' (U0)
-        try:
-            suggestions = build_suggestions(message, steps, notes, user)  # 다음 질문 추천 (U3)
-        except Exception as e:  # noqa: BLE001 - 추천이 실패해도 답은 나간다
-            log_event("main", "suggest_error", trace_id=trace_id, error=f"{type(e).__name__}: {e}")
-            suggestions = []
+        if status == "cancelled":  # 취소: 중간 결과를 화면에 내놓지 않는다 — 답 문장('중간 결과는 쓰지 않았습니다')과 맞춘다 (U7)
+            for x in steps:
+                x["artifacts"] = []
+            artifacts, notes, suggestions = [], [], []
+        else:
+            notes = collect_notes(steps)  # 판단 근거 '어떻게 찾았나' (U0)
+            try:
+                suggestions = build_suggestions(message, steps, notes, user)  # 다음 질문 추천 (U3)
+            except Exception as e:  # noqa: BLE001 - 추천이 실패해도 답은 나간다
+                log_event("main", "suggest_error", trace_id=trace_id, error=f"{type(e).__name__}: {e}")
+                suggestions = []
     return {"trace_id": trace_id, "session_id": session_id, "answer": answer, "steps": steps, "artifacts": artifacts,
             "notes": notes, "suggestions": suggestions}
 

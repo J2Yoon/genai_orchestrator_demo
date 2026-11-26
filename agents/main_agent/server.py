@@ -17,7 +17,7 @@ from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel
 
 from agents.main_agent import state as st
-from agents.main_agent.agent import get_agent
+from agents.main_agent.agent import get_agent, get_stateless_agent
 from agents.main_agent.memory_repair import is_dangling_error
 from agents.main_agent.memory_repair import repair as repair_memory
 from agents.main_agent.agent import today
@@ -27,7 +27,7 @@ from agents.main_agent.notes import limits as answer_limits
 from agents.main_agent.suggest import build as build_suggestions
 from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
-from contracts import cancel, progress, results
+from contracts import cancel, progress, qa_store, results
 from contracts.context import new_trace_id, request_context
 from contracts.log_utils import log_event
 from contracts.schemas import CONTRACT_VERSION, UserInfo
@@ -65,6 +65,18 @@ def _usage(messages: list, since: int) -> tuple[int, int, int]:
             inp += u.get("input_tokens", 0)
             out += u.get("output_tokens", 0)
     return calls, inp, out
+
+
+QA_ANSWER_CHARS = 4000  # qa 모드에서 지난 답을 대화로 넣을 때 한 답의 최대 길이
+
+
+def _qa(fn, *args, **kwargs):
+    """질의응답 기록 DB 쓰기·읽기 — 실패해도 답은 나간다(로그만)."""
+    try:
+        return fn(*args, **kwargs)
+    except Exception as e:  # noqa: BLE001
+        log_event("main", "qa_store_error", op=fn.__name__, error=f"{type(e).__name__}: {e}")
+        return None
 
 
 def _cancelled_answer(steps: list[dict]) -> str:
@@ -158,7 +170,9 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
     cfg = get_main_settings()
     session = get_session(session_id)
     trace_id = trace_id if progress.valid_client_trace(trace_id) else new_trace_id()
-    agent = agent or get_agent()
+
+    qa_mode = cfg.memory == "qa"  # 실험: checkpoint 대신 질의응답 기록으로 대화 잇기 (T3 5-1)
+    agent = agent or (get_stateless_agent() if qa_mode else get_agent())
 
     memo = session.memo(cfg.max_clarify)
     content = f"[대화 메모]\n{memo}\n\n[사용자]\n{message}" if memo else message
@@ -168,22 +182,31 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
     with request_context(trace_id, 0, "main", user), st.turn_state(trace_id, session_id) as s:
         cancel.register_owner(trace_id, getattr(user, "user_id", None))  # 본인만 취소 가능 (U7)
         progress.emit("start", "agent", "Main 작업 시작", message[:60])
+        _qa(qa_store.start_turn, trace_id, session_id, getattr(user, "user_id", None), getattr(user, "dept", None), message)
         try:
-            fixed = repair_memory(agent, config)  # 이전 턴이 도구 호출 중에 끊겼으면 기억을 고친다 (B38)
-            if fixed:
-                log_event("main", "memory_repaired", trace_id=trace_id, session_id=session_id, removed_ai_messages=fixed)
-            try:
-                before = len(agent.get_state(config).values.get("messages", []))
-            except Exception:  # noqa: BLE001 - 첫 턴이면 상태가 없다
-                before = 0
-            try:
-                out = agent.invoke({"messages": [{"role": "user", "content": content}]}, config=config)
-            except Exception as e:  # noqa: BLE001
-                if not is_dangling_error(e) or not repair_memory(agent, config):  # 이번 턴 안에서 끊긴 경우도 한 번 복구 후 재시도
-                    raise
-                log_event("main", "memory_repaired", trace_id=trace_id, session_id=session_id, retry=True)
-                before = len(agent.get_state(config).values.get("messages", []))
-                out = agent.invoke({"messages": [{"role": "user", "content": content}]}, config=config)
+            if qa_mode:
+                history = _qa(qa_store.recent_turns, session_id, cfg.qa_turns, exclude=trace_id) or []
+                inputs = [m for t in history for m in ({"role": "user", "content": t["question"] or ""},
+                                                       {"role": "assistant", "content": (t["answer"] or "")[:QA_ANSWER_CHARS]})]
+                before = len(inputs)
+                out = agent.invoke({"messages": inputs + [{"role": "user", "content": content}]},
+                                   config={"recursion_limit": cfg.recursion_limit})
+            else:
+                fixed = repair_memory(agent, config)  # 이전 턴이 도구 호출 중에 끊겼으면 기억을 고친다 (B38)
+                if fixed:
+                    log_event("main", "memory_repaired", trace_id=trace_id, session_id=session_id, removed_ai_messages=fixed)
+                try:
+                    before = len(agent.get_state(config).values.get("messages", []))
+                except Exception:  # noqa: BLE001 - 첫 턴이면 상태가 없다
+                    before = 0
+                try:
+                    out = agent.invoke({"messages": [{"role": "user", "content": content}]}, config=config)
+                except Exception as e:  # noqa: BLE001
+                    if not is_dangling_error(e) or not repair_memory(agent, config):  # 이번 턴 안에서 끊긴 경우도 한 번 복구 후 재시도
+                        raise
+                    log_event("main", "memory_repaired", trace_id=trace_id, session_id=session_id, retry=True)
+                    before = len(agent.get_state(config).values.get("messages", []))
+                    out = agent.invoke({"messages": [{"role": "user", "content": content}]}, config=config)
             messages = out["messages"]
             answer = _final_text(messages[before:])
         except cancel.RequestCancelled:
@@ -235,6 +258,11 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
             except Exception as e:  # noqa: BLE001 - 추천이 실패해도 답은 나간다
                 log_event("main", "suggest_error", trace_id=trace_id, error=f"{type(e).__name__}: {e}")
                 suggestions = []
+        _qa(qa_store.finish_turn, trace_id, answer=answer, status=status, route=[x["agent"] for x in steps],
+            steps=[{"agent": x["agent"], "status": x["status"], "task": x["task"], "refs": x["refs"],
+                    "elapsed_ms": x["elapsed_ms"], "artifacts": [a["id"] for a in x["artifacts"]]} for x in steps],
+            limits=limits, freshness=fresh, llm_calls=calls, input_tokens=inp, output_tokens=outp,
+            elapsed_s=round(s.elapsed(), 2))  # 질의응답 기록 (T3)
     return {"trace_id": trace_id, "session_id": session_id, "answer": answer, "steps": steps, "artifacts": artifacts,
             "notes": notes, "suggestions": suggestions, "limits": limits, "freshness": fresh}
 
@@ -243,8 +271,9 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
 async def _lifespan(_app):
     """기동 시: 이전 프로세스가 처리하던 요청은 사라졌다 → 'lost'로 바꿔 화면이 영원히 기다리지 않게 (M-4)."""
     n = results.mark_running_lost()
-    if n:
-        log_event("main", "results_lost", count=n)
+    m = _qa(qa_store.mark_running_lost) or 0  # 질의응답 기록도 같은 처리 (T3)
+    if n or m:
+        log_event("main", "results_lost", count=n, qa_turns=m)
     yield
 
 

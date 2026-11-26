@@ -45,3 +45,12 @@ def persistent_checkpointer() -> SqliteSaver:
 @lru_cache(maxsize=1)
 def get_agent():
     return build_agent(checkpointer=persistent_checkpointer())
+
+
+@lru_cache(maxsize=1)
+def get_stateless_agent():
+    """실험(MAIN_MEMORY=qa, T3 5-1): 대화 기억을 checkpoint가 아니라 질의응답 기록에서 매 턴 넣는다."""
+    return create_agent(
+        model=make_model(), tools=build_tools(), system_prompt=build_system_prompt(today()),
+        middleware=[tool_hook_middleware("main")],
+    )

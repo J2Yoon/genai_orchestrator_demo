@@ -19,11 +19,13 @@ dependencies = [
   "langchain-anthropic>=1.0",
   "langgraph>=1.0",
   "langgraph-checkpoint-sqlite>=2.0",  # Main 대화 기억을 파일에 저장 (재시작해도 유지)
+  "sqlalchemy>=2",  # 질의응답 기록·평가 DB (T3) — 데모 SQLite, 회사 MySQL(QA_DB_URL + pymysql)
   "scipy>=1.11",                        # 분석 agent 계산 샌드박스 (카이제곱·상관 등)
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+mysql = ["pymysql>=1.1"]  # 질의응답 기록·평가를 MySQL에: pip install -e ".[mysql]" + .env의 QA_DB_URL
 
 [tool.setuptools]
 packages = ["contracts", "mocks"]

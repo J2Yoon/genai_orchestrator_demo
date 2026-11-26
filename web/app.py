@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from contracts import cancel, progress, results, store
+from contracts import cancel, feedback, progress, results, store
 from contracts.client import call_agent, format_for_llm
 from contracts.config import DEFAULT_PORTS, TIMEOUTS, get_settings
 from contracts.context import new_trace_id, request_context
@@ -164,10 +164,36 @@ async def chat_result(trace_id: str, body: ResultIn) -> dict:
             out = {"trace_id": trace_id, "status": status}
             if status == "done":
                 out["result"] = _chat_out(rec.get("result") or {}, rec.get("session_id") or "")
+                out["result"]["feedback"] = feedback.latest(trace_id)  # 이미 누른 평가 (T2)
             return out
         if time.monotonic() >= deadline:
             return {"trace_id": trace_id, "status": "running"}
         await asyncio.sleep(LONG_POLL_CHECK)
+
+
+# ---------------- 답변 평가 👍/👎 (T2, docs/feedback_plan.md) ----------------
+class FeedbackIn(BaseModel):
+    user_id: str | None = None
+    rating: str
+    reasons: list[str] = []
+    comment: str = ""
+
+
+@app.get("/api/feedback/reasons")
+def feedback_reasons() -> dict:
+    return feedback.REASONS
+
+
+@app.post("/api/feedback/{trace_id}")
+def give_feedback(trace_id: str, body: FeedbackIn) -> dict:
+    """본인이 받은 답에만. 같은 답에 다시 누르면 마지막 값이 유효."""
+    user = resolve_user(body.user_id)
+    try:
+        rec = feedback.record(trace_id, body.user_id, body.rating, body.reasons, body.comment,
+                              dept=getattr(user, "dept", None))
+    except feedback.FeedbackError as e:
+        raise HTTPException(e.status, str(e)) from None
+    return {"trace_id": trace_id, "rating": rec["rating"], "reasons": rec["reasons"]}
 
 
 @app.get("/api/users")

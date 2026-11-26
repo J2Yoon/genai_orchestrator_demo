@@ -96,6 +96,13 @@
   .chk { margin: 0 0 8px; padding: 6px 12px; border-left: 3px solid var(--warn); border-radius: 6px; font-size: 13px; }
   .chk .lbl { color: var(--warn); }
   .fresh { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+  .fb { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  .fb [data-r] { font: inherit; font-size: 14px; padding: 1px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+  .fb [data-r].on { border-color: var(--accent); background: var(--accent-soft); }
+  .fbwhy { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+  .fbwhy .chips { display: flex; flex-wrap: wrap; gap: 8px; flex-basis: 100%; color: var(--text); }
+  .fbwhy input[type=text] { flex: 1; min-width: 180px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; }
+  .fbwhy .go { font: inherit; padding: 4px 12px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
   .pl.cx .ic::before { content: "■"; color: var(--muted); }
   .badge.cancelled { background: var(--muted); }
   .pl .dt { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -502,6 +509,47 @@ const PENDING_KEY = "fab_pending";
 const userId = () => document.getElementById("user").value || null;
 function savePending(p) { try { p ? sessionStorage.setItem(PENDING_KEY, JSON.stringify(p)) : sessionStorage.removeItem(PENDING_KEY); } catch (e) {} }
 function loadPending() { try { return JSON.parse(sessionStorage.getItem(PENDING_KEY) || "null"); } catch (e) { return null; } }
+// ---- 답변 평가 👍/👎 (T2): 본인 답에만, 다시 누르면 마지막 값. 저장은 로그(동작에 영향 없음) ----
+let FB_REASONS = null;
+fetch("/api/feedback/reasons").then(r => r.json()).then(d => { FB_REASONS = d; }).catch(() => {});
+function feedbackHtml(data) {
+  const sys = data.system || data.status === "busy" || !/^tr-/.test(data.trace_id || "") ||
+    String(data.answer || "").startsWith("요청을 취소했습니다");
+  if (sys) return "";  // 시스템 안내(취소·처리 중·답 잃음)는 평가하지 않는다
+  return `<div class="fb" data-trace="${esc(data.trace_id)}"><span class="q">이 답이 도움이 됐나요?</span>` +
+    `<button type="button" data-r="up" title="도움이 됐어요">👍</button><button type="button" data-r="down" title="아쉬워요">👎</button>` +
+    `<span class="fbmsg"></span><div class="fbwhy" hidden></div></div>`;
+}
+function bindFeedback(el, uid, prev) {
+  const box = el.querySelector(".fb");
+  if (!box) return;
+  const trace = box.dataset.trace, msg = box.querySelector(".fbmsg"), why = box.querySelector(".fbwhy");
+  const mark = (r, text) => { box.querySelectorAll("[data-r]").forEach(b => b.classList.toggle("on", b.dataset.r === r)); msg.textContent = text || ""; };
+  const sendFb = async (rating, reasons = [], comment = "") => {
+    try {
+      const r = await fetch(`/api/feedback/${trace}`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: uid, rating, reasons, comment }) });
+      if (!r.ok) { const d = await r.json().catch(() => ({})); msg.textContent = "저장하지 못했습니다: " + (d.detail || r.status); return false; }
+      prev = { rating, reasons, comment };  // 👎를 다시 열면 방금 보낸 이유·의견이 채워져 있게
+      mark(rating, rating === "up" ? "고맙습니다" : "의견 고맙습니다 — 개선에 쓰겠습니다"); return true;
+    } catch (e) { msg.textContent = "저장하지 못했습니다"; return false; }
+  };
+  if (prev && prev.rating) mark(prev.rating, prev.rating === "up" ? "평가함" : "아쉬움으로 평가함");
+  box.querySelector('[data-r="up"]').onclick = () => { why.hidden = true; sendFb("up"); };
+  box.querySelector('[data-r="down"]').onclick = () => {
+    const reasons = FB_REASONS || { other: "기타" };
+    why.innerHTML = `<div class="chips">` + Object.entries(reasons).map(([k, v]) =>
+      `<label><input type="checkbox" value="${esc(k)}"${prev && (prev.reasons || []).includes(k) ? " checked" : ""}> ${esc(v)}</label>`).join("") +
+      `</div><input type="text" maxlength="300" placeholder="한 줄 의견 (선택 · 개인정보는 적지 마세요)" value="${esc((prev && prev.comment) || "")}">` +
+      `<button type="button" class="go">보내기</button>`;
+    why.hidden = false;
+    why.querySelector(".go").onclick = async () => {
+      const sel = [...why.querySelectorAll("input[type=checkbox]:checked")].map(c => c.value);
+      if (await sendFb("down", sel, why.querySelector("input[type=text]").value)) why.hidden = true;
+    };
+  };
+}
+
 const LOST_TEXT = { lost: "처리 중에 서버가 다시 시작되어 답을 잃었습니다. 같은 질문을 다시 보내 주세요.",
                     error: "요청을 처리하는 중 오류가 났습니다. 잠시 후 다시 보내 주세요." };
 
@@ -553,7 +601,7 @@ async function run(text, prog, pending) {
     if (!data) {
       const res = await waitResult(prog.traceId, uid, stop.signal);
       data = res.status === "done" ? res.result
-        : { trace_id: prog.traceId, session_id: sessionId, answer: LOST_TEXT[res.status] || LOST_TEXT.error };
+        : { trace_id: prog.traceId, session_id: sessionId, answer: LOST_TEXT[res.status] || LOST_TEXT.error, system: true };
     }
     savePending(null);
     finish();
@@ -561,8 +609,9 @@ async function run(text, prog, pending) {
     if (data.session_id) { sessionId = data.session_id; try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {} }
     const refs = (data.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("");
     wait.innerHTML = prog.doneHtml() + answerHtml(data) + notesHtml(data.notes) + suggHtml(data.suggestions) +
-      (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
+      (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + feedbackHtml(data) + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
     bindSugg(wait, data.suggestions || []);
+    bindFeedback(wait, uid, data.feedback);
     renderFlow(data); showPane("flow");
     appendCharts(wait, data.artifacts);
     notifyDone(text, !String(data.answer || "").startsWith("요청을 끝까지 처리하지 못했습니다"));

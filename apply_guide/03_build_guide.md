@@ -112,6 +112,9 @@ plan을 다 이해하지 못해도 아래 6가지는 확인할 수 있다.
 | 판단 근거 | `agents/*/notes.py` | LLM에게 설명을 시키지 말고 실제 실행 기록에서 코드로 만든다 |
 | 답 머리 (핵심·확인할 점·기준 시점) | `agents/main_agent/notes.py`, `prompts.py`, `web/index.html` `answerHtml`, `docs/answer_header_plan.md` | 핵심 요약만 LLM(프롬프트 규칙), 못 한 것·가정·기준 시점은 실행 기록에서 코드로. 화면은 LLM이 규칙을 안 지켜도 깨지지 않게(첫 문단이 표·긴 글이면 상자 없이). 기준 시점은 "실제로 읽은 테이블"의 최신 시각 — 회사 DB에서는 테이블별 적재 시각 컬럼이나 적재 이력 테이블을 지정해야 한다 |
 | 산출물 저장 | `contracts/store.py`, `docs/data_storage_design.md` | 인터페이스부터 두고 저장 위치 교체는 나중에. 소유자 정보와 읽기 권한을 같이 |
+| 질의응답 기록 | `contracts/qa_store.py`, `docs/qa_store_plan.md` | 매 턴을 DB 한 행으로(질문·답·경로·상태·토큰·답 머리). **턴 시작에 running, 끝에 갱신**, 서버 기동 때 running → lost. 이 DB에 닿는 곳은 모듈 하나. 기록 실패가 답을 막지 않게. 회사 MySQL: `QA_DB_URL`만 바꾸되 **처음 연결 때 표 만들기·덮어쓰기(ON DUPLICATE KEY)·한글/이모지(utf8mb4)·긴 답(MEDIUMTEXT)을 직접 확인** — 데모에서는 MySQL로 돌려 보지 못했다 |
+| 답변 평가 👍/👎 | `contracts/feedback.py`, `eval/feedback_review.py`, `docs/feedback_plan.md` | 평가셋은 우리가 만든 질문만 본다 → 실제 사용에서 틀린 답을 모으는 통로. **질의응답 기록과 같은 DB에 trace 키로 덮어쓰기**(로그에 두면 보관 기간에 지워지고 질문과 이어 보기 번거롭다 — 데모에서 처음엔 로그로 했다가 옮김). 본인 답에만, 이유는 정해진 선택지로 1차 분류. 👎에서 버그·평가 문항 후보를 **사람이** 고른다(자동으로 평가셋에 넣지 않음). 의견 칸은 개인정보 안내 |
+| 대화 잇기 (대화 기억) | `agents/main_agent/agent.py`, `server.py` (`MAIN_MEMORY`) | LangGraph checkpoint는 공식이 SQLite·PostgreSQL뿐(MySQL은 커뮤니티 패키지). 질문·답을 이미 DB에 모은다면 **최근 N턴(질문 + 답) + 산출물 ID 메모**를 매 턴 넣는 것으로 이을 수 있다(`MAIN_MEMORY=qa`) — 저장소가 하나로 줄고 끊긴 도구 호출 정리도 필요 없다. 답에 안 나온 중간 결과는 기억에서 빠지므로 산출물 ID로 다시 조회하게. 데모 실험 결과는 `docs/qa_store_plan.md` 5-1 |
 | 평가 | `eval/` | 평가 문항을 구현에 맞춰 고치지 않는다. 오답은 버그 기록으로 |
 
 ---

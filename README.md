@@ -56,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File scripts\stop_all.ps1
 
 ## 써 보기
 
-화면 아래 예시 버튼을 누르거나 직접 입력합니다. 답이 오는 동안 각 agent가 무엇을 하는지 실시간으로 보이고, 답 아래에 **"어떻게 찾았나"**(실제로 실행한 조건·데이터·방법)와 **다음 질문 추천 버튼**이 나옵니다.
+화면 아래 예시 버튼을 누르거나 직접 입력합니다. 답이 오는 동안 각 agent가 무엇을 하는지 실시간으로 보이고(■ 중단 가능, 새로고침해도 이어서 기다림), 답 맨 위에 **핵심 요약 · 확인할 점 · 데이터 기준 시점**, 아래에 **"어떻게 찾았나"**(실제로 실행한 조건·데이터·방법)와 **다음 질문 추천 버튼**, **👍/👎 평가**가 나옵니다.
 
 | 해 볼 것 | 예시 질문 | 걸리는 시간(대략) |
 |---|---|---|
@@ -104,7 +104,9 @@ powershell -ExecutionPolicy Bypass -File scripts\stop_all.ps1
 |---|---|
 | 테스트 (LLM 없이, 약 1분) | `.venv\Scripts\python -m pytest -q` |
 | 평가 (실제 LLM, 비용 발생) | `.venv\Scripts\python -m eval.run_db_eval` · `run_analysis_eval` · `run_codegen_eval` · `run_main_eval` (`--only E01,M02`로 일부만) |
+| 👎 받은 답 모아 보기 | `.venv\Scripts\python -m eval.feedback_review --days 7 > docs\feedback_날짜.md` (답 아래 👍/👎 평가를 질문·답·이유와 함께 표로) |
 | 보낼 zip 만들기 | `scripts\make_zip.ps1` → 상위 폴더에 `fab_agents.zip` (git에 올라간 파일만 — `.env`·`.venv`·`shared`는 빠짐) |
+| 질의응답 기록을 MySQL에 | `pip install -e ".[mysql]"` 후 `.env`에 `QA_DB_URL=mysql+pymysql://사용자:비밀번호@호스트:3306/DB?charset=utf8mb4` (표는 처음 연결 때 자동 생성. 생략하면 `shared/qa.sqlite`) |
 | 모델 바꾸기 | `.env`에 `LLM_MODEL_MAIN=…` 등 (`.env.example` 참고) |
 
 | 문서 | 내용 |

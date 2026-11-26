@@ -8,7 +8,7 @@ agent를 돌리면 여러 종류의 데이터가 쌓인다. 전부 한 곳에 �
 | 저장소 | 무엇을 두나 | 한 줄 이유 |
 |---|---|---|
 | **S3** | 큰 결과 표, 차트, 분석 결과, 생성 코드, 오래된 로그 보관본 | 크고, 한 번 쓰면 안 바뀌고, 여러 서버가 읽는다 |
-| **공유 DB** (PostgreSQL 추천) | 대화 기억, 세션 메모, 사용자 장기 메모리, 산출물 목록(누가·언제·어디), 감사 로그, 진행 기록 | 작고, 자주 바뀌거나 덧붙고, 조건으로 찾아야 하고, 잃으면 안 된다 |
+| **공유 DB** (회사: **MySQL** — 2026-11-26 확인) | 질의응답 기록·답변 평가, 대화 기억, 세션 메모, 사용자 장기 메모리, 산출물 목록(누가·언제·어디), 감사 로그, 진행 기록 | 작고, 자주 바뀌거나 덧붙고, 조건으로 찾아야 하고, 잃으면 안 된다 |
 | **서버 내 폴더** | 빌드 작업 폴더, 분석 실행 임시 파일, 내려받은 데이터 캐시, 로그의 1차 기록 | 그 서버에서만 잠깐 쓰고 버려도 되는 것 |
 | **코드 저장소 (git)** | 온톨로지, skill, 템플릿, 권한 규칙, 평가 문항 | 사람이 고치고 검토·이력이 필요한 설정 |
 | **공유 메모리** (Redis 등) | *필수 아님.* 쓸 수 있으면 진행 알림·쿼리 캐시만 | 빠르지만 꺼지면 사라진다 → 잃어도 되는 것만 |
@@ -117,7 +117,9 @@ agent를 돌리면 여러 종류의 데이터가 쌓인다. 전부 한 곳에 �
 
 | 표 | 내용 | 수명 |
 |---|---|---|
-| (checkpoint 표들) | Main 대화 기억 | 마지막 사용 후 30일 |
+| qa_turn | 질의응답 한 턴(질문·답·경로·상태·토큰·답 머리) — T3 | 회사 규정 (예: 1년) |
+| qa_feedback | 답변 평가 👍/👎 (trace 키, 덮어쓰기) — T3 | qa_turn과 같이 |
+| (checkpoint 표들) | Main 대화 기억 — **qa_turn으로 대신할 수 있는지 실험 중**(아래) | 마지막 사용 후 30일 |
 | sessions | 세션 메모 | 마지막 사용 후 30일 |
 | memories | 사용자·부서 장기 메모리 | 종류별 (사실 90일, 선호 무기한) |
 | artifacts | 산출물 목록 (S3 경로, 만든 사람) | S3 수명과 같이 |
@@ -125,8 +127,13 @@ agent를 돌리면 여러 종류의 데이터가 쌓인다. 전부 한 곳에 �
 | request_summary | 요청당 비용·시간·결과 | 1년 |
 | progress_events | 진행 기록 (서버 여러 대일 때) | 1일 |
 
-**DB는 PostgreSQL을 추천**한다: LangGraph checkpointer가 공식 지원, 알림 기능(LISTEN/NOTIFY)으로 진행 표시 push 가능, JSON 열(JSONB)로 메모·이벤트를 유연하게 저장,
-나중에 장기 메모리 의미 검색(pgvector)도 같은 DB에서 가능. 회사 표준이 다른 DB(Oracle, MySQL 등)면 대화 기억과 알림 부분만 따로 확인하면 된다.
+**회사는 이런 기록을 MySQL에 모은다**(2026-11-26 확인). 처음 이 문서는 PostgreSQL을 추천했다(LangGraph checkpointer 공식 지원, LISTEN/NOTIFY, pgvector).
+MySQL로 갈 때 확인할 것:
+- **질의응답 기록·평가**: 문제없음 — `contracts/qa_store.py`가 SQLAlchemy로 되어 있어 `QA_DB_URL=mysql+pymysql://…?charset=utf8mb4`로 주소만 바꾼다
+  (답 원문 MEDIUMTEXT, 문자셋 utf8mb4, 덮어쓰기 문법 차이는 모듈 안에서 처리). 데모에 MySQL이 없어 실제 MySQL 연결은 **확인하지 못했다** → 처음 연결 때 표 만들기·덮어쓰기·한글 저장 확인
+- **대화 기억(checkpoint)**: LangGraph 공식은 SQLite·PostgreSQL뿐. MySQL은 커뮤니티 패키지(`langgraph-checkpoint-mysql`, MySQL 8.0.19+)가 있다.
+  대안으로 **checkpoint 없이 qa_turn의 최근 턴(질문 + 답)으로 대화를 잇는 방식**을 실험 중(`MAIN_MEMORY=qa`, `docs/qa_store_plan.md` 5-1) — 되면 MySQL 하나로 끝난다
+- **진행 알림**: MySQL에는 LISTEN/NOTIFY가 없다 → 지금처럼 롱 폴링(진행 표시 설계 `docs/progress_plan.md`)이면 문제없음
 이 DB는 **공정 데이터가 있는 DB와 분리된, 이 서비스 전용**이다.
 
 ## 지금 데모에서는
@@ -134,8 +141,9 @@ agent를 돌리면 여러 종류의 데이터가 쌓인다. 전부 한 곳에 �
 
 | 데이터 | 담당 모듈 | 회사에서 바꿀 곳 |
 |---|---|---|
+| 질의응답 기록·답변 평가 | `contracts/qa_store.py` (SQLite `shared/qa.sqlite`) | `QA_DB_URL`을 MySQL로 (코드 그대로) |
 | 산출물 | `contracts/store.py` | S3 + artifacts 표 |
-| 대화 기억 | `agents/main_agent/agent.py` (checkpointer) | PostgreSQL checkpointer |
+| 대화 기억 | `agents/main_agent/agent.py` (checkpointer) | MySQL checkpointer(커뮤니티) 또는 qa_turn으로 대신(`MAIN_MEMORY=qa`, 실험 중) |
 | 세션 메모 | `agents/main_agent/session.py` | sessions 표 |
 | 진행 기록 | `contracts/progress.py` | (여러 대일 때) progress_events 표 |
 | 감사 로그 | `contracts/tool_hooks.py` (`audit`) | 파일 유지 + 수집기 |

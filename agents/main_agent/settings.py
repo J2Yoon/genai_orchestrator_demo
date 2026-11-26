@@ -11,6 +11,8 @@ class MainSettings:
     request_budget: int  # 요청 전체 시간 예산(초). 웹 타임아웃(600초)보다 짧게
     answer_reserve: int = 45  # 예산 중 최종 답 작성 몫(초) — 하위 호출이 이 시간을 쓰지 못하게 (B40)
     min_subcall: int = 20  # 남은 시간이 이보다 짧으면 하위 호출을 하지 않는다(초)
+    memory: str = "checkpoint"  # 대화 잇기: checkpoint(LangGraph) | qa(질의응답 기록에서 최근 턴) — T3 실험
+    qa_turns: int = 6  # qa 모드에서 넣을 최근 턴 수
 
 
 def get_main_settings() -> MainSettings:
@@ -21,4 +23,6 @@ def get_main_settings() -> MainSettings:
         request_budget=int(os.getenv("MAIN_REQUEST_BUDGET", 540)),
         answer_reserve=int(os.getenv("MAIN_ANSWER_RESERVE", 45)),
         min_subcall=int(os.getenv("MAIN_MIN_SUBCALL", 20)),
+        memory=os.getenv("MAIN_MEMORY", "checkpoint").strip().lower(),
+        qa_turns=int(os.getenv("MAIN_QA_TURNS", 6)),
     )

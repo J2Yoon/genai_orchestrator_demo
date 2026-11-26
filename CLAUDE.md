@@ -24,6 +24,7 @@ powershell -ExecutionPolicy Bypass -File scripts\run_mocks.ps1   # mock 서버
 - 기준일은 `FAB_TODAY`=2026-11-24 고정(지난주 = 11-16~22). 수율은 die 합계(SOP), `yield_pct` 단순 평균 금지.
 - 버그·평가 오답을 고치면 `docs/bug_log.md` 에 B번호로 남기고 커밋 메시지에 번호를 적는다.
 - 평가를 mock에 맞춰 고치지 않는다. 테스트가 깨지면 원인을 먼저 본다.
+- 기능을 추가·변경하면 `apply_guide/`(회사 프로젝트로 옮기는 가이드)에 반영할 것이 있는지 보고 같이 고친다 — 의존 관계(02의 4-3), 항목별 주의점(03의 3번), 데모 전용 목록(01).
 - RAG 문서 추가·개정은 `.claude/skills/rag-doc-add/SKILL.md` 를 따른다.
 
 ## 보안 · git

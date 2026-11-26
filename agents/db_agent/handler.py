@@ -9,6 +9,8 @@ from langgraph.errors import GraphRecursionError
 from agents.db_agent import state as st
 from agents.db_agent import structurer as sx
 from agents.db_agent.agent import get_agent, today
+from agents.db_agent.knowledge import get_knowledge
+from agents.db_agent.notes import build_notes
 from agents.db_agent.responder import build_response, final_text
 from agents.db_agent.settings import get_db_settings
 from contracts import progress
@@ -64,6 +66,13 @@ def handle(req: AgentRequest, agent=None, structurer_model=None) -> AgentRespons
             except GraphRecursionError:
                 s.stopped = s.stopped or "에이전트 반복 상한에 도달했습니다."
             resp = build_response(s, text, sr)
+            if resp.status == "ok" and s.last_ok_sql:  # 판단 근거: 실제로 실행한 SQL + 구조화 결과에서 (U0)
+                try:
+                    resp.trace_notes = build_notes(get_knowledge(), s.last_ok_sql,
+                                                   len(s.last_ok_df) if s.last_ok_df is not None else 0, sr,
+                                                   params=s.last_ok_params)
+                except Exception as e:  # noqa: BLE001 - 근거를 못 만들어도 답은 나간다
+                    log_event("db", "notes_error", trace_id=req.trace_id, error=f"{type(e).__name__}: {e}")
 
         calls, inp, outp = _usage(messages)
         if s_usage:

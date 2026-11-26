@@ -11,6 +11,7 @@ import traceback
 from agents.codegen_agent import builder, checks, facts as fx, generator, parser
 from agents.codegen_agent import state as st
 from agents.codegen_agent.headergen import render
+from agents.codegen_agent.notes import build_notes
 from agents.codegen_agent.settings import get_codegen_settings
 from contracts import progress, store
 from contracts.log_utils import log_event
@@ -124,6 +125,8 @@ def handle(req: AgentRequest, parser_model=None, generator_model=None) -> AgentR
                 progress.emit("info", "facts", "실제 설비·센서·임계치 확인 중")
                 facts_obj = collect_facts(creq, req.input_refs)
                 resp, res = _generate_and_verify(req, facts_obj, cfg, generator_model)
+                if resp.status == "ok":  # 판단 근거: 요구 해석·확인한 사실·검증 결과에서 (U0)
+                    resp.trace_notes = build_notes(creq, facts_obj, res)
         except fx.FactsError as e:
             resp = AgentResponse.fail(e.message, kind=e.kind, missing=e.missing)
         except Exception as e:  # noqa: BLE001

@@ -28,6 +28,8 @@ class AnalysisState:
     db_missing_info: str = ""  # DB가 [정보 부족]을 줬고 보완하지 못한 경우 그 내용
     analysis_ids: list[str] = field(default_factory=list)
     charts: list[tuple[str, str]] = field(default_factory=list)  # (chart_id, title)
+    db_notes: list = field(default_factory=list)  # DB agent가 돌려준 판단 근거(TraceNote) — 그대로 이어서 전달 (U0)
+    docs_found: list[str] = field(default_factory=list)  # 검색에서 실제로 나온 사내 문서 ID (U0)
 
     def elapsed(self) -> float:
         return time.perf_counter() - self.started

@@ -26,6 +26,7 @@ from rag.index import search_text
 SKILLS_DIR = Path(__file__).resolve().parent / "skills"
 _CSV_BLOCK = re.compile(r"```csv\s*\n(.*?)```", re.S)
 _HEAD_LINES = re.compile(r"^\s*\[(조건|가정)\].*$", re.M)
+_DOC_ID = re.compile(r"^\[([A-Z]{2,4}-[A-Z]{2,5}-\d{3})\] ([^—\n]+)", re.M)  # 검색 결과 머리: [SOP-YLD-002] 제목 — 절
 
 
 
@@ -96,6 +97,7 @@ def call_db_agent_impl(task: str) -> str:
         return text
 
     s.db_missing_info = ""
+    s.db_notes.extend(resp.trace_notes)  # DB의 판단 근거(실제 실행한 조건)를 최종 응답까지 이어서 (U0)
     heads = "\n".join(m.group(0).strip() for m in _HEAD_LINES.finditer(resp.result))
     rid = next((a.id for a in resp.artifacts if a.kind == "result"), None) or resp.result_id
     df: pd.DataFrame | None = None
@@ -158,6 +160,10 @@ def search_docs_impl(query: str) -> str:
     s = st.current()
     s.docs_searched.append(query)
     out = search_text(query, k=3)
+    for doc_id, title in _DOC_ID.findall(out):  # 실제로 나온 문서만 근거로 (U0)
+        label = f"{doc_id} {title.strip()}"
+        if label not in s.docs_found:
+            s.docs_found.append(label)
     s.evidence_text.append(out)  # 문서의 기준값(킬러 비율, 스펙 등)을 인용하는 것은 근거 있는 숫자
     return out
 

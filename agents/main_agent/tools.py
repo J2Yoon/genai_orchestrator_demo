@@ -53,7 +53,8 @@ def _call(agent: str, task: str, refs: list[str] | None = None) -> str:
     if resp.result_id and not any(a["id"] == resp.result_id for a in artifacts):
         artifacts.append({"kind": "result", "id": resp.result_id, "summary": "조회 결과"})
     status = "ok" if resp.status == "ok" else (resp.error_kind or "system")
-    s.steps.append(st.Step(agent, task, refs, status, output, artifacts, round((time.perf_counter() - started) * 1000)))
+    notes = [{**n.model_dump(), "agent": n.agent or agent} for n in resp.trace_notes]
+    s.steps.append(st.Step(agent, task, refs, status, output, artifacts, round((time.perf_counter() - started) * 1000), notes))
     if s.session_id:
         get_session(s.session_id).register(artifacts)
     return output

@@ -16,6 +16,7 @@ class Step:
     output: str  # LLM에게 돌려준 문자열
     artifacts: list[dict]
     elapsed_ms: int
+    notes: list[dict] = field(default_factory=list)  # 하위 agent가 돌려준 판단 근거 (U0)
 
     def to_dict(self) -> dict:
         return self.__dict__.copy()

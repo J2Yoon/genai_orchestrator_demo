@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from agents.main_agent import state as st
 from agents.main_agent.agent import get_agent
+from agents.main_agent.notes import collect as collect_notes
 from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
 from contracts import progress
@@ -109,7 +110,8 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
             clarify_streak=session.clarify_streak, llm_calls=calls, input_tokens=inp, output_tokens=outp,
             elapsed_s=round(s.elapsed(), 2),
         )
-    return {"trace_id": trace_id, "session_id": session_id, "answer": answer, "steps": steps, "artifacts": artifacts}
+    return {"trace_id": trace_id, "session_id": session_id, "answer": answer, "steps": steps, "artifacts": artifacts,
+            "notes": collect_notes(steps)}  # 판단 근거 '어떻게 찾았나' (U0)
 
 
 app = FastAPI(title="main agent", version=CONTRACT_VERSION)

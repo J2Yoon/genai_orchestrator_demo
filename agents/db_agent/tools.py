@@ -108,7 +108,7 @@ def _execute(tool_name: str, sql: str, params: dict | None = None) -> str:
             return f"[거부] {r.message} SQL을 고치지 말고 바로 종료하라."
         return _failure(tool_name, r.kind, r.message)
 
-    s.last_ok_sql, s.last_ok_df, s.last_ok_source = g.sql, r.df, tool_name
+    s.last_ok_sql, s.last_ok_df, s.last_ok_source, s.last_ok_params = g.sql, r.df, tool_name, params
     if r.kind == "empty":
         if cfg.feature_empty_recheck and not s.empty_rechecked:
             s.empty_rechecked = True

@@ -15,6 +15,7 @@ from agents.analysis_agent import state as st
 from agents.analysis_agent.agent import get_agent, today
 from agents.analysis_agent.settings import get_analysis_settings
 from agents.analysis_agent.tools import skill_catalog
+from agents.analysis_agent.notes import build_notes
 from contracts import progress, store
 from contracts.log_utils import log_event
 from contracts.schemas import AgentRequest, AgentResponse
@@ -147,6 +148,8 @@ def handle(req: AgentRequest, agent=None, planner_model=None) -> AgentResponse:
                 except GraphRecursionError:
                     pass
         resp = build_response(s, text, unresolved=mism)
+        if resp.status == "ok":  # 판단 근거: 계획·skill·문서·DB 조건 기록에서 (U0)
+            resp.trace_notes = build_notes(s, plan_obj)
         _log_summary(req, s, resp, messages, plan_obj, plan_usage, run_status, mism, repaired)
         return resp
 

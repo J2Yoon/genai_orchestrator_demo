@@ -87,6 +87,14 @@
   .pl .dt { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .pl .ms { margin-left: auto; padding-left: 8px; flex: none; font-variant-numeric: tabular-nums; }
   .pl.agent { font-weight: 600; }
+  /* 판단 근거 '어떻게 찾았나' (U0) */
+  .why { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; font-size: 12.5px; }
+  .why .wt { font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+  .why .wl { display: flex; gap: 8px; align-items: baseline; padding: 1px 0; }
+  .why .wk { flex: none; min-width: 34px; font-size: 11px; padding: 0 6px; border-radius: 8px; text-align: center;
+             background: var(--accent-soft); color: var(--accent); }
+  .why .wx { overflow-wrap: anywhere; }
+  .why details summary { cursor: pointer; color: var(--muted); margin-top: 2px; }
   details.progdone { margin-bottom: 8px; font-size: 12.5px; }
   details.progdone summary { cursor: pointer; color: var(--muted); }
   details.progdone .prog { max-height: 320px; }
@@ -367,6 +375,17 @@ class Progress {
   }
 }
 
+// 판단 근거 '어떻게 찾았나' (U0): 실행 기록에서 코드가 만든 줄들. 앞 6줄만 보이고 나머지는 '자세히'
+const NOTE_SHOW = 6;
+function notesHtml(notes) {
+  if (!notes || !notes.length) return "";
+  const line = n => `<div class="wl"><span class="wk">${esc(n.kind)}</span><span class="wx">${esc(n.text)}</span></div>`;
+  const head = notes.slice(0, NOTE_SHOW).map(line).join("");
+  const rest = notes.slice(NOTE_SHOW);
+  return `<div class="why"><div class="wt">▸ 어떻게 찾았나</div>${head}` +
+    (rest.length ? `<details><summary>자세히 (${rest.length}줄 더)</summary>${rest.map(line).join("")}</details>` : "") + `</div>`;
+}
+
 async function send(text) {
   if (!text.trim()) return;
   addMsg(esc(text), "user");
@@ -391,7 +410,8 @@ async function send(text) {
     sessionId = data.session_id;
     try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {}
     const refs = (data.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("");
-    wait.innerHTML = prog.doneHtml() + render(data.answer) + (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
+    wait.innerHTML = prog.doneHtml() + render(data.answer) + notesHtml(data.notes) +
+      (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
     renderFlow(data); showPane("flow");
     appendCharts(wait, data.artifacts);
   } catch (e) {

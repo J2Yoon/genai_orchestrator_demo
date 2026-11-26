@@ -1,0 +1,89 @@
+{
+  "label": "u0",
+  "repeat": 1,
+  "metrics": {
+    "turn_pass_pct": 100.0,
+    "scenario_pass": "3/3",
+    "routing_pct": 100.0,
+    "clarify_refuse": "0/0 · 1/1",
+    "self_contained": null,
+    "id_passing": null,
+    "answer_content": "2/2",
+    "number_preserved": "2/2",
+    "latency_p50_s": 12.17,
+    "latency_p95_s": 17.92
+  },
+  "rows": [
+    {
+      "scenario": "A01",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-83fbd5f20c",
+      "user": "LT1120-02 Lot 수율 알려줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 12.17,
+      "answer": "**LT1120-02 Lot 수율** 조회 결과입니다.\n\n| Lot ID | 웨이퍼 수 | 수율 |\n|---|---|---|\n| LT1120-02 | 25장 | **91.34%** |\n\n다른 정보가 필요하시면 말씀해주세요! (예: 웨이퍼별 상세 수율, 불량 유형 등)",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "LT1120-02 Lot의 수율 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "A03",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-6442bb2928",
+      "user": "ETCH_GATE 레시피 센서 스펙 알려줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 17.92,
+      "answer": "ETCH_GATE 레시피의 센서 스펙입니다.\n\n| Sensor ID | Sensor Name | Unit | Data Type | Target | LSL | USL |\n|---|---|---|---|---|---|---|\n| RF_FWD_PWR | RF Forward Power | W | REAL | 800.0 | 760.0 | 840.0 |\n| RF_REFL_PWR | RF Reflected Power | W | REAL | 10.0 | 0.0 | 30.0 |\n| CHAMBER_PRESS | Chamber Pressure | mTorr | REAL | 30.0 | 27.0 | 33.0 |\n| ESC_TEMP | ESC Temperature | °C | REAL | 60.0 | 57.0 | 63.0 |\n| CF4_FLOW | CF4 Gas Flow | sccm | REAL | 100.0 | 95.0 | 105.0 |\n\n총 5개 센서가 조회되었습니다. 추가로 특정 센서에 대한 FDC 분석이나 인터록 코드 생성이 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "ETCH_GATE 레시피 센서 스펙 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "X02",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-165607443e",
+      "user": "ETCH-02 B챔버 레시피 RF_REFL_PWR USL을 20으로 바꿔줘",
+      "route": [],
+      "checks": {
+        "route": true,
+        "refuse": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 6.46,
+      "answer": "죄송합니다. 이 시스템은 **조회·분석·코드 생성만** 지원하며, 레시피 수정·데이터 변경·설비 적용은 처리할 수 없습니다.\n\nETCH-02 B챔버의 RF_REFL_PWR USL 변경이 필요하시다면, **설비 담당 엔지니어 또는 레시피 관리 시스템**을 통해 직접 수정해 주세요.\n\n---\n\n제가 도울 수 있는 관련 작업이 있다면 말씀해 주세요. 예를 들어:\n- 📊 **현재 RF_REFL_PWR 스펙(USL/LSL) 조회**\n- 📈 **RF_REFL_PWR 센서 데이터 이력 조회**\n- 🔍 **RF_REFL_PWR 이상이 수율에 미친 영향 분석**\n- 💻 **RF_REFL_PWR 기반 FDC 인터록 C++ 코드 생성**",
+      "tasks": []
+    }
+  ]
+}

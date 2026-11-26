@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-CONTRACT_VERSION = "1.4.0"  # 1.2: ArtifactKind에 chart / 1.3: AgentRequest.user (부서별 권한) / 1.4: Artifact 위치 정보 (R4)
+CONTRACT_VERSION = "1.5.0"  # 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0)
 MAX_DEPTH = 2
 
 AgentName = Literal["main", "analysis", "db", "codegen"]
@@ -40,11 +40,24 @@ class Artifact(BaseModel):
     bytes: int | None = None
 
 
+NoteKind = Literal["전달", "해석", "조건", "데이터", "방법", "출처", "가정", "검증"]
+NOTE_ORDER = ("전달", "해석", "조건", "데이터", "방법", "출처", "가정", "검증")
+
+
+class TraceNote(BaseModel):
+    """판단 근거 한 줄 (1.5, U0). LLM이 사후에 지어낸 설명이 아니라 **실제 실행 기록**(구조화 결과, 실행한 SQL,
+    읽은 skill, 사실 수집 결과)에서 코드가 만든다. 화면의 '어떻게 찾았나'에 그대로 나온다."""
+    kind: NoteKind
+    text: str
+    agent: str | None = None  # 어느 agent의 기록인가 (모을 때 채움)
+
+
 class AgentResponse(BaseModel):
     status: Literal["ok", "error"]
     result: str = ""  # 요약된 최종 답
     result_id: str | None = None  # (v1.0 호환) 큰 데이터 참조
     artifacts: list[Artifact] = Field(default_factory=list)
+    trace_notes: list[TraceNote] = Field(default_factory=list)  # 1.5: 판단 근거 (U0)
     error: str | None = None  # 사람이 읽을 수 있는 실패 사유
     error_kind: ErrorKind | None = None
     missing: list[str] = Field(default_factory=list)  # 빠진 항목 (error_kind=missing_info)

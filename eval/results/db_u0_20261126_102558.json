@@ -1,0 +1,50 @@
+{
+  "label": "u0",
+  "repeat": 1,
+  "metrics": {
+    "accuracy_pct": 100.0,
+    "exec_success_pct": 100.0,
+    "correct_refusal_pct": null,
+    "avg_retries": 0,
+    "latency_p50_s": 9.37,
+    "latency_p95_s": 12.67,
+    "avg_llm_calls": 3,
+    "avg_input_tokens": 28195.5,
+    "avg_output_tokens": 415.5,
+    "consistency_pct": null
+  },
+  "by_level": {
+    "easy": "1/1",
+    "medium": "1/1",
+    "hard": "0/0",
+    "reject": "0/0"
+  },
+  "rows": [
+    {
+      "id": "E01",
+      "level": "easy",
+      "rep": 0,
+      "trace_id": "ev-20261126_102558-E01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 6.06,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28078,
+      "output_tokens": 244
+    },
+    {
+      "id": "M02",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_102558-M02-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 12.67,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28313,
+      "output_tokens": 587
+    }
+  ]
+}

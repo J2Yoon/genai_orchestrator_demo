@@ -25,6 +25,7 @@ from agents.main_agent.notes import collect as collect_notes
 from agents.main_agent.notes import freshness as answer_freshness
 from agents.main_agent.notes import limits as answer_limits
 from agents.main_agent.suggest import build as build_suggestions
+from agents.main_agent.session import claim as claim_session
 from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
 from contracts import cancel, progress, qa_store, results
@@ -114,7 +115,7 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
                 trace_id: str | None = None) -> dict:
     """agent 인자는 테스트용(가짜 LLM 에이전트). user가 None이면 '사용자 정보 없는 요청' 규칙(평가 스크립트).
     같은 세션의 요청은 한 번에 하나만 — 동시에 오면 기다리지 않고 '처리 중' 안내 (B41: 대화 기억이 섞이는 것 방지)."""
-    session_id = session_id or uuid.uuid4().hex[:12]
+    session_id = claim_session(session_id or uuid.uuid4().hex[:12], getattr(user, "user_id", None))  # 남의 세션이면 새 세션 (B43)
     lock = _try_lock(session_id)
     if lock is None:
         return _busy(message, session_id, user, trace_id)
@@ -140,7 +141,7 @@ def submit_chat(message: str, session_id: str | None = None, agent=None, user: U
                 trace_id: str | None = None) -> dict:
     """접수만 하고 즉시 돌려준다. 실제 처리는 작업 스레드 → 끝나면 contracts.results에 저장.
     반환: {status: accepted, trace_id, session_id} 또는 바로 답이 정해지는 경우(busy) {status: done, result}."""
-    session_id = session_id or uuid.uuid4().hex[:12]
+    session_id = claim_session(session_id or uuid.uuid4().hex[:12], getattr(user, "user_id", None))  # 남의 세션이면 새 세션 (B43)
     lock = _try_lock(session_id)  # 같은 세션 처리 중 → 접수하지 않고 바로 안내 (B41)
     if lock is None:
         busy = _busy(message, session_id, user, trace_id)
@@ -182,7 +183,7 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
 
     answer, status, messages, before = "", "ok", [], 0
     main_err: tuple[str, int | None] | None = None
-    with request_context(trace_id, 0, "main", user), st.turn_state(trace_id, session_id) as s:
+    with request_context(trace_id, 0, "main", user), st.turn_state(trace_id, session_id, message) as s:
         cancel.register_owner(trace_id, getattr(user, "user_id", None))  # 본인만 취소 가능 (U7)
         progress.emit("start", "agent", "Main 작업 시작", message[:60])
         _qa(qa_store.start_turn, trace_id, session_id, getattr(user, "user_id", None), getattr(user, "dept", None), message)

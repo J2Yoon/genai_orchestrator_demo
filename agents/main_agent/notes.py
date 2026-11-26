@@ -4,6 +4,7 @@
 - 그 뒤에 그 호출이 돌려준 근거(해석·조건·데이터·방법·출처·가정·검증)를 종류 순서대로
 - 같은 문장은 한 번만. 실패한 호출은 '전달'만 남기지 않는다(근거가 아니므로)
 """
+from agents.main_agent.db_passthrough import display as dp_display
 from contracts.errors import describe
 from contracts.progress import AGENT_NAME
 from contracts.schemas import NOTE_ORDER
@@ -24,7 +25,7 @@ def collect(steps: list[dict]) -> list[dict]:
     for step in steps:
         if step.get("status") != "ok":
             continue
-        task = " ".join(str(step.get("task", "")).split())
+        task = " ".join(dp_display(str(step.get("task", ""))).split())  # DB 원문 전달 형식이면 '원문 (풀이)'로 (T5)
         if len(task) > MAX_TASK:
             task = task[:MAX_TASK] + "…"
         add({"kind": "전달", "text": f"{AGENT_NAME.get(step['agent'], step['agent'])}에 보낸 요청: {task}", "agent": "main"})

@@ -30,6 +30,7 @@ class TurnState:
     started: float = field(default_factory=time.perf_counter)
     steps: list[Step] = field(default_factory=list)
     subcalls: int = 0  # 실제로 하위 agent에 나간 호출 수
+    message: str = ""  # 이번 턴 사용자 메시지 원문 — DB agent에는 이 원문을 코드가 붙인다 (T5)
 
     def elapsed(self) -> float:
         return time.perf_counter() - self.started
@@ -47,8 +48,8 @@ def current() -> TurnState:
 
 
 @contextmanager
-def turn_state(trace_id: str, session_id: str) -> Iterator[TurnState]:
-    s = TurnState(trace_id=trace_id, session_id=session_id)
+def turn_state(trace_id: str, session_id: str, message: str = "") -> Iterator[TurnState]:
+    s = TurnState(trace_id=trace_id, session_id=session_id, message=message)
     token = _state.set(s)
     try:
         yield s

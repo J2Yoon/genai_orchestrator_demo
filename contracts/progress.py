@@ -77,7 +77,10 @@ def plain_task(task: str, limit: int = 48) -> str:
     """하위 agent에 보낸 지시문을 화면용으로 짧게 (U2). 내부 컬럼·테이블 이름 나열은 빼고, 날짜·설비·센서 ID는 둔다.
     예: '2026-11-09 ~ 2026-11-22 기간에 투입된 웨이퍼별로 다음 컬럼을 조회: wafer_id, lot_id, …'
         → '2026-11-09 ~ 2026-11-22 기간에 투입된 웨이퍼별로'"""
-    t = " ".join(str(task or "").split())
+    t = str(task or "")
+    if "[사용자 질문" in t:  # DB에 원문을 그대로 보낸 형식 (T5) — 화면에는 원문만
+        t = t.split("[맥락 보충", 1)[0].split("]", 1)[-1]
+    t = " ".join(t.split())
     head, sep, tail = t.partition(":")
     if sep and len(_SNAKE.findall(tail)) >= 2:  # '…조회: a_b, c_d, …' 같은 컬럼 나열은 통째로 뺀다
         t = head

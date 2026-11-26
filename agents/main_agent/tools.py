@@ -13,6 +13,7 @@ from pathlib import Path
 
 from langchain_core.tools import StructuredTool
 
+from agents.main_agent import db_passthrough as dp
 from agents.main_agent import state as st
 from agents.main_agent.session import artifact_exists, get_session
 from agents.main_agent.settings import get_main_settings
@@ -22,8 +23,8 @@ from contracts.config import TIMEOUTS
 _AGENTS_DIR = Path(__file__).resolve().parent.parent
 
 
-def _tool_doc(agent: str) -> str:
-    return (_AGENTS_DIR / f"{agent}_agent" / "TOOL_DOC.md").read_text(encoding="utf-8").strip()
+def _tool_doc(agent: str, name: str = "TOOL_DOC.md") -> str:
+    return (_AGENTS_DIR / f"{agent}_agent" / name).read_text(encoding="utf-8").strip()
 
 
 def _blocked(agent: str, task: str, refs: list[str], message: str, code: str = "BLOCKED") -> str:
@@ -84,6 +85,20 @@ def call_db_agent_impl(task: str) -> str:
     return _call("db", task)
 
 
+def call_db_agent_passthrough_impl(context: str = "", part: str = "") -> str:
+    """사용자 질문 원문은 코드가 붙인다 — Main은 지칭어·날짜 풀이(context)와, 조회가 여럿일 때 맡길 부분(part)만 (T5 Part 2)."""
+    s = st.current()
+    session = get_session(s.session_id) if s.session_id else None
+    turns = session.turns if session else []
+    original = dp.original_question(s.message, turns)
+    known = "\n".join(c.get("task", "") for t in turns for c in (t.calls or []))  # 이 대화의 앞 지시문 (이미 쓰인 날짜)
+    task = dp.compose(original, context, part)
+    reason = dp.check(original, context, part, known)
+    if reason:
+        return _blocked("db", task, [], reason, code="TASK_REJECTED")
+    return _call("db", task)
+
+
 def call_analysis_agent_impl(task: str) -> str:
     return _call("analysis", task)
 
@@ -93,8 +108,13 @@ def call_codegen_agent_impl(task: str, refs: list[str] | None = None) -> str:
 
 
 def build_tools() -> list[StructuredTool]:
+    if get_main_settings().db_passthrough:
+        db_tool = StructuredTool.from_function(call_db_agent_passthrough_impl, name="call_db_agent",
+                                               description=_tool_doc("db", "TOOL_DOC_PASSTHROUGH.md"))
+    else:
+        db_tool = StructuredTool.from_function(call_db_agent_impl, name="call_db_agent", description=_tool_doc("db"))
     return [
-        StructuredTool.from_function(call_db_agent_impl, name="call_db_agent", description=_tool_doc("db")),
+        db_tool,
         StructuredTool.from_function(call_analysis_agent_impl, name="call_analysis_agent", description=_tool_doc("analysis")),
         StructuredTool.from_function(call_codegen_agent_impl, name="call_codegen_agent", description=_tool_doc("codegen")),
     ]

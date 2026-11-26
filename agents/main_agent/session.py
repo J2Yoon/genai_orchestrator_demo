@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import threading
+import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -40,6 +41,7 @@ class Session:
     turns: list[TurnRecord] = field(default_factory=list)
     artifacts: dict[str, ArtifactNote] = field(default_factory=dict)
     clarify_streak: int = 0
+    owner: str | None = None  # 이 대화를 시작한 사용자 (B43: 다른 사용자가 같은 대화 기억을 이어 쓰지 못하게). 사용자 없는 요청은 ""
 
     # ---------- 산출물 ----------
     def register(self, artifacts: list[dict]) -> None:
@@ -122,6 +124,7 @@ def _load(session_id: str) -> Session:
             turns=[TurnRecord(**t) for t in raw.get("turns", [])],
             artifacts={k: ArtifactNote(**v) for k, v in raw.get("artifacts", {}).items()},
             clarify_streak=raw.get("clarify_streak", 0),
+            owner=raw.get("owner"),
         )
     except (OSError, ValueError, TypeError):
         return Session(session_id)  # 손상된 파일은 새 세션으로
@@ -140,6 +143,25 @@ def get_session(session_id: str) -> Session:
         if session_id not in _sessions:
             _sessions[session_id] = _load(session_id)
         return _sessions[session_id]
+
+
+def claim(session_id: str, user_id: str | None) -> str:
+    """이 사용자가 쓸 세션 번호 (B43). 처음 쓰는 세션이면 이 사용자 것으로 묶고, **다른 사용자의 세션이면 새 세션**을 만든다
+    — 대화 기억(checkpoint)·세션 메모가 세션 번호에 붙어 있으므로, 남의 질문·답·거절 기록을 이어받지 않게.
+    주인 기록이 없는데 대화가 있는 옛 세션도 누구 것인지 모르므로 새 세션으로."""
+    uid = user_id or ""
+    s = get_session(session_id)
+    if s.owner is None and not s.turns:
+        s.owner = uid
+        save_session(s)
+        return session_id
+    if s.owner == uid:
+        return session_id
+    new_id = uuid.uuid4().hex[:12]
+    n = get_session(new_id)
+    n.owner = uid
+    save_session(n)
+    return new_id
 
 
 def reset_sessions() -> None:

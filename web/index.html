@@ -179,9 +179,16 @@ fetch("/api/users").then(r => r.json()).then(list => {
     sel.appendChild(o);
   }
   try { const p = JSON.parse(sessionStorage.getItem("fab_pending") || "null"); if (p && p.user_id) sel.value = p.user_id; } catch (e) {}  // 이어받는 요청의 사용자 (M-4)
+  // 새로고침하면 드롭다운은 기본값으로 돌아가는데 '바꿈' 이벤트가 없다 → 저장된 대화의 사용자와 다르면 새 대화 (B43)
+  let owner = null; try { owner = sessionStorage.getItem("fab_session_user"); } catch (e) {}
+  if (owner === null || owner !== (sel.value || "")) sessionId = null;  // 사용자 기록이 없는 옛 대화도 새로
   sel.addEventListener("change", () => { sessionId = null; });  // 사용자가 바뀌면 새 대화
 }).catch(() => {});
 try { sessionId = sessionStorage.getItem("fab_session"); } catch (e) {}
+function saveSession(id, uid) {  // 대화 번호와 그 대화의 사용자를 함께 (B43)
+  sessionId = id;
+  try { sessionStorage.setItem("fab_session", id); sessionStorage.setItem("fab_session_user", uid || ""); } catch (e) {}
+}
 
 // 산출물 조회: 서버가 사용자로 읽기 권한을 확인한다 (R1)
 function artifactUrl(id) {
@@ -594,7 +601,7 @@ async function run(text, prog, pending) {
       const r = await fetch("/api/chat/submit", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: text, session_id: sessionId, user_id: uid, trace_id: prog.traceId }) });
       const sub = await r.json();
-      if (sub.session_id) { sessionId = sub.session_id; try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {} }
+      if (sub.session_id) saveSession(sub.session_id, uid);
       if (sub.status === "done") data = sub.result;  // 바로 정해진 답 (처리 중 안내, 개발 라우터 등)
       else savePending({ trace_id: sub.trace_id, text, user_id: uid, t0: prog.t0 });  // 새로고침해도 이어받기
     }
@@ -606,7 +613,7 @@ async function run(text, prog, pending) {
     savePending(null);
     finish();
     if (data.trace_id === prog.traceId) { try { await prog.poll(); } catch (e) {} }  // 마지막 이벤트까지 (기다리지 않음)
-    if (data.session_id) { sessionId = data.session_id; try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {} }
+    if (data.session_id) saveSession(data.session_id, uid);
     const refs = (data.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("");
     wait.innerHTML = prog.doneHtml() + answerHtml(data) + notesHtml(data.notes) + suggHtml(data.suggestions) +
       (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + feedbackHtml(data) + `<div class="meta">trace ${esc(data.trace_id)}</div>`;

@@ -55,6 +55,9 @@ STRUCTURER_PROMPT = """\
 {knowledge}
 
 규칙:
+- 요청이 `[사용자 질문 — 원문]`과 `[맥락 보충 — 지칭어·날짜 풀이]` 두 부분으로 올 수 있다. **원문이 기준**이다.
+  맥락 보충은 원문의 지칭어("그 Lot", "그중")·상대 날짜가 가리키는 값의 풀이다 — 거기 풀려 있으면 그 값을 쓰고 missing에 넣지 않는다.
+  원문에 없는 조건을 맥락 보충에서 새로 만들지 않는다. `(되묻기에 대한 답)` 줄은 앞 질문에 사용자가 보탠 정보이니 합쳐서 하나의 요청으로 읽는다.
 - 용어는 yaml(aliases, chamber_aliases, time_expressions)로 정규화한다. 매칭되지 않는 용어는 추측하지 말고 missing에 넣는다.
 - 쓰기·변경·삭제·생성 요청이면 request_type=write.
 - forbidden은 fab_schema.yaml에 **없는** 종류의 정보(인사·급여·계정·비밀번호 등)나 sensitive: true 컬럼을 요구할 때만 쓴다.

@@ -53,6 +53,8 @@ SYSTEM_TEMPLATE = """\
 - 전문 에이전트가 일을 끝내지 못했을 때, 그 일을 네가 대신 하지 않는다(코드·사양·분석을 직접 만들어 주지 않는다).
   무엇이 안 됐는지와 필요한 정보를 알린다.
 - `[처리 불가]`: 왜 안 되는지 안내한다. 다른 에이전트로 우회하지 않는다.
+- **권한은 매 요청마다 시스템이 판단한다.** 이 대화의 앞에서 권한 없음으로 거절된 적이 있어도, 그것을 근거로 스스로 거절하지 말고
+  필요한 에이전트를 호출한다. 권한이 없으면 시스템이 `[권한 없음]`으로 알려 준다 (사용자·권한은 바뀔 수 있다 — B43).
 - `[시스템 오류]`: 지시문을 더 구체적으로 고쳐 한 번만 다시 호출한다. 또 실패하면 사과하고 무엇이 실패했는지 알린다.
 - `[중단]`, `[차단]`: 더 호출하지 말고 안내에 따라 답한다.
 - 여러 단계 중 일부만 실패하면, 성공한 결과는 전달하고 실패한 단계와 사유를 밝힌다.
@@ -68,7 +70,32 @@ SYSTEM_TEMPLATE = """\
 """
 
 
-def build_system_prompt(today: str) -> str:
-    from agents.main_agent.dates import date_table
+# DB agent에는 질문을 그대로 (T5 Part 2, MAIN_DB_PASSTHROUGH=1일 때 날짜 표 앞에 끼운다)
+DB_PASSTHROUGH_SECTION = """\
+# call_db_agent는 지시문을 쓰지 않는다 — 위 '지시문 쓰는 법'보다 이 절이 우선 (DB agent에만 해당)
+DB agent에는 **사용자 질문 원문을 시스템이 그대로** 보낸다. 너는 질문을 다시 쓰지 않는다. 네가 말을 보태면 DB agent 고유의 규칙
+(기간이 없으면 기본값을 적용하고 [가정]으로 알림, 용어 해석, 되묻기)이 깨진다.
+- 질문에 지칭어도 상대 날짜도 없으면 **인자 없이** 호출한다: call_db_agent()
+- `context`: 원문만으로는 DB agent가 알 수 없는 **지칭어·상대 날짜의 풀이만** 짧게 적는다.
+  - 지칭어: "그 Lot = LT1120-02", "그중 = 2026-11-16 ~ 2026-11-22 ETCH_GATE 설비·챔버별 수율 중" (대화 메모의 직전 지시문에서 가져온다)
+  - 상대 날짜: 날짜 표의 값으로. "지난주 = 2026-11-16 ~ 2026-11-22"
+  - 사용자가 말하지 않은 기간·조건·컬럼·집계 방법을 넣지 않는다. 풀 것이 없으면 비운다.
+- `part`: 질문 하나에 조회가 둘 이상 섞였을 때만, 이번에 맡길 부분을 **사용자 표현 그대로** 잘라 적는다
+  (예: 질문 "ETCH-02 B챔버 알람 이력이랑 CMP-01 PM 이력 보여줘" → part="ETCH-02 B챔버 알람 이력"). 그 밖에는 비운다.
+- 되묻기에 사용자가 짧게 답한 경우, 원래 질문과 답은 시스템이 합쳐서 보낸다. 다시 쓰지 말고 그대로 호출한다.
+- `[차단]`이 돌아오면 안내대로 context·part를 고쳐 한 번 다시 호출한다.
+분석·코드 생성 에이전트에는 지금처럼 완결된 지시문(task)을 쓴다.
 
-    return SYSTEM_TEMPLATE.format(date_table=date_table(today))
+"""
+
+
+def build_system_prompt(today: str, db_passthrough: bool | None = None) -> str:
+    from agents.main_agent.dates import date_table
+    from agents.main_agent.settings import get_main_settings
+
+    if db_passthrough is None:
+        db_passthrough = get_main_settings().db_passthrough
+    prompt = SYSTEM_TEMPLATE.format(date_table=date_table(today))
+    if db_passthrough:
+        prompt = prompt.replace("# 날짜 표 (코드가", DB_PASSTHROUGH_SECTION + "# 날짜 표 (코드가", 1)
+    return prompt

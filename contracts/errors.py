@@ -31,6 +31,7 @@ CODES: dict[str, Code] = {
     "NOT_ALLOWED": Code("부서 권한이 없습니다", "권한은 시스템 관리자에게 문의하세요", False),
     "RECURSION_LIMIT": Code("처리 단계가 너무 많아 멈췄습니다", "질문을 나눠서 보내 주세요", True),
     "BLOCKED": Code("앞 단계가 실패해 실행하지 않았습니다", "앞 단계를 먼저 다시 시도하세요", False),
+    "TASK_REJECTED": Code("조회 요청이 전달 규칙에 맞지 않아 실행하지 않았습니다", "같은 질문을 다시 보내 주세요", True),
     "BUDGET": Code("요청 시간 예산이 거의 다 되어 실행하지 않았습니다", "기간·대상을 좁혀 다시 요청하세요", True),
     "CALL_LIMIT": Code("한 요청에서 부를 수 있는 단계 수를 넘었습니다", "질문을 나눠서 보내 주세요", True),
     "INTERNAL": Code("{agent} 내부 오류입니다", "잠시 후 다시 시도하고, 계속되면 관리자에게 문의하세요", True),

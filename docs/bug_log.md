@@ -46,6 +46,7 @@
 | B29 | 11-25 | 코드 생성 | 버그 | 스펙 감시 요청 "센서들"을 파서가 센서 누락(missing)으로 판단해 거절 | 평가 G-C1 | 수정 |
 | B31 | 11-25 | 코드 생성 | 버그 | 단일 챔버 설비(CMP-01)의 SKIP 테스트에 없는 챔버 CH-B를 지어냄 → 4회 실패 | 평가 G-C2 | 수정 |
 | B32 | 11-25 | 분석 | 버그 | 분석 skill이 수율을 웨이퍼 단순 평균으로 집계 (SOP는 die 합계) → 78.09% vs 정답 78.12% | H3 표본 평가 | 수정 |
+| B38 | 11-26 | Main | 버그 | 도구 호출 중 서버가 재시작되면 대화 기억에 결과 없는 tool_use가 남아, 그 세션의 이후 모든 질문이 API 400으로 실패(새로고침해도 같은 세션) | 사용자 사용 중 | 수정 |
 | B37 | 11-26 | 분석 | 버그 | 분석 결과 기록의 root_cause.step에 공정 ID(CMP_ILD) 대신 이름("ILD CMP")을 씀 → 코드 생성 연결 시 사실 대조 실패 위험 | R4 분석 표본 S2 | 미해결 (Q1) |
 | B36 | 11-26 | 분석 | 평가 문제 | LLM이 차이(−1.53%p, 7.21%p)를 암산해 답변에 씀 → 계산 출력에 없는 숫자로 감점 (반복되는 유형) | R3 분석 표본 | 미해결 (Q1) |
 | B35 | 11-26 | DB | 버그 | 원시 테이블 기간 상한(3일)을 피해 7일을 3일씩 나눠 조회 → 마지막 조회만 답이 되어 결과도 틀림 | R2 평가 W03 | 수정 |
@@ -228,6 +229,13 @@
   skill 3개(yield_trend·root_cause_commonality·event_impact)의 데이터 요청에 good_die·total_die 추가하고 집계를 die_yield로, 문제 기간 수율은 질문 기간 전체 기준
 - **확인**: Main B01 재실행 통과 — CH-B 78.12%, CH-A 90.91% (둘 다 die 합계 정답). 분석 D1 통과, P1은 원인·숫자 정답이나 PARTICLE 언급 누락으로 실패(B33, 이 수정과 무관)
 - 재발 방지: `test_die_yield_is_die_weighted`, `test_die_yield_without_die_columns_warns`
+
+### B38 끊긴 도구 호출로 세션이 영구히 막힘 — Main (수정)
+- **증상**: 사용자 화면에서 "최근 일주일동안 D1X 제품들에 대해서 수율이 크게 떨어진 LOT들을 보여줘"가 1~2초 만에 "요청을 끝까지 처리하지 못했습니다". 새로고침해도 같음 (trace tr-5ede6484c7)
+- **원인**: 같은 세션의 직전 턴("특정 제품만으로 D1X")에서 Main이 DB agent 호출(tool_use `toolu_01Mri6…`)을 시작한 직후, 개발 중 agent를 강제 재시작(Stop-Process)해 프로세스가 끝남 → 대화 기억(SQLite checkpoint)에 tool_use만 남고 tool_result가 없음 → Claude API가 `tool_use ids were found without tool_result blocks`(400)로 거절. 화면이 세션 ID를 sessionStorage에 두어 새로고침해도 같은 세션이라 계속 실패
+- **수정** (`agents/main_agent/memory_repair.py`): 턴 시작 전 결과 없는 도구 호출을 가진 AI 메시지를 기억에서 제거(사용자 질문은 남김), 이번 턴 안에서 같은 400이 나도 한 번 복구 후 재시도, `memory_repaired` 로그
+- **확인**: 실제로 막혀 있던 세션 c1c36c90cff9에 같은 질문 → 복구 후 정상 답(D1X-8G Lot 4개). 재발 방지: `tests/main_agent/test_memory_repair.py` (API처럼 거절하는 가짜 모델로 재현)
+- **남은 것**: 근본적으로는 재시작이 진행 중 요청을 끊지 않게 해야 한다(정상 종료 대기 후 재시작) — 실행 스크립트(run_all.ps1, Main M5~M7)에서. 운영에서는 배포·장애 때 같은 상황이 생기므로 이 복구는 그대로 필요
 
 ### B37 원인 공정에 ID 대신 이름 — 분석 (미해결, Q1에서)
 - **증상**: R4 분석 표본 S2(11-09~11 스크래치 원인)에서 원인 설비는 맞았지만 저장된 분석 결과의 `root_cause.step`이 `"ILD CMP"`(공정 이름) — 기대 `CMP_ILD`(공정 ID). H3에서는 같은 문항이 통과(확률적)

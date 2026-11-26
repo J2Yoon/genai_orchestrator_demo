@@ -13,6 +13,8 @@ from pydantic import BaseModel
 
 from agents.main_agent import state as st
 from agents.main_agent.agent import get_agent
+from agents.main_agent.memory_repair import is_dangling_error
+from agents.main_agent.memory_repair import repair as repair_memory
 from agents.main_agent.notes import collect as collect_notes
 from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
@@ -73,11 +75,21 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
     with request_context(trace_id, 0, "main", user), st.turn_state(trace_id, session_id) as s:
         progress.emit("start", "agent", "Main 작업 시작", message[:60])
         try:
+            fixed = repair_memory(agent, config)  # 이전 턴이 도구 호출 중에 끊겼으면 기억을 고친다 (B38)
+            if fixed:
+                log_event("main", "memory_repaired", trace_id=trace_id, session_id=session_id, removed_ai_messages=fixed)
             try:
                 before = len(agent.get_state(config).values.get("messages", []))
             except Exception:  # noqa: BLE001 - 첫 턴이면 상태가 없다
                 before = 0
-            out = agent.invoke({"messages": [{"role": "user", "content": content}]}, config=config)
+            try:
+                out = agent.invoke({"messages": [{"role": "user", "content": content}]}, config=config)
+            except Exception as e:  # noqa: BLE001
+                if not is_dangling_error(e) or not repair_memory(agent, config):  # 이번 턴 안에서 끊긴 경우도 한 번 복구 후 재시도
+                    raise
+                log_event("main", "memory_repaired", trace_id=trace_id, session_id=session_id, retry=True)
+                before = len(agent.get_state(config).values.get("messages", []))
+                out = agent.invoke({"messages": [{"role": "user", "content": content}]}, config=config)
             messages = out["messages"]
             answer = _final_text(messages[before:])
         except GraphRecursionError:

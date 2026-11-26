@@ -4,6 +4,7 @@ POST /chat {message, session_id} → {trace_id, answer, steps, artifacts}   (web
 GET  /health
 main은 /v1/invoke를 제공하지 않는다 — 아무도 main을 호출하지 않는다(역방향 금지).
 """
+import threading
 import traceback
 import uuid
 
@@ -68,11 +69,46 @@ def _cancelled_answer(steps: list[dict]) -> str:
     return f"{cancel.CANCELLED_MESSAGE} 필요하면 범위를 바꿔 다시 질문해 주세요."
 
 
+BUSY_MESSAGE = ("이 대화에서 이전 질문을 처리하는 중입니다. 끝난 뒤 다시 보내거나, "
+                "처리 중인 화면에서 ■ 중단을 눌러 주세요.")
+_session_locks: "dict[str, threading.Lock]" = {}
+_locks_guard = threading.Lock()
+
+
+def _try_lock(session_id: str) -> "threading.Lock | None":
+    """세션 잠금을 기다리지 않고 시도 (B41). 잡으면 Lock, 이미 처리 중이면 None.
+    잡기·풀기를 모두 guard 안에서 해야, 푼 뒤 지운 잠금 객체를 다른 요청이 들고 있는 일이 없다."""
+    with _locks_guard:
+        lock = _session_locks.setdefault(session_id, threading.Lock())
+        return lock if lock.acquire(blocking=False) else None
+
+
+def _unlock(session_id: str, lock: "threading.Lock") -> None:
+    with _locks_guard:
+        lock.release()
+        _session_locks.pop(session_id, None)  # 쓰지 않는 잠금이 쌓이지 않게
+
+
 def handle_chat(message: str, session_id: str | None = None, agent=None, user: UserInfo | None = None,
                 trace_id: str | None = None) -> dict:
-    """agent 인자는 테스트용(가짜 LLM 에이전트). user가 None이면 '사용자 정보 없는 요청' 규칙(평가 스크립트)."""
-    cfg = get_main_settings()
+    """agent 인자는 테스트용(가짜 LLM 에이전트). user가 None이면 '사용자 정보 없는 요청' 규칙(평가 스크립트).
+    같은 세션의 요청은 한 번에 하나만 — 동시에 오면 기다리지 않고 '처리 중' 안내 (B41: 대화 기억이 섞이는 것 방지)."""
     session_id = session_id or uuid.uuid4().hex[:12]
+    lock = _try_lock(session_id)
+    if lock is None:
+        tid = trace_id if progress.valid_client_trace(trace_id) else new_trace_id()
+        log_event("main", "summary", trace_id=tid, session_id=session_id, status="busy", user=message,
+                  user_id=getattr(user, "user_id", None), dept=getattr(user, "dept", None))
+        return {"trace_id": tid, "session_id": session_id, "answer": BUSY_MESSAGE, "status": "busy", "steps": [],
+                "artifacts": [], "notes": [], "suggestions": []}
+    try:
+        return _handle_chat(message, session_id, agent, user, trace_id)
+    finally:
+        _unlock(session_id, lock)
+
+
+def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, trace_id: str | None) -> dict:
+    cfg = get_main_settings()
     session = get_session(session_id)
     trace_id = trace_id if progress.valid_client_trace(trace_id) else new_trace_id()
     agent = agent or get_agent()

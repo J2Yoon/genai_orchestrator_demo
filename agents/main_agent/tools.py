@@ -17,6 +17,7 @@ from agents.main_agent import state as st
 from agents.main_agent.session import artifact_exists, get_session
 from agents.main_agent.settings import get_main_settings
 from contracts.client import call_agent, format_for_llm
+from contracts.config import TIMEOUTS
 
 _AGENTS_DIR = Path(__file__).resolve().parent.parent
 
@@ -35,8 +36,10 @@ def _call(agent: str, task: str, refs: list[str] | None = None) -> str:
     cfg = get_main_settings()
     refs = [r for r in (refs or []) if r]
 
-    if s.elapsed() > cfg.request_budget:
-        return _blocked(agent, task, refs, f"[중단] 요청 시간 예산({cfg.request_budget}초)을 넘었다. 더 호출하지 말고 지금까지의 결과로 답하라.")
+    # 하위 호출이 쓸 수 있는 시간 = 예산 − 지난 시간 − 최종 답 작성 몫 (B40: 호출 전에만 보면 하위 호출이 예산을 넘겨 웹 제한에 걸림)
+    remaining = cfg.request_budget - s.elapsed() - cfg.answer_reserve
+    if remaining < cfg.min_subcall:
+        return _blocked(agent, task, refs, f"[중단] 요청 시간 예산({cfg.request_budget}초)이 거의 다 되었다. 더 호출하지 말고 지금까지의 결과로 답하라.")
     if s.subcalls >= cfg.max_subcalls:
         return _blocked(agent, task, refs, f"[중단] 이번 요청의 하위 agent 호출 상한({cfg.max_subcalls}회)에 도달했다. 더 호출하지 말고 지금까지의 결과로 답하라.")
     missing = [r for r in refs if not artifact_exists(r)]
@@ -47,7 +50,7 @@ def _call(agent: str, task: str, refs: list[str] | None = None) -> str:
 
     s.subcalls += 1
     started = time.perf_counter()
-    resp = call_agent(agent, task, refs)
+    resp = call_agent(agent, task, refs, timeout=min(float(TIMEOUTS[agent]), remaining))
     output = format_for_llm(resp)
     artifacts = [a.model_dump() for a in resp.artifacts]
     if resp.result_id and not any(a["id"] == resp.result_id for a in artifacts):

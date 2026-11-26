@@ -9,6 +9,8 @@ class MainSettings:
     recursion_limit: int
     max_clarify: int  # 같은 질문에 대한 연속 되묻기 허용 횟수
     request_budget: int  # 요청 전체 시간 예산(초). 웹 타임아웃(600초)보다 짧게
+    answer_reserve: int = 45  # 예산 중 최종 답 작성 몫(초) — 하위 호출이 이 시간을 쓰지 못하게 (B40)
+    min_subcall: int = 20  # 남은 시간이 이보다 짧으면 하위 호출을 하지 않는다(초)
 
 
 def get_main_settings() -> MainSettings:
@@ -17,4 +19,6 @@ def get_main_settings() -> MainSettings:
         recursion_limit=int(os.getenv("MAIN_RECURSION_LIMIT", 12)),
         max_clarify=int(os.getenv("MAIN_MAX_CLARIFY", 2)),
         request_budget=int(os.getenv("MAIN_REQUEST_BUDGET", 540)),
+        answer_reserve=int(os.getenv("MAIN_ANSWER_RESERVE", 45)),
+        min_subcall=int(os.getenv("MAIN_MIN_SUBCALL", 20)),
     )

@@ -77,9 +77,9 @@ def test_tool_sends_original_verbatim(monkeypatch):
 
 
 def test_tool_selection_and_prompt_follow_setting(monkeypatch):
-    monkeypatch.delenv("MAIN_DB_PASSTHROUGH", raising=False)
+    monkeypatch.setenv("MAIN_DB_PASSTHROUGH", "0")  # 옛 방식 (끄면)
     assert "task" in mt.build_tools()[0].args and "지시문을 쓰지 않는다" not in build_system_prompt("2026-11-24")
-    monkeypatch.setenv("MAIN_DB_PASSTHROUGH", "1")
+    monkeypatch.delenv("MAIN_DB_PASSTHROUGH", raising=False)  # 기본값 = 켜짐
     args = mt.build_tools()[0].args
     assert set(args) == {"context", "part"}
     p = build_system_prompt("2026-11-24")

@@ -85,7 +85,8 @@ class Session:
                          "사용자가 다시 요청하지 않는 한 그 작업을 이어서 하지 말 것.")
         last = next((t for t in reversed(self.turns) if t.calls and not t.cancelled), None)
         if last:
-            lines.append("직전에 하위 agent로 보낸 지시문 (후속 질문은 이 조건에 새 조건을 더해 완결된 지시문으로 다시 쓸 것):")
+            lines.append("직전에 하위 agent로 보낸 지시문 (후속 질문은 이 조건에 새 조건을 더해 완결된 지시문으로 다시 쓸 것. "
+                         "단 DB agent는 다시 쓰지 말고 지칭어가 가리키는 값만 context에 풀어 적는다):")
             lines += [f"- {c['agent']}: {c['task']}" for c in last.calls]
         if self.clarify_streak >= max_clarify:
             lines.append(

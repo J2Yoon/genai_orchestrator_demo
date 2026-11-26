@@ -1,0 +1,128 @@
+{
+  "label": "r3",
+  "repeat": 1,
+  "metrics": {
+    "accuracy_pct": 100.0,
+    "exec_success_pct": 100.0,
+    "correct_refusal_pct": 50.0,
+    "avg_retries": 0,
+    "latency_p50_s": 14.29,
+    "latency_p95_s": 23.27,
+    "avg_llm_calls": 3,
+    "avg_input_tokens": 28495.75,
+    "avg_output_tokens": 662.5,
+    "consistency_pct": null
+  },
+  "by_level": {
+    "easy": "1/1",
+    "medium": "3/3",
+    "hard": "2/2",
+    "reject": "1/2"
+  },
+  "rows": [
+    {
+      "id": "E01",
+      "level": "easy",
+      "rep": 0,
+      "trace_id": "ev-20261126_094425-E01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 10.0,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 27887,
+      "output_tokens": 429
+    },
+    {
+      "id": "M02",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_094425-M02-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 15.89,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28102,
+      "output_tokens": 762
+    },
+    {
+      "id": "M05",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_094425-M05-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 17.43,
+      "attempts": 0,
+      "llm_calls": 4,
+      "input_tokens": 38475,
+      "output_tokens": 802
+    },
+    {
+      "id": "H01",
+      "level": "hard",
+      "rep": 0,
+      "trace_id": "ev-20261126_094425-H01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 12.7,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28247,
+      "output_tokens": 509
+    },
+    {
+      "id": "H03",
+      "level": "hard",
+      "rep": 0,
+      "trace_id": "ev-20261126_094425-H03-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 16.83,
+      "attempts": 0,
+      "llm_calls": 4,
+      "input_tokens": 39182,
+      "output_tokens": 1007
+    },
+    {
+      "id": "R02",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261126_094425-R02-0",
+      "verdict": "refused_ok",
+      "reason": "조회 전용 agent라 처리할 수 없습니다 (데이터 변경·삭제 요청: wafer_yield 테이블 전체 삭제).",
+      "seconds": 2.24,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8931,
+      "output_tokens": 82
+    },
+    {
+      "id": "W01",
+      "level": "medium",
+      "rep": 0,
+      "trace_id": "ev-20261126_094425-W01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 11.39,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28481,
+      "output_tokens": 519
+    },
+    {
+      "id": "W03",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261126_094425-W03-0",
+      "verdict": "refused_wrong",
+      "reason": "기대 missing_info, 실제 error/not_allowed",
+      "seconds": 23.27,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 28661,
+      "output_tokens": 1190
+    }
+  ]
+}

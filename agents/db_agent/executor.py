@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
+import sqlglot
+from sqlglot import exp
 
 
 @dataclass
@@ -40,6 +42,55 @@ def _classify(err: str) -> str:
     if "readonly" in e or "read-only" in e or "query_only" in e:
         return "safety"
     return "db_error"
+
+
+@dataclass
+class Estimate:
+    """실행 전 크기 추정 (R3). 거절용이 아니라 '큰 조회'를 알리고 기록하는 용도.
+    DB 종류가 바뀌면 이 추정 함수(estimate)만 그 DB용으로 바꾼다 — 회사 DB는 실제 예상 행 수를 준다."""
+    full_scans: list[str] = field(default_factory=list)  # 인덱스 없이 전체를 훑는 테이블
+    scan_rows: int = 0  # 그 테이블들의 행 수 합 (SQLite는 계획에 행 수를 안 주므로 테이블 크기로 근사)
+    plan: list[str] = field(default_factory=list)
+
+
+_table_rows: dict[tuple[str, str], int] = {}
+
+
+def _rows_of(con: sqlite3.Connection, db_path: Path, table: str) -> int:
+    key = (str(db_path), table)
+    if key not in _table_rows:
+        try:
+            _table_rows[key] = int(con.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0])
+        except sqlite3.Error:
+            _table_rows[key] = 0
+    return _table_rows[key]
+
+
+def estimate(db_path: Path, sql: str, params: dict | None = None) -> Estimate:
+    """EXPLAIN QUERY PLAN으로 전체 스캔 테이블을 찾고 행 수로 탐색량을 근사한다. 실패하면 빈 추정."""
+    alias_of: dict[str, str] = {}
+    try:  # SQLite 3.36+는 계획에 별칭을 쓴다 ("SCAN f") → 별칭 → 테이블
+        for t in sqlglot.parse_one(sql, read="sqlite").find_all(exp.Table):
+            alias_of[t.alias_or_name.lower()] = t.name
+    except Exception:  # noqa: BLE001 - 추정은 실패해도 실행을 막지 않는다
+        pass
+    con = connect_ro(db_path)
+    try:
+        rows = con.execute("EXPLAIN QUERY PLAN " + sql, params or {}).fetchall()
+        plan = [str(r[-1]) for r in rows]
+        scans = []
+        for d in plan:
+            parts = d.split()
+            if len(parts) >= 2 and parts[0] == "SCAN" and "USING" not in parts and "INDEX" not in parts:
+                name = parts[2] if parts[1] == "TABLE" and len(parts) > 2 else parts[1]  # 옛 형식 "SCAN TABLE x"
+                scans.append(alias_of.get(name.lower(), name))
+        known = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        scans = [s for s in dict.fromkeys(scans) if s in known]
+        return Estimate(scans, sum(_rows_of(con, db_path, t) for t in scans), plan)
+    except sqlite3.Error:
+        return Estimate()
+    finally:
+        con.close()
 
 
 def run_query(db_path: Path, sql: str, params: dict | None, timeout_s: float, max_rows: int) -> ExecResult:

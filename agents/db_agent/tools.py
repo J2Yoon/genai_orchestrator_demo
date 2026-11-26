@@ -10,12 +10,13 @@ import re
 from langchain.tools import tool
 
 from agents.db_agent import state as st
-from agents.db_agent.executor import ExecResult, connect_ro, run_query
+from agents.db_agent.executor import ExecResult, connect_ro, estimate, run_query
 from agents.db_agent.knowledge import get_knowledge
-from agents.db_agent.settings import get_db_settings
+from agents.db_agent.settings import get_db_settings, row_cap
 from agents.db_agent.sql_guard import check_sql
+from contracts import progress
 from contracts.config import get_settings
-from contracts.context import get_user
+from contracts.context import get_depth, get_user
 from contracts.log_utils import log_event
 from contracts.tool_hooks import dept_allowed_tiers, note_denial
 
@@ -28,6 +29,7 @@ _NEXT_ACTION = {
     "no_such_table": "list_tables로 실제 테이블명을 확인한 뒤 다시 작성하라.",
     "timeout": "기간·대상 범위를 좁히거나 집계해서 다시 작성하라.",
     "too_many": "결과가 너무 많다. 기간·대상을 좁히거나 GROUP BY로 집계하라.",
+    "cartesian": "조인 조건(ON)을 넣어 SQL을 고쳐라. 행이 곱으로 불어나는 조회는 의도한 결과가 아니다.",
     "db_error": "오류 메시지를 읽고 SQL을 고쳐라.",
     "needs_scope": ("지시문에 대상(웨이퍼 ID, 설비)과 짧은 기간이 있으면 그 조건을 WHERE에 넣어 다시 작성하라. "
                     "요약 테이블(fdc_summary 등)로 먼저 대상 웨이퍼를 좁혀도 된다. 지시문에 범위가 없으면 추측하지 말고 "
@@ -66,7 +68,8 @@ def _execute(tool_name: str, sql: str, params: dict | None = None) -> str:
     k = get_knowledge()
     log_event("db", "tool", trace_id=s.trace_id, tool=tool_name, sql=sql, params=params)
 
-    g = check_sql(sql, k.allowed_tables(), k.sensitive_columns(), cfg.max_rows, known_tables=set(k.tables()),
+    cap = row_cap(cfg, get_depth())  # 요청자별 상한: 사람이 직접 / agent가 요청 (R3)
+    g = check_sql(sql, k.allowed_tables(), k.sensitive_columns(), cap, known_tables=set(k.tables()),
                   raw_scopes=k.raw_scopes())
     if not g.ok:
         s.attempts.append(st.Attempt(tool_name, sql, g.kind, g.message, 0))
@@ -88,7 +91,13 @@ def _execute(tool_name: str, sql: str, params: dict | None = None) -> str:
         s.safety_violation, s.stopped = reason, "원시 데이터 권한이 없습니다."
         return f"[거부] {reason} 요약 테이블로 답할 수 있으면 그렇게 하고, 아니면 바로 종료하라."
 
-    r: ExecResult = run_query(get_settings().fab_db_path, g.sql, params, cfg.query_timeout, cfg.max_rows)
+    est = estimate(get_settings().fab_db_path, g.sql, params)  # 실행 전 크기 추정 — 막지 않고 알리고 기록 (R3)
+    if est.full_scans:
+        log_event("db", "estimate", trace_id=s.trace_id, full_scans=est.full_scans, scan_rows=est.scan_rows)
+    if est.scan_rows >= cfg.big_scan_rows:
+        progress.emit("info", "big_scan", "큰 조회 실행 중 — 시간이 걸릴 수 있습니다",
+                      f"약 {est.scan_rows:,}행 탐색 ({', '.join(est.full_scans)})")
+    r: ExecResult = run_query(get_settings().fab_db_path, g.sql, params, cfg.query_timeout, cap)
     s.attempts.append(st.Attempt(tool_name, g.sql, r.kind or "ok", r.message, r.elapsed_ms, len(r.df)))
     if r.ok:
         s.raw_days += g.raw_days

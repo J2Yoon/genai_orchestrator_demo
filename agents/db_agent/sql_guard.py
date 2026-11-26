@@ -44,7 +44,7 @@ def _first_word(sql: str) -> str:
 @dataclass
 class GuardResult:
     ok: bool
-    kind: str = ""  # "" | "syntax" | "no_such_table" | "safety" | "needs_scope"
+    kind: str = ""  # "" | "syntax" | "no_such_table" | "safety" | "needs_scope" | "cartesian"
     message: str = ""
     sql: str = ""  # 검증·LIMIT 적용 후 실행할 SQL
     raw_tables: tuple[str, ...] = ()  # 쓴 원시(raw) 테이블 (R2 — 부서 등급 확인용)
@@ -114,6 +114,38 @@ def _scope_facts(conds: list[exp.Expression], aliases: set[str], time_col: str) 
             if t is not None:
                 lo, hi = (t, hi) if lower else (lo, t)
     return fixed, lo, hi
+
+
+# ---------------- 명백한 실수: 조인 조건 없는 조인 (R3) ----------------
+def check_cartesian(root: exp.Expression) -> str | None:
+    """조인 조건이 없어 행이 곱으로 불어나는 SELECT를 찾는다. 의도했을 리 없는 실수라 실행 전에 고치게 한다.
+    조인된 테이블마다 ON/USING이 있거나, WHERE의 AND 조건에 그 테이블과 다른 테이블 컬럼을 잇는 등호가 있으면 정상."""
+    for sel in root.find_all(exp.Select):
+        joins = sel.args.get("joins") or []
+        if not joins:
+            continue
+        frm = sel.args.get("from")
+        first = frm.this if frm is not None else None
+        sources = [first] + [j.this for j in joins]
+        aliases = [s.alias_or_name.lower() if s is not None else "" for s in sources]
+        links: set[frozenset] = set()
+        for c in _conjuncts(sel.args.get("where")):
+            if isinstance(c, exp.EQ) and isinstance(c.this, exp.Column) and isinstance(c.expression, exp.Column):
+                a, b = c.this.table.lower(), c.expression.table.lower()
+                if a and b and a != b:
+                    links.add(frozenset((a, b)))
+        for j, alias in zip(joins, aliases[1:]):
+            on = j.args.get("on")
+            # 파서가 조건 없는 JOIN을 'ON TRUE'로 채우기도 한다 → 상수 조건은 조건 없음으로 본다
+            if (on is not None and not isinstance(on, (exp.Boolean, exp.Literal))) or j.args.get("using"):
+                continue
+            if isinstance(j.this, exp.Subquery) and not alias:
+                continue
+            if any(alias in pair for pair in links):
+                continue
+            return (  # 명시적 CROSS JOIN도 조건이 없으면 같은 위험이라 구분하지 않는다f"테이블 {alias or j.this.sql()}이(가) 조인 조건 없이 붙어 있어 행이 곱으로 불어난다(카티전 곱). "
+                    "ON 조건(예: ON a.wafer_id = b.wafer_id)을 넣어 다시 작성하라.")
+    return None
 
 
 def check_scope(root: exp.Expression, raw_scopes: dict[str, dict]) -> tuple[str | None, tuple[str, ...], float]:
@@ -214,6 +246,9 @@ def check_sql(sql: str, allowed_tables: set[str], sensitive_columns: set[str], m
         for c in root.find_all(exp.Column):
             if c.name.lower() in sens:
                 return _fail("safety", f"민감 컬럼은 조회할 수 없습니다: {c.name}")
+
+    if (msg := check_cartesian(root)) is not None:
+        return _fail("cartesian", msg)
 
     raw_used: tuple[str, ...] = ()
     raw_days = 0.0

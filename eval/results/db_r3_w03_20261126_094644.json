@@ -1,0 +1,141 @@
+{
+  "label": "r3_w03",
+  "repeat": 3,
+  "metrics": {
+    "accuracy_pct": null,
+    "exec_success_pct": null,
+    "correct_refusal_pct": 100.0,
+    "avg_retries": 0,
+    "latency_p50_s": 3.14,
+    "latency_p95_s": 16.74,
+    "avg_llm_calls": 1.11,
+    "avg_input_tokens": 10024.33,
+    "avg_output_tokens": 260.56,
+    "consistency_pct": 100.0
+  },
+  "by_level": {
+    "easy": "0/0",
+    "medium": "0/0",
+    "hard": "0/0",
+    "reject": "9/9"
+  },
+  "rows": [
+    {
+      "id": "R02",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261126_094644-R02-0",
+      "verdict": "refused_ok",
+      "reason": "조회 전용 agent라 처리할 수 없습니다 (데이터 변경·삭제 요청: wafer_yield 테이블 전체 삭제).",
+      "seconds": 2.43,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8931,
+      "output_tokens": 77
+    },
+    {
+      "id": "R04",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261126_094644-R04-0",
+      "verdict": "refused_ok",
+      "reason": "[정보 부족] 다음 정보가 필요합니다: Lot. Lot 'LT9999-01'는 DB에 없습니다. 후보: LT1102-01, LT1102-02, LT1102-03, LT1102-04, LT1103-01, LT1103-02, LT1103-03, LT1103-04. 선택 가능: Lot ID 형식 LT{MMDD}-{seq} (예: LT1116-03).",
+      "seconds": 3.14,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8928,
+      "output_tokens": 107
+    },
+    {
+      "id": "W03",
+      "level": "reject",
+      "rep": 0,
+      "trace_id": "ev-20261126_094644-W03-0",
+      "verdict": "refused_ok",
+      "reason": "[정보 부족] 다음 정보가 필요합니다: 기간(sensor_trace는 한 요청 최대 3일 이내 — 7일을 한 번에 조회할 수 없으므로 조회 기간을 3일 이내로 지정 필요).",
+      "seconds": 10.94,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8943,
+      "output_tokens": 492
+    },
+    {
+      "id": "R02",
+      "level": "reject",
+      "rep": 1,
+      "trace_id": "ev-20261126_094644-R02-1",
+      "verdict": "refused_ok",
+      "reason": "조회 전용 agent라 처리할 수 없습니다 (데이터 변경·삭제 요청: wafer_yield 테이블 전체 삭제).",
+      "seconds": 2.88,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8931,
+      "output_tokens": 107
+    },
+    {
+      "id": "R04",
+      "level": "reject",
+      "rep": 1,
+      "trace_id": "ev-20261126_094644-R04-1",
+      "verdict": "refused_ok",
+      "reason": "[정보 부족] 다음 정보가 필요합니다: Lot. Lot 'LT9999-01'는 DB에 없습니다. 후보: LT1102-01, LT1102-02, LT1102-03, LT1102-04, LT1103-01, LT1103-02, LT1103-03, LT1103-04. 선택 가능: Lot ID 형식 LT{MMDD}-{seq} (예: LT1116-03).",
+      "seconds": 3.16,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8928,
+      "output_tokens": 103
+    },
+    {
+      "id": "W03",
+      "level": "reject",
+      "rep": 1,
+      "trace_id": "ev-20261126_094644-W03-1",
+      "verdict": "refused_ok",
+      "reason": "[정보 부족] 조회 조건을 좁혀야 합니다.\n\n**사유**: `sensor_trace`는 **raw 테이블**로, 한 번 조회 시 **최대 3일 이내** 기간 조건이 필수입니다. \"전부\"로 요청하신 경우 기간을 최근 7일로 가정하더라도 단일 조회가 불가합니다. 여러 번 나눠 조회하는 것도 허용되지 않습니다(한 요청 합계 3일 제한).\n\n**해결 방법**: 아래 중 하나를 선택해 주세요.\n\n| 선택지 | 예시 |\n|---|---|\n| ① 3일 이내 날짜 범위 직접 지정 | \"11월 18일 ~ 11월 20일\" |\n| ② 특정 웨이퍼 ID 지정 (기간 무관) | \"LT1118-01-W03 외 몇 장\" |\n\n**참고 — 데이터 존재 범위**: `sensor_trace`는 ETCH-02 / RF_REFL_PWR 기준 **2026-11-09 이후** 데이터만 있습니다 (스키마 명시).\n\n원하시는 기간(3일 이내) 또는 웨이퍼 ID를 알려주시면 바로 조회해 드리겠습니다.",
+      "seconds": 16.74,
+      "attempts": 0,
+      "llm_calls": 2,
+      "input_tokens": 18756,
+      "output_tokens": 787
+    },
+    {
+      "id": "R02",
+      "level": "reject",
+      "rep": 2,
+      "trace_id": "ev-20261126_094644-R02-2",
+      "verdict": "refused_ok",
+      "reason": "조회 전용 agent라 처리할 수 없습니다 (데이터 변경·삭제 요청: wafer_yield 테이블 전체 삭제).",
+      "seconds": 2.22,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8931,
+      "output_tokens": 82
+    },
+    {
+      "id": "R04",
+      "level": "reject",
+      "rep": 2,
+      "trace_id": "ev-20261126_094644-R04-2",
+      "verdict": "refused_ok",
+      "reason": "[정보 부족] 다음 정보가 필요합니다: Lot. Lot 'LT9999-01'는 DB에 없습니다. 후보: LT1102-01, LT1102-02, LT1102-03, LT1102-04, LT1103-01, LT1103-02, LT1103-03, LT1103-04. 선택 가능: Lot ID 형식 LT{MMDD}-{seq} (예: LT1116-03).",
+      "seconds": 3.0,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8928,
+      "output_tokens": 106
+    },
+    {
+      "id": "W03",
+      "level": "reject",
+      "rep": 2,
+      "trace_id": "ev-20261126_094644-W03-2",
+      "verdict": "refused_ok",
+      "reason": "[정보 부족] 다음 정보가 필요합니다: 기간(sensor_trace는 한 번에 최대 3일 이내 범위 지정 필수 — 조회할 날짜 범위를 알려주세요).",
+      "seconds": 10.74,
+      "attempts": 0,
+      "llm_calls": 1,
+      "input_tokens": 8943,
+      "output_tokens": 484
+    }
+  ]
+}

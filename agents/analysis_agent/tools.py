@@ -267,7 +267,8 @@ def build_tools() -> list[StructuredTool]:
         StructuredTool.from_function(call_db_agent_impl, name="call_db_agent", description=(
             "DB agent에 데이터를 요청한다(조회 전용). 결과는 data_id로 등록되고 샘플만 보인다.\n"
             "task 작성: 필요한 컬럼·대상·기간을 구체적으로, 날짜는 YYYY-MM-DD로, 웨이퍼 단위 원자료면 '웨이퍼별'이라고 명시. "
-            "결과가 5000행을 넘지 않게 공정·설비·센서·기간을 좁힌다. 한 번에 필요한 컬럼을 모두 요청해 호출 수를 줄인다(요청당 상한 있음).\n"
+            "큰 결과도 받을 수 있지만(전체가 data_id로 저장됨) 필요한 공정·설비·센서·기간·컬럼만 요청한다 — 웨이퍼 1행으로 피벗하면 행이 줄어 빠르다. "
+            "집계만 필요하면 집계(일별·설비별 등)로 요청한다. 한 번에 필요한 컬럼을 모두 요청해 호출 수를 줄인다(요청당 상한 있음).\n"
             "SQL을 쓰지 말고 자연어로 쓴다. 예: '2026-11-16 ~ 2026-11-22 ETCH_GATE를 진행한 웨이퍼별 설비, 챔버, track_in, 수율(yield_pct), 제품'")),
         StructuredTool.from_function(describe_data_impl, name="describe_data", description=(
             "data_id의 컬럼 타입·기초 통계·앞 5행을 본다. 계산 코드를 쓰기 전에 컬럼 이름과 값의 형태를 확인할 때.")),

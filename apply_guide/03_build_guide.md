@@ -99,6 +99,7 @@ plan을 다 이해하지 못해도 아래 6가지는 확인할 수 있다.
 | 항목 | 참조 위치 | 옮길 때 주의 |
 |---|---|---|
 | Main 호출 제한 | `agents/main_agent/tools.py`, `server.py`, `docs/main_fixes_plan.md` | 호출 수·시간 예산은 LLM이 아니라 코드가 검사. 하위 호출 타임아웃은 **남은 예산**으로(버그 B40) — 화면 대기 한도보다 짧게. 같은 세션 동시 요청은 잠금으로 거절(B41) — Main이 여러 대면 공유 저장소 잠금으로 |
+| 접수·조회 (긴 요청) | `contracts/results.py`, `agents/main_agent/server.py` `submit_chat`, `web/app.py` `/api/result`, `docs/async_chat_plan.md` | **사내 프록시가 있으면 필수** — 응답 없는 긴 연결은 60초 안팎에 끊긴다(B42). 접수 즉시 요청 번호, 결과는 저장소, 화면은 롱 폴링으로 찾아가고 새로고침하면 이어받기. 결과에는 답 전체가 있으니 본인만 조회. 처리하던 서버가 죽으면 "lost"로 표시해 영원히 기다리지 않게. Main이 여러 대면 프로세스 안 스레드 대신 공유 작업 큐로. 평가 스크립트용 동기 API는 남겨 두면 편하다 |
 | 하위 agent 마감 | `contracts/client.py`, `context.py`, `cancel.py`, `docs/deadline_plan.md` | 요청에 **남은 초**(절대 시각 아님 — 서버 간 시계 차이)를 실어 보내고, 하위는 호출자보다 몇 초 먼저 멈춰 정상 응답으로 "시간 초과"를 돌려준다. 중첩 호출은 자기 남은 시간 안에서. 취소와 같은 확인 지점을 쓰면 agent 코드를 거의 안 바꿔도 된다 (먼저 취소 기능이 있어야 싸다) |
 | 추적 번호·요청 문맥 | `contracts/context.py`, `contracts/client.py` | 스레드·비동기 경계에서 문맥이 끊기지 않는지 테스트로 확인 |
 | 공통 응답 형식 | `contracts/schemas.py` | 오류를 종류로 나눈다(정보 부족 / 권한 없음 / 시스템 / 취소). 종류에 따라 다음 행동이 달라진다 |

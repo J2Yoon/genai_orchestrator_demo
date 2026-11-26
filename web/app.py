@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from contracts import cancel, progress, store
+from contracts import cancel, progress, results, store
 from contracts.client import call_agent, format_for_llm
 from contracts.config import DEFAULT_PORTS, TIMEOUTS, get_settings
 from contracts.context import new_trace_id, request_context
@@ -105,6 +105,69 @@ def chat(body: ChatIn) -> ChatOut:
         return ChatOut(session_id=session_id, trace_id="-", mode="dev-router",
                        answer=f"[권한 없음] 등록되지 않은 사용자입니다: {body.user_id}")
     return _dev_route(body.message, session_id, user, body.trace_id)
+
+
+def _chat_out(data: dict, session_id: str, mode: str = "main") -> dict:
+    return ChatOut(
+        session_id=data.get("session_id") or session_id, mode=mode, trace_id=data.get("trace_id", "-"),
+        answer=data.get("answer", ""), steps=data.get("steps", []), artifacts=data.get("artifacts", []),
+        notes=data.get("notes", []), suggestions=data.get("suggestions", []), limits=data.get("limits", []),
+        freshness=data.get("freshness"),
+    ).model_dump()
+
+
+# ---------------- 접수·조회 (M-4, docs/async_chat_plan.md) ----------------
+# 긴 연결 하나로 답을 기다리지 않는다 — 접수 즉시 요청 번호, 답은 /api/result로 찾아간다(사내 프록시의 유휴 연결 제한 대응)
+@app.post("/api/chat/submit")
+def chat_submit(body: ChatIn) -> dict:
+    session_id = body.session_id or uuid.uuid4().hex[:12]
+    if not _main_up():  # 개발 라우터는 짧으니 바로 답
+        return {"status": "done", "trace_id": "-", "session_id": session_id, "result": chat(body).model_dump()}
+    try:
+        r = httpx.post(get_settings().agent_url("main") + "/chat/submit",
+                       json={"message": body.message, "session_id": session_id, "user_id": body.user_id,
+                             "trace_id": body.trace_id}, timeout=10.0)
+        r.raise_for_status()
+        data = r.json()
+    except httpx.HTTPError as e:
+        return {"status": "done", "trace_id": "-", "session_id": session_id,
+                "result": _chat_out({"answer": f"[시스템 오류] Main agent 접수 실패: {e}"}, session_id)}
+    if data.get("status") == "done":
+        data["result"] = _chat_out(data.get("result") or {}, session_id)
+    return data
+
+
+class ResultIn(BaseModel):
+    user_id: str | None = None
+    wait: float = 0.0
+
+
+RESULT_STALE_S = TIMEOUTS["main"] + 60  # running이 이보다 오래면 Main이 죽은 것으로 본다
+
+
+@app.post("/api/result/{trace_id}")
+async def chat_result(trace_id: str, body: ResultIn) -> dict:
+    """요청 결과: running이면 wait초(상한 20초)까지 기다렸다가 빈 응답 → 화면이 다시 요청. 본인 요청만."""
+    if results.path_for(trace_id) is None:
+        raise HTTPException(400, "잘못된 trace_id")
+    deadline = time.monotonic() + min(max(body.wait, 0.0), LONG_POLL_MAX)
+    while True:
+        rec = results.read(trace_id)
+        if rec is None:
+            raise HTTPException(404, "접수된 요청이 없습니다")
+        if rec.get("user_id") != (body.user_id or None):
+            raise HTTPException(403, "본인 요청만 볼 수 있습니다")
+        status = rec.get("status")
+        if status == "running" and time.time() - float(rec.get("started") or 0) > RESULT_STALE_S:
+            status = "lost"
+        if status != "running":
+            out = {"trace_id": trace_id, "status": status}
+            if status == "done":
+                out["result"] = _chat_out(rec.get("result") or {}, rec.get("session_id") or "")
+            return out
+        if time.monotonic() >= deadline:
+            return {"trace_id": trace_id, "status": "running"}
+        await asyncio.sleep(LONG_POLL_CHECK)
 
 
 @app.get("/api/users")

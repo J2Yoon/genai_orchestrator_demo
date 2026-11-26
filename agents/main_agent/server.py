@@ -4,9 +4,13 @@ POST /chat {message, session_id} → {trace_id, answer, steps, artifacts}   (web
 GET  /health
 main은 /v1/invoke를 제공하지 않는다 — 아무도 main을 호출하지 않는다(역방향 금지).
 """
+import os
 import threading
+import time
 import traceback
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from langgraph.errors import GraphRecursionError
@@ -23,7 +27,7 @@ from agents.main_agent.notes import limits as answer_limits
 from agents.main_agent.suggest import build as build_suggestions
 from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
-from contracts import cancel, progress
+from contracts import cancel, progress, results
 from contracts.context import new_trace_id, request_context
 from contracts.log_utils import log_event
 from contracts.schemas import CONTRACT_VERSION, UserInfo
@@ -99,15 +103,55 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
     session_id = session_id or uuid.uuid4().hex[:12]
     lock = _try_lock(session_id)
     if lock is None:
-        tid = trace_id if progress.valid_client_trace(trace_id) else new_trace_id()
-        log_event("main", "summary", trace_id=tid, session_id=session_id, status="busy", user=message,
-                  user_id=getattr(user, "user_id", None), dept=getattr(user, "dept", None))
-        return {"trace_id": tid, "session_id": session_id, "answer": BUSY_MESSAGE, "status": "busy", "steps": [],
-                "artifacts": [], "notes": [], "suggestions": []}
+        return _busy(message, session_id, user, trace_id)
     try:
         return _handle_chat(message, session_id, agent, user, trace_id)
     finally:
         _unlock(session_id, lock)
+
+
+def _busy(message: str, session_id: str, user: UserInfo | None, trace_id: str | None) -> dict:
+    tid = trace_id if progress.valid_client_trace(trace_id) else new_trace_id()
+    log_event("main", "summary", trace_id=tid, session_id=session_id, status="busy", user=message,
+              user_id=getattr(user, "user_id", None), dept=getattr(user, "dept", None))
+    return {"trace_id": tid, "session_id": session_id, "answer": BUSY_MESSAGE, "status": "busy", "steps": [],
+            "artifacts": [], "notes": [], "suggestions": []}
+
+
+# ---------------- 접수·조회 (M-4, docs/async_chat_plan.md) ----------------
+_executor = ThreadPoolExecutor(max_workers=int(os.getenv("MAIN_WORKERS", 8)), thread_name_prefix="main-job")
+
+
+def submit_chat(message: str, session_id: str | None = None, agent=None, user: UserInfo | None = None,
+                trace_id: str | None = None) -> dict:
+    """접수만 하고 즉시 돌려준다. 실제 처리는 작업 스레드 → 끝나면 contracts.results에 저장.
+    반환: {status: accepted, trace_id, session_id} 또는 바로 답이 정해지는 경우(busy) {status: done, result}."""
+    session_id = session_id or uuid.uuid4().hex[:12]
+    lock = _try_lock(session_id)  # 같은 세션 처리 중 → 접수하지 않고 바로 안내 (B41)
+    if lock is None:
+        busy = _busy(message, session_id, user, trace_id)
+        return {"status": "done", "trace_id": busy["trace_id"], "session_id": session_id, "result": busy}
+    tid = trace_id if progress.valid_client_trace(trace_id) else new_trace_id()
+    user_id = getattr(user, "user_id", None)
+    try:
+        cancel.register_owner(tid, user_id)
+        results.write(tid, {"status": "running", "user_id": user_id, "session_id": session_id, "started": time.time()})
+    except Exception:
+        _unlock(session_id, lock)
+        raise
+
+    def job() -> None:
+        try:
+            out = _handle_chat(message, session_id, agent, user, tid)
+            results.update(tid, status="done", finished=time.time(), result=out)
+        except Exception as e:  # noqa: BLE001 - 화면이 영원히 기다리지 않게 어떤 실패든 기록
+            log_event("main", "exception", trace_id=tid, error=f"{type(e).__name__}: {e}", tb=traceback.format_exc())
+            results.update(tid, status="error", finished=time.time(), error=f"{type(e).__name__}")
+        finally:
+            _unlock(session_id, lock)
+
+    _executor.submit(job)
+    return {"status": "accepted", "trace_id": tid, "session_id": session_id}
 
 
 def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, trace_id: str | None) -> dict:
@@ -195,7 +239,16 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
             "notes": notes, "suggestions": suggestions, "limits": limits, "freshness": fresh}
 
 
-app = FastAPI(title="main agent", version=CONTRACT_VERSION)
+@asynccontextmanager
+async def _lifespan(_app):
+    """기동 시: 이전 프로세스가 처리하던 요청은 사라졌다 → 'lost'로 바꿔 화면이 영원히 기다리지 않게 (M-4)."""
+    n = results.mark_running_lost()
+    if n:
+        log_event("main", "results_lost", count=n)
+    yield
+
+
+app = FastAPI(title="main agent", version=CONTRACT_VERSION, lifespan=_lifespan)
 
 
 @app.get("/health")
@@ -210,3 +263,15 @@ def chat(body: ChatIn) -> dict:
         return {"trace_id": "-", "session_id": body.session_id or "-", "steps": [], "artifacts": [],
                 "answer": f"[권한 없음] 등록되지 않은 사용자입니다: {body.user_id}"}
     return handle_chat(body.message, body.session_id, user=user, trace_id=body.trace_id)
+
+
+@app.post("/chat/submit")
+def chat_submit(body: ChatIn) -> dict:
+    """접수·조회 방식 (M-4): 즉시 요청 번호를 돌려주고 답은 contracts.results에 남긴다. 동기 /chat은 평가 스크립트용으로 유지."""
+    user = resolve_user(body.user_id)
+    if user is None:
+        return {"status": "done", "trace_id": "-", "session_id": body.session_id or "-",
+                "result": {"trace_id": "-", "session_id": body.session_id or "-", "steps": [], "artifacts": [],
+                           "answer": f"[권한 없음] 등록되지 않은 사용자입니다: {body.user_id}"}}
+    return submit_chat(body.message, body.session_id, user=user, trace_id=body.trace_id)
+

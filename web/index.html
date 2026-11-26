@@ -171,6 +171,7 @@ fetch("/api/users").then(r => r.json()).then(list => {
     o.value = u.user_id; o.textContent = `${u.name} (${u.dept})`;
     sel.appendChild(o);
   }
+  try { const p = JSON.parse(sessionStorage.getItem("fab_pending") || "null"); if (p && p.user_id) sel.value = p.user_id; } catch (e) {}  // 이어받는 요청의 사용자 (M-4)
   sel.addEventListener("change", () => { sessionId = null; });  // 사용자가 바뀌면 새 대화
 }).catch(() => {});
 try { sessionId = sessionStorage.getItem("fab_session"); } catch (e) {}
@@ -496,11 +497,37 @@ function setBusy(busy, traceId) {
   } : null;
 }
 
+// ---- 접수·조회 (M-4): 접수 즉시 요청 번호 → 결과는 /api/result 롱 폴링. 새로고침해도 이어서 기다린다 ----
+const PENDING_KEY = "fab_pending";
+const userId = () => document.getElementById("user").value || null;
+function savePending(p) { try { p ? sessionStorage.setItem(PENDING_KEY, JSON.stringify(p)) : sessionStorage.removeItem(PENDING_KEY); } catch (e) {} }
+function loadPending() { try { return JSON.parse(sessionStorage.getItem(PENDING_KEY) || "null"); } catch (e) { return null; } }
+const LOST_TEXT = { lost: "처리 중에 서버가 다시 시작되어 답을 잃었습니다. 같은 질문을 다시 보내 주세요.",
+                    error: "요청을 처리하는 중 오류가 났습니다. 잠시 후 다시 보내 주세요." };
+
+async function waitResult(traceId, uid, signal) {
+  for (;;) {
+    try {
+      const r = await fetch(`/api/result/${traceId}`, { method: "POST", signal, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: uid, wait: 20 }) });
+      if (r.status === 404 || r.status === 403) return { status: "error" };
+      const d = await r.json();
+      if (d.status !== "running") return d;
+    } catch (e) {
+      if (signal.aborted) throw e;
+      await new Promise(res => setTimeout(res, 2000));  // 웹 서버 재시작·네트워크 끊김 → 잠깐 쉬고 다시
+    }
+  }
+}
+
 async function send(text) {
   if (!text.trim() || $("send").disabled) return;  // 이전 요청이 끝나기 전에는 보내지 않음
   addMsg(esc(text), "user");
   $("input").value = "";
-  const prog = new Progress(newTraceId());
+  await run(text, new Progress(newTraceId()), null);
+}
+
+async function run(text, prog, pending) {
   setBusy(true, prog.traceId);
   const wait = addMsg(prog.liveHtml());
   const paint = () => {
@@ -514,12 +541,24 @@ async function send(text) {
   const timer = setInterval(paint, 1000);          // 경과 시간: 화면 안에서만 갱신 (네트워크 요청 없음)
   const finish = () => { clearInterval(timer); stop.abort(); };
   try {
-    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, session_id: sessionId, user_id: document.getElementById("user").value || null, trace_id: prog.traceId }) });
-    const data = await r.json();
+    let data, uid = pending ? pending.user_id : userId();
+    if (!pending) {
+      const r = await fetch("/api/chat/submit", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, session_id: sessionId, user_id: uid, trace_id: prog.traceId }) });
+      const sub = await r.json();
+      if (sub.session_id) { sessionId = sub.session_id; try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {} }
+      if (sub.status === "done") data = sub.result;  // 바로 정해진 답 (처리 중 안내, 개발 라우터 등)
+      else savePending({ trace_id: sub.trace_id, text, user_id: uid, t0: prog.t0 });  // 새로고침해도 이어받기
+    }
+    if (!data) {
+      const res = await waitResult(prog.traceId, uid, stop.signal);
+      data = res.status === "done" ? res.result
+        : { trace_id: prog.traceId, session_id: sessionId, answer: LOST_TEXT[res.status] || LOST_TEXT.error };
+    }
+    savePending(null);
     finish();
     if (data.trace_id === prog.traceId) { try { await prog.poll(); } catch (e) {} }  // 마지막 이벤트까지 (기다리지 않음)
-    sessionId = data.session_id;
-    try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {}
+    if (data.session_id) { sessionId = data.session_id; try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {} }
     const refs = (data.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("");
     wait.innerHTML = prog.doneHtml() + answerHtml(data) + notesHtml(data.notes) + suggHtml(data.suggestions) +
       (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
@@ -533,6 +572,16 @@ async function send(text) {
     notifyDone(text, false);
   } finally { setBusy(false); refreshHealth(); }
 }
+
+// 새로고침 전에 접수해 둔 질문이 있으면 이어서 기다린다
+(function resumePending() {
+  const p = loadPending();
+  if (!p || !p.trace_id) return;
+  addMsg(esc(p.text), "user");
+  const prog = new Progress(p.trace_id);
+  if (p.t0) prog.t0 = p.t0;
+  run(p.text, prog, p);
+})();
 
 $("examples").innerHTML = EXAMPLES.map(q => `<button>${esc(q)}</button>`).join("");
 $("examples").onclick = e => { if (e.target.tagName === "BUTTON") send(e.target.textContent); };

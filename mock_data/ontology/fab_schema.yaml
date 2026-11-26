@@ -8,6 +8,7 @@
 #   raw 테이블의 scope: any_of 중 하나를 만족해야 실행된다. 각 항목은 WHERE에 '='/IN(값 목록)으로 있어야 하는 컬럼들,
 #   기간 컬럼(time_column)이 들어간 항목은 그 컬럼에 시작·끝이 모두 있고 max_days 이내여야 한다
 #   → 원시 데이터도 막지 않는다. "요약으로 범위를 좁히고 원시로 확인" (분석 skill 참고)
+# - freshness_column / freshness_from (T1): 답에 '데이터 반영 시각'을 보여 주기 위한 컬럼. 시각이 없는 테이블은 다른 테이블 기준
 
 tables:
   product:
@@ -36,6 +37,7 @@ tables:
 
   lot:
     desc: "Lot (25장 단위 투입)"
+    freshness_column: start_time
     columns:
       lot_id: {desc: "Lot ID. 형식 LT{MMDD}-{seq:02}", probe: search, example: "LT1116-03"}
       product_id: {desc: "제품 ID", probe: true}
@@ -51,6 +53,7 @@ tables:
 
   wafer_history:
     desc: "공정 이력: 웨이퍼가 각 step을 어느 설비·챔버에서 언제 진행했는지. (wafer_id, step_id)당 1행"
+    freshness_column: track_out
     columns:
       wafer_id: {desc: "웨이퍼 ID", probe: search}
       step_id: {desc: "공정 ID", probe: true}
@@ -81,6 +84,7 @@ tables:
 
   fdc_summary:
     desc: "FDC 센서 요약: 웨이퍼 × step × 센서 당 1행 (ETCH_GATE, CVD_ILD, CMP_ILD만 있음). 시각 정보 없음 → 기간 조건은 wafer_history.track_in 조인"
+    freshness_from: wafer_history
     columns:
       wafer_id: {desc: "웨이퍼 ID", probe: search}
       step_id: {desc: "공정 ID", probe: true}
@@ -93,6 +97,7 @@ tables:
 
   sensor_trace:
     desc: "원시 FDC 센서 시계열: 웨이퍼의 공정 중 센서 값(3초 간격 20점). ETCH_GATE·ETCH-02·2026-11-09 이후·RF_REFL_PWR/RF_FWD_PWR만 있음. 요약값은 fdc_summary를 먼저 볼 것"
+    freshness_column: ts
     tier: raw
     scope:
       time_column: ts
@@ -120,6 +125,7 @@ tables:
 
   defect:
     desc: "결함 검사 결과: 결함 1개당 1행 (좌표 포함). 시각 정보 없음 → 기간은 wafer_history 조인"
+    freshness_from: wafer_history
     columns:
       defect_id: {desc: "결함 ID", probe: false}
       wafer_id: {desc: "웨이퍼 ID", probe: search}
@@ -131,6 +137,7 @@ tables:
 
   wafer_yield:
     desc: "EDS 수율: 웨이퍼당 1행"
+    freshness_column: test_time
     columns:
       wafer_id: {desc: "웨이퍼 ID", probe: search}
       test_time: {desc: "EDS 테스트 시각", probe: true, kind: datetime}
@@ -146,6 +153,7 @@ tables:
 
   wafer_bin:
     desc: "웨이퍼별 Bin die 수 (die_count > 0 인 Bin만 행 존재)"
+    freshness_from: wafer_yield
     columns:
       wafer_id: {desc: "웨이퍼 ID", probe: search}
       bin_no: {desc: "Bin 번호", probe: true}
@@ -153,6 +161,7 @@ tables:
 
   equipment_event:
     desc: "설비 이벤트 (PM, 알람, 부품 교체)"
+    freshness_column: event_time
     columns:
       event_id: {desc: "이벤트 ID", probe: false}
       eqp_id: {desc: "설비 ID", probe: true}

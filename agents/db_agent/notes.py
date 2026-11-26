@@ -105,7 +105,23 @@ def sql_facts(sql: str, params: dict | None = None) -> dict:
     return out
 
 
-def build_notes(k: Knowledge, sql: str, rows: int, structured=None, params: dict | None = None) -> list[TraceNote]:
+def freshness_text(k: Knowledge, tables: list[str], db_path=None) -> str:
+    """읽은 테이블의 데이터 반영 시각 — '수율 11-25 19:15까지 · 공정 이력 11-24 11:43까지' (T1).
+    시각 컬럼이 없는 테이블은 기준 테이블로 합친다(같은 기준이면 한 번만)."""
+    if db_path is None:
+        from contracts.config import get_settings
+        db_path = get_settings().fab_db_path
+    parts: dict[str, str] = {}
+    for t in tables:
+        src = k.freshness_source(t)
+        latest = k.latest(db_path, t) if src else None
+        if latest and src[0] not in parts:
+            parts[src[0]] = f"{_short(k.table_desc(src[0]), 10)} {latest[5:]}까지"
+    return " · ".join(parts.values())
+
+
+def build_notes(k: Knowledge, sql: str, rows: int, structured=None, params: dict | None = None,
+                db_path=None) -> list[TraceNote]:
     f = sql_facts(sql, params)
     tables = [t for t in f["tables"] if t in k.schema.get("tables", {})]
     notes: list[TraceNote] = []
@@ -114,6 +130,9 @@ def build_notes(k: Knowledge, sql: str, rows: int, structured=None, params: dict
     if tables:
         labels = " + ".join(_short(k.table_desc(t)) for t in tables)
         notes.append(TraceNote(kind="데이터", text=f"본 데이터: {labels} · 결과 {rows:,}행"))
+        fresh = freshness_text(k, tables, db_path)
+        if fresh:
+            notes.append(TraceNote(kind="시점", text=f"데이터 반영: {fresh}"))
     conds = []
     for col, vals in f["equals"].items():
         shown = ", ".join(vals[:5]) + (f" 외 {len(vals) - 5}개" if len(vals) > 5 else "")

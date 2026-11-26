@@ -91,6 +91,11 @@
   .pl.run .ic::before { content: "●"; color: var(--accent); }
   .pl.ok .ic::before { content: "✓"; color: var(--ok); }
   .pl.bad .ic::before { content: "✗"; color: var(--err); }
+  .core { margin: 2px 0 8px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; font-weight: 600; }
+  .core .lbl, .chk .lbl { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+  .chk { margin: 0 0 8px; padding: 6px 12px; border-left: 3px solid var(--warn); border-radius: 6px; font-size: 13px; }
+  .chk .lbl { color: var(--warn); }
+  .fresh { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
   .pl.cx .ic::before { content: "■"; color: var(--muted); }
   .badge.cancelled { background: var(--muted); }
   .pl .dt { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -209,6 +214,21 @@ function renderBlock(src) {
 function render(text) {
   const parts = esc(text).split(/```/);
   return parts.map((p, i) => i % 2 ? `<pre>${p.replace(/^\w*\n/, "")}</pre>` : renderBlock(p)).join("");
+}
+// 답 머리 (T1): ① 핵심(답의 첫 문단) ② 확인할 점(못 한 것·가정 — 실행 기록에서) ③ 데이터 기준 시점 → 본문
+// 첫 문단이 표·제목·목록·코드로 시작하거나 길면 핵심 상자 없이 그대로 (LLM이 규칙을 안 지켜도 깨지지 않게)
+function answerHtml(data) {
+  const text = String(data.answer || "");
+  const m = text.match(/^\s*([\s\S]*?)\n\s*\n([\s\S]*)$/);
+  const first = (m ? m[1] : text).trim(), rest = m ? m[2] : "";
+  const isCore = first && first.length <= 400 && !/^(\||#|[-*•] |\d+\. |```)/.test(first);
+  let html = isCore ? `<div class="core"><span class="lbl">핵심</span>${render(first)}</div>` : "";
+  const lim = data.limits || [];
+  if (lim.length) html += `<div class="chk"><div class="lbl">⚠ 확인할 점</div>` +
+    lim.map(l => `<div>· ${l.kind === "가정" ? "가정: " : ""}${esc(l.text)}</div>`).join("") + `</div>`;
+  const f = data.freshness;
+  if (f) html += `<div class="fresh">🕒 기준일 ${esc(f.today)}${f.data ? " · 데이터 반영: " + esc(f.data) : ""}</div>`;
+  return html + render(isCore ? rest : text);
 }
 // ---- 차트 (분석 agent가 만든 사양을 그대로 그린다. 외부 라이브러리 없이 SVG) ----
 const SERIES = ["#2f6fdf", "#d1453b", "#1f9d55", "#d08b00"];
@@ -501,7 +521,7 @@ async function send(text) {
     sessionId = data.session_id;
     try { sessionStorage.setItem("fab_session", sessionId); } catch (e) {}
     const refs = (data.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("");
-    wait.innerHTML = prog.doneHtml() + render(data.answer) + notesHtml(data.notes) + suggHtml(data.suggestions) +
+    wait.innerHTML = prog.doneHtml() + answerHtml(data) + notesHtml(data.notes) + suggHtml(data.suggestions) +
       (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
     bindSugg(wait, data.suggestions || []);
     renderFlow(data); showPane("flow");

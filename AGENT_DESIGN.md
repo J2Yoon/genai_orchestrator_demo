@@ -143,6 +143,7 @@ class AgentResponse(BaseModel):
     error: str | None = None
     error_kind: Literal["missing_info", "not_allowed", "system", "cancelled"] | None = None  # cancelled: 1.6 (U7 요청 취소)
     # (AgentRequest 쪽) time_budget_s: float | None — 1.7 (M-7): 호출자가 기다려 줄 남은 초. 지나면 하위 agent도 멈추고 system '[시간 초과]'
+    # trace_notes의 kind에 '시점' — 1.8 (T1): 읽은 데이터의 반영 시각. Main이 답 머리 '🕒 기준 시점' 줄로 모은다
     missing: list[str] = []       # 빠진 항목 (clarification-flow 6.2)
 
 

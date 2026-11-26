@@ -16,7 +16,10 @@ from agents.main_agent import state as st
 from agents.main_agent.agent import get_agent
 from agents.main_agent.memory_repair import is_dangling_error
 from agents.main_agent.memory_repair import repair as repair_memory
+from agents.main_agent.agent import today
 from agents.main_agent.notes import collect as collect_notes
+from agents.main_agent.notes import freshness as answer_freshness
+from agents.main_agent.notes import limits as answer_limits
 from agents.main_agent.suggest import build as build_suggestions
 from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
@@ -179,7 +182,9 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
             for x in steps:
                 x["artifacts"] = []
             artifacts, notes, suggestions = [], [], []
+            limits, fresh = [], None
         else:
+            limits, fresh = answer_limits(steps), answer_freshness(steps, today())  # 답 머리: 확인할 점 · 기준 시점 (T1)
             notes = collect_notes(steps)  # 판단 근거 '어떻게 찾았나' (U0)
             try:
                 suggestions = build_suggestions(message, steps, notes, user)  # 다음 질문 추천 (U3)
@@ -187,7 +192,7 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
                 log_event("main", "suggest_error", trace_id=trace_id, error=f"{type(e).__name__}: {e}")
                 suggestions = []
     return {"trace_id": trace_id, "session_id": session_id, "answer": answer, "steps": steps, "artifacts": artifacts,
-            "notes": notes, "suggestions": suggestions}
+            "notes": notes, "suggestions": suggestions, "limits": limits, "freshness": fresh}
 
 
 app = FastAPI(title="main agent", version=CONTRACT_VERSION)

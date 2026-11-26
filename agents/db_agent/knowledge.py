@@ -77,6 +77,37 @@ class Knowledge:
             "<fab_schema.yaml>\n" + self.schema_text.strip() + "\n</fab_schema.yaml>"
         )
 
+    # ---------- 데이터 반영 시각 (T1) ----------
+    def freshness_source(self, table: str) -> tuple[str, str] | None:
+        """(시각을 볼 테이블, 컬럼). freshness_from이면 그 테이블을 따라간다(한 단계)."""
+        t = self.schema["tables"].get(table) or {}
+        if t.get("freshness_column"):
+            return table, t["freshness_column"]
+        src = t.get("freshness_from")
+        if src and (self.schema["tables"].get(src) or {}).get("freshness_column"):
+            return src, self.schema["tables"][src]["freshness_column"]
+        return None
+
+    def latest(self, db_path: Path, table: str) -> str | None:
+        """그 테이블 데이터의 최신 반영 시각('YYYY-MM-DD HH:MM'). DB 파일이 바뀌면 다시 계산."""
+        src = self.freshness_source(table)
+        if src is None:
+            return None
+        try:
+            key = (str(db_path), db_path.stat().st_mtime, *src)
+        except OSError:
+            return None
+        if key not in _latest_cache:
+            con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+            try:
+                v = con.execute(f'SELECT MAX("{src[1]}") FROM "{src[0]}"').fetchone()[0]
+            except sqlite3.Error:
+                v = None
+            finally:
+                con.close()
+            _latest_cache[key] = str(v)[:16] if v else None
+        return _latest_cache[key]
+
     # ---------- DB 대조 ----------
     def diff_with_db(self, db_path: Path) -> list[str]:
         """yaml과 실제 DB의 테이블·컬럼 차이. 비어 있으면 일치."""
@@ -98,6 +129,7 @@ class Knowledge:
 
 
 _cache: dict[str, tuple[tuple[float, float], Knowledge]] = {}
+_latest_cache: dict[tuple, str | None] = {}  # (db 경로, 수정 시각, 테이블, 컬럼) → 최신 시각
 
 
 def _paths() -> tuple[Path, Path]:

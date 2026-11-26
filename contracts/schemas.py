@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-CONTRACT_VERSION = "1.7.0"  # 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0) / 1.6: cancelled (U7) / 1.7: time_budget_s (M-7)
+CONTRACT_VERSION = "1.8.0"  # 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0) / 1.6: cancelled (U7) / 1.7: time_budget_s (M-7) / 1.8: NoteKind 시점 (T1)
 MAX_DEPTH = 2
 
 AgentName = Literal["main", "analysis", "db", "codegen"]
@@ -43,8 +43,8 @@ class Artifact(BaseModel):
     bytes: int | None = None
 
 
-NoteKind = Literal["전달", "해석", "조건", "데이터", "방법", "출처", "가정", "검증"]
-NOTE_ORDER = ("전달", "해석", "조건", "데이터", "방법", "출처", "가정", "검증")
+NoteKind = Literal["전달", "해석", "조건", "데이터", "시점", "방법", "출처", "가정", "검증"]  # 시점: 1.8 데이터 반영 시각 (T1)
+NOTE_ORDER = ("전달", "해석", "조건", "데이터", "시점", "방법", "출처", "가정", "검증")
 
 
 class TraceNote(BaseModel):

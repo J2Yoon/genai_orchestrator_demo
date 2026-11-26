@@ -108,6 +108,7 @@ plan을 다 이해하지 못해도 아래 6가지는 확인할 수 있다.
 | 요청 취소 | `contracts/cancel.py`, `docs/cancel_plan.md` | 표시 위치를 공유 저장소로. 취소된 결과는 버리고, 대화 기억에 취소됨을 남긴다. 실행 중인 프로세스·쿼리까지 멈추는지 확인 |
 | 끊긴 대화 복구 | `agents/main_agent/memory_repair.py` | 서버가 요청 도중 재시작되는 상황을 테스트로 재현(버그 B38) |
 | 판단 근거 | `agents/*/notes.py` | LLM에게 설명을 시키지 말고 실제 실행 기록에서 코드로 만든다 |
+| 답 머리 (핵심·확인할 점·기준 시점) | `agents/main_agent/notes.py`, `prompts.py`, `web/index.html` `answerHtml`, `docs/answer_header_plan.md` | 핵심 요약만 LLM(프롬프트 규칙), 못 한 것·가정·기준 시점은 실행 기록에서 코드로. 화면은 LLM이 규칙을 안 지켜도 깨지지 않게(첫 문단이 표·긴 글이면 상자 없이). 기준 시점은 "실제로 읽은 테이블"의 최신 시각 — 회사 DB에서는 테이블별 적재 시각 컬럼이나 적재 이력 테이블을 지정해야 한다 |
 | 산출물 저장 | `contracts/store.py`, `docs/data_storage_design.md` | 인터페이스부터 두고 저장 위치 교체는 나중에. 소유자 정보와 읽기 권한을 같이 |
 | 평가 | `eval/` | 평가 문항을 구현에 맞춰 고치지 않는다. 오답은 버그 기록으로 |
 

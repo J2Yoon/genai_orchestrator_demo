@@ -17,6 +17,7 @@ class Step:
     artifacts: list[dict]
     elapsed_ms: int
     notes: list[dict] = field(default_factory=list)  # 하위 agent가 돌려준 판단 근거 (U0)
+    error: dict | None = None  # 실패 원인 {code, http, caused_by} (T4, contracts/errors.py)
 
     def to_dict(self) -> dict:
         return self.__dict__.copy()

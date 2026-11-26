@@ -21,12 +21,13 @@ FRESH = {"kind": "시점", "text": "데이터 반영: EDS 수율 11-25 19:15까�
 def test_failures_become_plain_sentences():
     out = limits([step("codegen", "not_allowed"), step("analysis", "system", "[시스템 오류] [시간 초과] 호출한 쪽의…"),
                   step("db", "blocked", "[중단] 요청 시간 예산(540초)이 거의 다 되었다"), step("db", "system", "x 내부 오류")])
-    texts = [o["text"] for o in out]
-    assert texts[0] == "코드 생성: 부서 권한이 없어 하지 못했습니다"
-    assert texts[1].startswith("분석: 시간 안에 끝나지 않아")
-    assert texts[2].startswith("데이터 조회: 시간 안에")  # 예산 문장도 시간으로
-    assert texts[3] == "데이터 조회: 오류로 끝나지 못했습니다"
+    texts = [o["text"] for o in out]  # 코드 없는 옛 기록은 상태·문구로 코드를 추정 (T4)
+    assert texts[0] == "코드 생성: 부서 권한이 없습니다 (NOT_ALLOWED) — 권한은 시스템 관리자에게 문의하세요"
+    assert texts[1].startswith("분석: 분석 agent가 시간 안에 끝나지 못했습니다 (AGENT_TIMEOUT)")
+    assert texts[2].startswith("데이터 조회: 요청 시간 예산이 거의 다 되어") and "(BUDGET)" in texts[2]
+    assert texts[3].startswith("데이터 조회: DB agent 내부 오류입니다 (INTERNAL)")
     assert all(o["kind"] == "못 함" for o in out)
+    assert [o["retry"] for o in out] == [False, True, True, True]
 
 
 def test_retry_success_is_not_reported():

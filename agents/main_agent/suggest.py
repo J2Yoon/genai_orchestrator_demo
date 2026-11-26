@@ -41,7 +41,10 @@ def _sensor_in(text: str | None) -> str | None:
     return m.group(0) if m else None
 
 
-def build(message: str, steps: list[dict], notes: list[dict], user=None) -> list[dict]:
+_STEP_NAME = {"db": "데이터 조회", "analysis": "분석", "codegen": "코드 생성"}
+
+
+def build(message: str, steps: list[dict], notes: list[dict], user=None, limits: list[dict] | None = None) -> list[dict]:
     out: list[dict] = []
 
     def add(label: str, prompt: str = "", kind: str = "send", needs: str | None = None, artifact: str | None = None):
@@ -55,6 +58,22 @@ def build(message: str, steps: list[dict], notes: list[dict], user=None) -> list
         if artifact:
             item["artifact"] = artifact
         out.append(item)
+
+    # 0) 실패한 단계 → 다시 시도 (앞에서 성공한 결과는 이어받게) / 다시 해도 같은 실패면 할 일을 입력창에 (T4)
+    for lim in limits or []:
+        if lim.get("kind") != "못 함":
+            continue
+        if lim.get("agent") == "main" and lim.get("retry"):  # Main 자신이 실패 (LLM 혼잡 등) → 같은 질문 다시
+            add("같은 질문 다시 보내기", message)
+            continue
+        if lim.get("agent") not in _STEP_NAME:
+            continue
+        name = _STEP_NAME[lim["agent"]]
+        if lim.get("retry"):
+            add(f"{name} 다시 시도", f"{message} — 실패한 {name} 단계부터 다시 해줘. 앞에서 성공한 결과(산출물 ID)는 그대로 이어서 써줘",
+                needs=lim["agent"])
+        elif lim.get("code") == "DB_SCOPE":
+            add("대상·기간 지정해서 다시", f"{message} (설비: , 기간: )", kind="fill")
 
     ok = {s["agent"] for s in steps if s.get("status") == "ok"}
     rec = _analysis(steps)

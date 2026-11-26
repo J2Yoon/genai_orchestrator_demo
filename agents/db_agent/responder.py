@@ -46,7 +46,9 @@ def build_response(state: RequestState, text: str, structured=None) -> AgentResp
     if state.last_ok_df is None:
         last = state.attempts[-1].message if state.attempts else "조회를 실행하지 않았습니다."
         reason = state.stopped or "답이 되는 조회 결과를 만들지 못했습니다."
-        return AgentResponse.fail(f"{reason} 마지막 오류: {last}")
+        last_kind = state.attempts[-1].kind if state.attempts else ""
+        code = {"timeout": "DB_TIMEOUT", "needs_scope": "DB_SCOPE"}.get(last_kind, "DB_ERROR")  # 원인 코드 (T4)
+        return AgentResponse.fail(f"{reason} 마지막 오류: {last}", code=code)
 
     df = state.last_ok_df
     tags = {k: v.strip() for k, v in _TAG.findall(text)}

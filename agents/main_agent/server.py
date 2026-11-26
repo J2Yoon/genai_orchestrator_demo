@@ -29,6 +29,8 @@ from agents.main_agent.session import get_session, save_session
 from agents.main_agent.settings import get_main_settings
 from contracts import cancel, progress, qa_store, results
 from contracts.context import new_trace_id, request_context
+from contracts.errors import classify_exception
+from contracts.errors import describe as describe_error
 from contracts.log_utils import log_event
 from contracts.schemas import CONTRACT_VERSION, UserInfo
 from contracts.tool_hooks import resolve_user
@@ -179,6 +181,7 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
     config = {"configurable": {"thread_id": session_id}, "recursion_limit": cfg.recursion_limit}
 
     answer, status, messages, before = "", "ok", [], 0
+    main_err: tuple[str, int | None] | None = None
     with request_context(trace_id, 0, "main", user), st.turn_state(trace_id, session_id) as s:
         cancel.register_owner(trace_id, getattr(user, "user_id", None))  # 본인만 취소 가능 (U7)
         progress.emit("start", "agent", "Main 작업 시작", message[:60])
@@ -212,10 +215,11 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
         except cancel.RequestCancelled:
             status = "cancelled"
         except GraphRecursionError:
-            status = "recursion_limit"
+            status, main_err = "recursion_limit", ("RECURSION_LIMIT", None)
         except Exception as e:  # noqa: BLE001 - 사용자에게는 문장으로, 스택은 로그로
-            status = "error"
-            log_event("main", "exception", trace_id=trace_id, error=f"{type(e).__name__}: {e}", tb=traceback.format_exc())
+            status, main_err = "error", classify_exception(e)  # Main 자신의 LLM 오류도 같은 코드표로 (T4)
+            log_event("main", "exception", trace_id=trace_id, error=f"{type(e).__name__}: {e}", tb=traceback.format_exc(),
+                      error_code=main_err[0], error_http=main_err[1])
         if cancel.is_cancelled(trace_id):  # 하위 agent·도구에서 멈췄거나 끝난 직후 취소 — 반쯤 된 결과는 버린다
             status = "cancelled"
         steps = [x.to_dict() for x in s.steps]
@@ -252,9 +256,14 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
             limits, fresh = [], None
         else:
             limits, fresh = answer_limits(steps), answer_freshness(steps, today())  # 답 머리: 확인할 점 · 기준 시점 (T1)
+            if main_err:  # Main 자신이 실패 (LLM API 오류 등) — 맨 앞에 원인 (T4)
+                cause, action, retry = describe_error(main_err[0], "main", main_err[1])
+                tag = main_err[0] + (f", HTTP {main_err[1]}" if main_err[1] and f"HTTP {main_err[1]}" not in cause else "")
+                limits.insert(0, {"kind": "못 함", "text": f"Main: {cause} ({tag}) — {action}", "code": main_err[0],
+                                  "retry": retry, "agent": "main"})
             notes = collect_notes(steps)  # 판단 근거 '어떻게 찾았나' (U0)
             try:
-                suggestions = build_suggestions(message, steps, notes, user)  # 다음 질문 추천 (U3)
+                suggestions = build_suggestions(message, steps, notes, user, limits)  # 다음 질문 추천 (U3) + 다시 시도 (T4)
             except Exception as e:  # noqa: BLE001 - 추천이 실패해도 답은 나간다
                 log_event("main", "suggest_error", trace_id=trace_id, error=f"{type(e).__name__}: {e}")
                 suggestions = []

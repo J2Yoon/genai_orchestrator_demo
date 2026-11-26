@@ -26,9 +26,18 @@ def _tool_doc(agent: str) -> str:
     return (_AGENTS_DIR / f"{agent}_agent" / "TOOL_DOC.md").read_text(encoding="utf-8").strip()
 
 
-def _blocked(agent: str, task: str, refs: list[str], message: str) -> str:
-    st.current().steps.append(st.Step(agent, task, refs, "blocked", message, [], 0))
+def _blocked(agent: str, task: str, refs: list[str], message: str, code: str = "BLOCKED") -> str:
+    st.current().steps.append(st.Step(agent, task, refs, "blocked", message, [], 0, error={"code": code}))
     return message
+
+
+def _failed_analysis_this_turn(steps: list) -> bool:
+    """이번 요청 안에서 분석이 실패했고, 그 뒤에 다시 성공하지 않았나 (T4: 뒤 단계 막기)."""
+    failed = False
+    for x in steps:
+        if x.agent == "analysis":
+            failed = x.status not in ("ok", "missing_info")
+    return failed
 
 
 def _call(agent: str, task: str, refs: list[str] | None = None) -> str:
@@ -39,9 +48,15 @@ def _call(agent: str, task: str, refs: list[str] | None = None) -> str:
     # 하위 호출이 쓸 수 있는 시간 = 예산 − 지난 시간 − 최종 답 작성 몫 (B40: 호출 전에만 보면 하위 호출이 예산을 넘겨 웹 제한에 걸림)
     remaining = cfg.request_budget - s.elapsed() - cfg.answer_reserve
     if remaining < cfg.min_subcall:
-        return _blocked(agent, task, refs, f"[중단] 요청 시간 예산({cfg.request_budget}초)이 거의 다 되었다. 더 호출하지 말고 지금까지의 결과로 답하라.")
+        return _blocked(agent, task, refs, f"[중단] 요청 시간 예산({cfg.request_budget}초)이 거의 다 되었다. 더 호출하지 말고 지금까지의 결과로 답하라.",
+                        code="BUDGET")
     if s.subcalls >= cfg.max_subcalls:
-        return _blocked(agent, task, refs, f"[중단] 이번 요청의 하위 agent 호출 상한({cfg.max_subcalls}회)에 도달했다. 더 호출하지 말고 지금까지의 결과로 답하라.")
+        return _blocked(agent, task, refs, f"[중단] 이번 요청의 하위 agent 호출 상한({cfg.max_subcalls}회)에 도달했다. 더 호출하지 말고 지금까지의 결과로 답하라.",
+                        code="CALL_LIMIT")
+    if agent == "codegen" and _failed_analysis_this_turn(s.steps):  # 근거 분석이 실패했는데 코드를 만들지 않는다 (T4)
+        return _blocked(agent, task, refs,
+                        "[차단] 이번 요청에서 앞 단계(분석)가 실패해 코드를 만들지 않았다. 앞 분석 결과로 대신 만들지 말고, "
+                        "지금까지의 결과와 실패 사유로 답하라.", code="BLOCKED")
     missing = [r for r in refs if not artifact_exists(r)]
     if missing:
         return _blocked(agent, task, refs,
@@ -57,7 +72,9 @@ def _call(agent: str, task: str, refs: list[str] | None = None) -> str:
         artifacts.append({"kind": "result", "id": resp.result_id, "summary": "조회 결과"})
     status = "ok" if resp.status == "ok" else (resp.error_kind or "system")
     notes = [{**n.model_dump(), "agent": n.agent or agent} for n in resp.trace_notes]
-    s.steps.append(st.Step(agent, task, refs, status, output, artifacts, round((time.perf_counter() - started) * 1000), notes))
+    error = None if resp.status == "ok" else {"code": resp.error_code, "http": resp.error_http, "caused_by": resp.caused_by}
+    s.steps.append(st.Step(agent, task, refs, status, output, artifacts, round((time.perf_counter() - started) * 1000), notes,
+                           error=error))
     if s.session_id:
         get_session(s.session_id).register(artifacts)
     return output

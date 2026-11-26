@@ -4,6 +4,7 @@
 - 그 뒤에 그 호출이 돌려준 근거(해석·조건·데이터·방법·출처·가정·검증)를 종류 순서대로
 - 같은 문장은 한 번만. 실패한 호출은 '전달'만 남기지 않는다(근거가 아니므로)
 """
+from contracts.errors import describe
 from contracts.progress import AGENT_NAME
 from contracts.schemas import NOTE_ORDER
 
@@ -43,18 +44,34 @@ MAX_LIMITS = 5
 _STEP_NAME = {"db": "데이터 조회", "analysis": "분석", "codegen": "코드 생성"}
 
 
-def _failure_text(step: dict) -> str | None:
-    name = _STEP_NAME.get(step["agent"], step["agent"])
+def _step_code(step: dict) -> tuple[str, int | None, dict | None]:
+    """(코드, HTTP, 하위 원인). 코드가 없는 옛 기록은 상태·문구로 추정."""
+    err = step.get("error") or {}
+    if err.get("code"):
+        return err["code"], err.get("http"), err.get("caused_by")
     status, output = step.get("status"), str(step.get("output", ""))
-    if status in ("ok", "missing_info", "cancelled"):  # 되묻기·취소는 답 자체가 그 안내다
-        return None
     if status == "not_allowed":
-        return f"{name}: 부서 권한이 없어 하지 못했습니다"
-    if "시간 초과" in output or "시간 예산" in output:
-        return f"{name}: 시간 안에 끝나지 않아 중단했습니다 — 기간·대상을 좁히면 됩니다"
-    if status == "blocked":
-        return f"{name}: 이번 요청의 처리 한도에 걸려 하지 못했습니다"
-    return f"{name}: 오류로 끝나지 못했습니다"
+        return "NOT_ALLOWED", None, None
+    if "시간 예산" in output:
+        return "BUDGET", None, None
+    if "시간 초과" in output:
+        return "AGENT_TIMEOUT", None, None
+    return ("BLOCKED" if status == "blocked" else "INTERNAL"), None, None
+
+
+def _failure(step: dict) -> dict | None:
+    """실패한 단계 → {text, code, retry, agent}. 문구: '{단계}[ → 하위 단계]: {원인} ({코드}) — {할 일}' (T4)."""
+    if step.get("status") in ("ok", "missing_info", "cancelled"):  # 되묻기·취소는 답 자체가 그 안내다
+        return None
+    code, http, cause = _step_code(step)
+    where, cause_agent = _STEP_NAME.get(step["agent"], step["agent"]), step["agent"]
+    if cause and cause.get("error_code"):  # 하위 agent 때문에 실패 → 가장 아래 원인을 보인다
+        code, http, cause_agent = cause["error_code"], cause.get("error_http"), cause.get("agent") or cause_agent
+        if cause_agent != step["agent"]:
+            where += f" → {_STEP_NAME.get(cause_agent, cause_agent)}"
+    text, action, retry = describe(code, cause_agent, http)
+    tag = code + (f", HTTP {http}" if http and f"HTTP {http}" not in text else "")
+    return {"text": f"{where}: {text} ({tag}) — {action}", "code": code, "retry": retry, "agent": step["agent"]}
 
 
 def limits(steps: list[dict]) -> list[dict]:
@@ -62,15 +79,15 @@ def limits(steps: list[dict]) -> list[dict]:
     out: list[dict] = []
     seen: set[str] = set()
 
-    def add(kind: str, text: str) -> None:
+    def add(kind: str, text: str, **extra) -> None:
         if text not in seen and len(out) < MAX_LIMITS:
             seen.add(text)
-            out.append({"kind": kind, "text": text})
+            out.append({"kind": kind, "text": text, **extra})
 
     for i, step in enumerate(steps):
-        text = _failure_text(step)
-        if text and not any(s["agent"] == step["agent"] and s.get("status") == "ok" for s in steps[i + 1:]):
-            add("못 함", text)  # 같은 agent를 다시 불러 성공했으면 사용자에게는 결과가 있으므로 뺀다
+        f = _failure(step)
+        if f and not any(s["agent"] == step["agent"] and s.get("status") == "ok" for s in steps[i + 1:]):
+            add("못 함", f.pop("text"), **f)  # 같은 agent를 다시 불러 성공했으면 사용자에게는 결과가 있으므로 뺀다
     for step in steps:
         if step.get("status") == "ok":
             for n in step.get("notes") or []:

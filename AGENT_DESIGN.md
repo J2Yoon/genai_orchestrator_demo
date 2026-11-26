@@ -144,6 +144,9 @@ class AgentResponse(BaseModel):
     error_kind: Literal["missing_info", "not_allowed", "system", "cancelled"] | None = None  # cancelled: 1.6 (U7 요청 취소)
     # (AgentRequest 쪽) time_budget_s: float | None — 1.7 (M-7): 호출자가 기다려 줄 남은 초. 지나면 하위 agent도 멈추고 system '[시간 초과]'
     # trace_notes의 kind에 '시점' — 1.8 (T1): 읽은 데이터의 반영 시각. Main이 답 머리 '🕒 기준 시점' 줄로 모은다
+    error_code: str | None = None   # 1.9 (T4): 실패 원인 코드 — contracts/errors.py 코드표 (AGENT_HTTP·LLM_OVERLOADED·DB_TIMEOUT …)
+    error_http: int | None = None   # 원인이 HTTP 응답이면 상태 코드 (501, 529 …)
+    caused_by: dict | None = None   # 하위 agent 때문에 실패했으면 가장 아래 원인 {agent, error_code, error_http}
     missing: list[str] = []       # 빠진 항목 (clarification-flow 6.2)
 
 

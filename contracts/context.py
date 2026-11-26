@@ -14,6 +14,18 @@ _depth: contextvars.ContextVar[int] = contextvars.ContextVar("depth", default=0)
 _agent: contextvars.ContextVar[str] = contextvars.ContextVar("agent", default="unknown")
 _user: contextvars.ContextVar[UserInfo | None] = contextvars.ContextVar("user", default=None)
 _deadline: contextvars.ContextVar[float | None] = contextvars.ContextVar("deadline", default=None)  # time.monotonic() 기준 (M-7)
+# 이번 요청 안에서 실패한 하위 호출 {agent, error_code, error_http} (T4 caused_by). 리스트를 공유해 도구 스레드에서 덧붙여도 보인다
+_sub_failures: contextvars.ContextVar[list | None] = contextvars.ContextVar("sub_failures", default=None)
+
+
+def record_sub_failure(agent: str, code: str | None, http: int | None, caused_by: dict | None = None) -> None:
+    lst = _sub_failures.get()
+    if lst is not None:
+        lst.append({"agent": agent, "error_code": code, "error_http": http, "caused_by": caused_by})
+
+
+def sub_failures() -> list[dict]:
+    return list(_sub_failures.get() or [])
 
 
 def remaining_time() -> float | None:
@@ -54,7 +66,8 @@ def request_context(trace_id: str, depth: int, agent: str, user: UserInfo | None
     import time
 
     deadline = time.monotonic() + time_budget_s if time_budget_s is not None else None
-    tokens = (_trace_id.set(trace_id), _depth.set(depth), _agent.set(agent), _user.set(user), _deadline.set(deadline))
+    tokens = (_trace_id.set(trace_id), _depth.set(depth), _agent.set(agent), _user.set(user), _deadline.set(deadline),
+              _sub_failures.set([]))
     try:
         yield
     finally:
@@ -63,3 +76,4 @@ def request_context(trace_id: str, depth: int, agent: str, user: UserInfo | None
         _agent.reset(tokens[2])
         _user.reset(tokens[3])
         _deadline.reset(tokens[4])
+        _sub_failures.reset(tokens[5])

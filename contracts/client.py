@@ -9,7 +9,7 @@ import time
 import httpx
 
 from contracts.config import TIMEOUTS, get_settings
-from contracts.context import get_agent, get_depth, get_trace_id, get_user, remaining_time
+from contracts.context import get_agent, get_depth, get_trace_id, get_user, record_sub_failure, remaining_time
 from contracts.log_utils import log_event
 from contracts.schemas import AgentRequest, AgentResponse
 
@@ -46,22 +46,31 @@ def call_agent(
                 resp = AgentResponse.model_validate(r.json())
             break
         except httpx.ConnectError as e:
-            resp = AgentResponse.fail(f"{target} agent에 연결하지 못했습니다 ({e}). 프로세스가 떠 있는지 확인하세요.")
+            resp = AgentResponse.fail(f"{target} agent에 연결하지 못했습니다 ({e}). 프로세스가 떠 있는지 확인하세요.",
+                                      code="AGENT_DOWN")
             if attempt == 1:
                 time.sleep(0.5)
                 continue
         except httpx.TimeoutException:
-            resp = AgentResponse.fail(f"{target} agent 응답 시간 초과({timeout:.0f}s). 범위를 좁혀 다시 요청하세요.")
+            resp = AgentResponse.fail(f"{target} agent 응답 시간 초과({timeout:.0f}s). 범위를 좁혀 다시 요청하세요.",
+                                      code="AGENT_TIMEOUT")
+            break
+        except httpx.HTTPStatusError as e:  # 하위 agent가 HTTP 오류로 답함 (500·501·502·503·504 …) — 상태 코드를 원인으로 (T4)
+            status = e.response.status_code
+            resp = AgentResponse.fail(f"{target} agent HTTP {status} 오류", code="AGENT_HTTP", http=status)
             break
         except httpx.HTTPError as e:
-            resp = AgentResponse.fail(f"{target} agent 호출 실패: {e}")
+            resp = AgentResponse.fail(f"{target} agent 호출 실패: {e}", code="AGENT_DOWN")
             break
         except ValueError as e:  # 계약 위반 응답
-            resp = AgentResponse.fail(f"{target} agent 응답이 계약 형식이 아닙니다: {e}")
+            resp = AgentResponse.fail(f"{target} agent 응답이 계약 형식이 아닙니다: {e}", code="BAD_CONTRACT")
             break
+    if resp.status == "error" and resp.error_kind not in ("missing_info", "cancelled"):
+        record_sub_failure(target, resp.error_code or "INTERNAL", resp.error_http, resp.caused_by)  # 내 실패의 원인 후보 (caused_by)
     log_event(
         get_agent(), "call", trace_id=req.trace_id, depth=req.depth, target=target,
         elapsed_ms=round((time.perf_counter() - started) * 1000), status=resp.status, error_kind=resp.error_kind,
+        error_code=resp.error_code, error_http=resp.error_http,
     )
     return resp
 

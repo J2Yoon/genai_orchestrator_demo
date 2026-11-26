@@ -110,6 +110,7 @@ plan을 다 이해하지 못해도 아래 6가지는 확인할 수 있다.
 | 요청 취소 | `contracts/cancel.py`, `docs/cancel_plan.md` | 표시 위치를 공유 저장소로. 취소된 결과는 버리고, 대화 기억에 취소됨을 남긴다. 실행 중인 프로세스·쿼리까지 멈추는지 확인 |
 | 끊긴 대화 복구 | `agents/main_agent/memory_repair.py` | 서버가 요청 도중 재시작되는 상황을 테스트로 재현(버그 B38) |
 | 판단 근거 | `agents/*/notes.py` | LLM에게 설명을 시키지 말고 실제 실행 기록에서 코드로 만든다 |
+| 중간 단계 실패 (원인 코드) | `contracts/errors.py`, `client.py`, `server.py`, `agents/main_agent/tools.py`·`notes.py`·`suggest.py`, `docs/failure_handling_plan.md` | 실패를 **코드표 한 곳**에서 원인 문구·할 일·다시 시도 여부로 — 하위 agent HTTP 상태(500·501·503…), LLM API(429·529·401·400), DB(시간 초과·범위 부족). 하위 원인을 `caused_by`로 위까지 전달(분석이 DB 때문에 실패하면 DB 원인이 보이게). 감싸인 예외(`__cause__`)까지 봐야 LLM 상태 코드가 나온다. **부분 결과는 전달하고, 근거가 실패한 뒤 단계(코드 생성)는 코드로 막는다**(프롬프트만으로는 앞 결과로 대신 만들 수 있음). 화면 문구에 SQL·경로·키·스택을 넣지 말 것. 회사에 사내 LLM 게이트웨이가 있으면 그 오류 코드도 표에 추가 |
 | 답 머리 (핵심·확인할 점·기준 시점) | `agents/main_agent/notes.py`, `prompts.py`, `web/index.html` `answerHtml`, `docs/answer_header_plan.md` | 핵심 요약만 LLM(프롬프트 규칙), 못 한 것·가정·기준 시점은 실행 기록에서 코드로. 화면은 LLM이 규칙을 안 지켜도 깨지지 않게(첫 문단이 표·긴 글이면 상자 없이). 기준 시점은 "실제로 읽은 테이블"의 최신 시각 — 회사 DB에서는 테이블별 적재 시각 컬럼이나 적재 이력 테이블을 지정해야 한다 |
 | 산출물 저장 | `contracts/store.py`, `docs/data_storage_design.md` | 인터페이스부터 두고 저장 위치 교체는 나중에. 소유자 정보와 읽기 권한을 같이 |
 | 질의응답 기록 | `contracts/qa_store.py`, `docs/qa_store_plan.md` | 매 턴을 DB 한 행으로(질문·답·경로·상태·토큰·답 머리). **턴 시작에 running, 끝에 갱신**, 서버 기동 때 running → lost. 이 DB에 닿는 곳은 모듈 하나. 기록 실패가 답을 막지 않게. 회사 MySQL: `QA_DB_URL`만 바꾸되 **처음 연결 때 표 만들기·덮어쓰기(ON DUPLICATE KEY)·한글/이모지(utf8mb4)·긴 답(MEDIUMTEXT)을 직접 확인** — 데모에서는 MySQL로 돌려 보지 못했다 |

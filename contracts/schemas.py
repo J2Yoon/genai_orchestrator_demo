@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-CONTRACT_VERSION = "1.8.0"  # 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0) / 1.6: cancelled (U7) / 1.7: time_budget_s (M-7) / 1.8: NoteKind 시점 (T1)
+CONTRACT_VERSION = "1.9.0"  # 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0) / 1.6: cancelled (U7) / 1.7: time_budget_s (M-7) / 1.8: NoteKind 시점 (T1) / 1.9: error_code·error_http·caused_by (T4)
 MAX_DEPTH = 2
 
 AgentName = Literal["main", "analysis", "db", "codegen"]
@@ -64,16 +64,23 @@ class AgentResponse(BaseModel):
     error: str | None = None  # 사람이 읽을 수 있는 실패 사유
     error_kind: ErrorKind | None = None
     missing: list[str] = Field(default_factory=list)  # 빠진 항목 (error_kind=missing_info)
+    # 1.9 (T4): 실패 원인 코드 (contracts/errors.py 코드표). error_kind는 처리 갈래용으로 그대로 둔다
+    error_code: str | None = None
+    error_http: int | None = None  # 원인이 HTTP 응답이면 상태 코드 (501, 529 …)
+    caused_by: dict | None = None  # 하위 agent 실패 때문이면 {agent, error_code, error_http}
 
     @classmethod
     def ok(cls, result: str, artifacts: list[Artifact] | None = None, result_id: str | None = None) -> "AgentResponse":
         return cls(status="ok", result=result, artifacts=artifacts or [], result_id=result_id)
 
     @classmethod
-    def fail(cls, error: str, kind: ErrorKind = "system", missing: list[str] | None = None) -> "AgentResponse":
+    def fail(cls, error: str, kind: ErrorKind = "system", missing: list[str] | None = None,
+             code: str | None = None, http: int | None = None) -> "AgentResponse":
         if kind == "missing_info" and not error.startswith("[정보 부족]"):
             error = f"[정보 부족] {error}"
-        return cls(status="error", error=error, error_kind=kind, missing=missing or [])
+        if code is None and kind == "not_allowed":
+            code = "NOT_ALLOWED"
+        return cls(status="error", error=error, error_kind=kind, missing=missing or [], error_code=code, error_http=http)
 
 
 class ProgressEvent(BaseModel):

@@ -242,7 +242,9 @@ function answerHtml(data) {
   if (lim.length) html += `<div class="chk"><div class="lbl">⚠ 확인할 점</div>` +
     lim.map(l => `<div>· ${l.kind === "가정" ? "가정: " : ""}${esc(l.text)}</div>`).join("") + `</div>`;
   const f = data.freshness;
-  if (f) html += `<div class="fresh">🕒 기준일 ${esc(f.today)}${f.data ? " · 데이터 반영: " + esc(f.data) : ""}</div>`;
+  if (f && f.from_memory)  // 하위 agent를 부르지 않고 앞서 조회한 결과로 답함 (T6)
+    html += `<div class="fresh">🕒 앞서 ${esc(f.fetched_at)}에 조회한 결과 기준 (${esc(String(f.age_min))}분 전)${f.data ? " · 데이터 반영: " + esc(f.data) : ""}</div>`;
+  else if (f) html += `<div class="fresh">🕒 기준일 ${esc(f.today)}${f.data ? " · 데이터 반영: " + esc(f.data) : ""}</div>`;
   return html + render(isCore ? rest : text);
 }
 // ---- 차트 (분석 agent가 만든 사양을 그대로 그린다. 외부 라이브러리 없이 SVG) ----

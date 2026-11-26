@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel
 
+from agents.main_agent import memory_answer as mem
 from agents.main_agent import state as st
 from agents.main_agent.agent import get_agent, get_stateless_agent
 from agents.main_agent.memory_repair import is_dangling_error
@@ -177,7 +178,8 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
     qa_mode = cfg.memory == "qa"  # 실험: checkpoint 대신 질의응답 기록으로 대화 잇기 (T3 5-1)
     agent = agent or (get_stateless_agent() if qa_mode else get_agent())
 
-    memo = session.memo(cfg.max_clarify)
+    prior_fetch = session.last_fetch()  # 기억으로 답하면 '언제 조회한 값인지' (T6)
+    memo = session.memo(cfg.max_clarify, cfg.memory_fresh_min, requery=mem.wants_requery(message))
     content = f"[대화 메모]\n{memo}\n\n[사용자]\n{message}" if memo else message
     config = {"configurable": {"thread_id": session_id}, "recursion_limit": cfg.recursion_limit}
 
@@ -232,7 +234,8 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
                 " 지금까지 받은 결과는 호출 흐름과 산출물에서 확인할 수 있습니다." if done else " 잠시 후 다시 시도해 주세요.")
         progress.emit("end", "agent", {"ok": "Main 완료", "cancelled": "Main 취소됨"}.get(status, "Main 처리 중단"), status=status,
                       elapsed_ms=round(s.elapsed() * 1000))
-        session.record_turn(message, steps, cancelled=status == "cancelled")
+        session.record_turn(message, steps, cancelled=status == "cancelled",
+                            freshness=answer_freshness(steps, today()))  # 조회 시각·기준 시점도 함께 (T6)
         save_session(session)
         artifacts, seen = [], set()
         for x in steps:
@@ -257,6 +260,11 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
             limits, fresh = [], None
         else:
             limits, fresh = answer_limits(steps), answer_freshness(steps, today())  # 답 머리: 확인할 점 · 기준 시점 (T1)
+            if mem.is_memory_answer(steps, answer, status):  # 하위 호출 없이 데이터 값을 말함 = 기억 답 (T6)
+                m_fresh, m_warn = mem.annotate(prior_fetch, message, today(), cfg.memory_fresh_min)
+                fresh = m_fresh or fresh
+                if m_warn:
+                    limits.insert(0, m_warn)
             if main_err:  # Main 자신이 실패 (LLM API 오류 등) — 맨 앞에 원인 (T4)
                 cause, action, retry = describe_error(main_err[0], "main", main_err[1])
                 tag = main_err[0] + (f", HTTP {main_err[1]}" if main_err[1] and f"HTTP {main_err[1]}" not in cause else "")

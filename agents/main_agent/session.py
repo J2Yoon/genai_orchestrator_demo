@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import threading
+import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -33,6 +34,8 @@ class TurnRecord:
     user: str
     calls: list[dict]  # [{agent, task, refs, status}]
     cancelled: bool = False  # 사용자가 중단한 턴 (U7) — 이어서 처리하지 않는다
+    at: float | None = None  # 이 턴에서 데이터를 조회한 시각 (T6 — 기억으로 답할 때 '언제 값인지')
+    freshness: dict | None = None  # 이 턴 답의 데이터 기준 시점 (T1 형식)
 
 
 @dataclass
@@ -59,12 +62,13 @@ class Session:
         return alive
 
     # ---------- 턴 ----------
-    def record_turn(self, user: str, steps: list[dict], cancelled: bool = False) -> None:
+    def record_turn(self, user: str, steps: list[dict], cancelled: bool = False, freshness: dict | None = None) -> None:
         turn = len(self.turns)
+        fetched = not cancelled and any(s["status"] == "ok" and s["agent"] in ("db", "analysis") for s in steps)
         self.turns.append(TurnRecord(
             turn, user,
             [{"agent": s["agent"], "task": s["task"], "refs": s["refs"], "status": s["status"]} for s in steps],
-            cancelled,
+            cancelled, time.time() if fetched else None, freshness if fetched else None,
         ))
         if cancelled:  # 취소된 턴의 중간 산출물은 다음 턴이 이어 쓰지 않게 목록에서 뺀다 (U7)
             self.artifacts = {k: v for k, v in self.artifacts.items() if v.turn != turn}
@@ -73,9 +77,21 @@ class Session:
         answered = any(s["status"] == "ok" for s in steps)
         self.clarify_streak = self.clarify_streak + 1 if (asked and not answered) else 0
 
+    def last_fetch(self) -> TurnRecord | None:
+        """데이터를 마지막으로 조회한 턴 (T6)."""
+        return next((t for t in reversed(self.turns) if t.at), None)
+
     # ---------- LLM에 붙일 메모 ----------
-    def memo(self, max_clarify: int) -> str:
+    def memo(self, max_clarify: int, fresh_min: int | None = None, requery: bool = False) -> str:
         lines: list[str] = []
+        lf = self.last_fetch()
+        if lf and fresh_min is not None:  # 기억으로 답해도 되는지 판단할 수 있게 — 앞 조회의 시각 (T6)
+            age = int((time.time() - lf.at) // 60)
+            lines.append(f"직전 데이터 조회: {time.strftime('%H:%M', time.localtime(lf.at))} ({age}분 전). "
+                         f"{fresh_min}분이 지났거나 사용자가 다시·최신 값을 원하거나 조건이 다르면 기억으로 답하지 말고 다시 조회할 것. "
+                         "기억으로 답할 때는 앞서 조회한 결과라고 밝힐 것.")
+        if requery:
+            lines.append("[시스템] 사용자가 새로 조회하기를 원한다 — 기억으로 답하지 말고 하위 agent를 호출할 것.")
         arts = self.valid_artifacts()
         if arts:
             lines.append("이 대화에서 받은 산출물 (ID는 정확히 이대로 쓸 것):")

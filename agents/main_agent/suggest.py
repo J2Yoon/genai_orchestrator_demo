@@ -63,6 +63,9 @@ def build(message: str, steps: list[dict], notes: list[dict], user=None, limits:
     for lim in limits or []:
         if lim.get("kind") != "못 함":
             continue
+        if lim.get("code") == "STALE_MEMORY":  # 오래된 기억으로 답함 → 새로 조회 (T6)
+            add("최신 데이터로 다시 조회", f"{message} — 앞서 조회한 결과 말고 최신 데이터로 다시 조회해줘")
+            continue
         if lim.get("agent") == "main" and lim.get("retry"):  # Main 자신이 실패 (LLM 혼잡 등) → 같은 질문 다시
             add("같은 질문 다시 보내기", message)
             continue

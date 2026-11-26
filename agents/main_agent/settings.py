@@ -13,6 +13,7 @@ class MainSettings:
     min_subcall: int = 20  # 남은 시간이 이보다 짧으면 하위 호출을 하지 않는다(초)
     memory: str = "checkpoint"  # 대화 잇기: checkpoint(LangGraph) | qa(질의응답 기록에서 최근 턴) — T3 실험
     qa_turns: int = 6  # qa 모드에서 넣을 최근 턴 수
+    memory_fresh_min: int = 30  # 앞 조회가 이보다 오래면 기억으로 답하지 말고 다시 조회 (T6)
     db_passthrough: bool = True  # DB agent에 사용자 질문 원문을 그대로 (T5 Part 2). 끄려면 MAIN_DB_PASSTHROUGH=0
 
 
@@ -26,5 +27,6 @@ def get_main_settings() -> MainSettings:
         min_subcall=int(os.getenv("MAIN_MIN_SUBCALL", 20)),
         memory=os.getenv("MAIN_MEMORY", "checkpoint").strip().lower(),
         qa_turns=int(os.getenv("MAIN_QA_TURNS", 6)),
+        memory_fresh_min=int(os.getenv("MAIN_MEMORY_FRESH_MIN", 30)),
         db_passthrough=os.getenv("MAIN_DB_PASSTHROUGH", "1").strip().lower() in ("1", "true", "yes", "on"),
     )

@@ -1,0 +1,37 @@
+{
+  "label": "r0_check",
+  "repeat": 1,
+  "metrics": {
+    "accuracy_pct": 100.0,
+    "exec_success_pct": 100.0,
+    "correct_refusal_pct": null,
+    "avg_retries": 0,
+    "latency_p50_s": 7.74,
+    "latency_p95_s": 7.74,
+    "avg_llm_calls": 3,
+    "avg_input_tokens": 25516,
+    "avg_output_tokens": 252,
+    "consistency_pct": null
+  },
+  "by_level": {
+    "easy": "1/1",
+    "medium": "0/0",
+    "hard": "0/0",
+    "reject": "0/0"
+  },
+  "rows": [
+    {
+      "id": "E01",
+      "level": "easy",
+      "rep": 0,
+      "trace_id": "ev-20261126_091803-E01-0",
+      "verdict": "correct",
+      "reason": "일치",
+      "seconds": 7.74,
+      "attempts": 0,
+      "llm_calls": 3,
+      "input_tokens": 25516,
+      "output_tokens": 252
+    }
+  ]
+}

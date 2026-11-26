@@ -15,6 +15,7 @@ import os
 import threading
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -177,7 +178,6 @@ def list_users() -> list[dict]:
 
 # ---------------- 감사 로그 ----------------
 _SECRET_KEY = ("key", "token", "password", "secret")
-_audit_lock = threading.Lock()
 
 
 def _mask(args: Any) -> Any:
@@ -190,23 +190,41 @@ def _mask(args: Any) -> Any:
     return args
 
 
-def audit(event: dict) -> None:
-    """shared/logs/tool_audit.jsonl에 한 줄. 인자는 비밀 가리고 길이 자름. 로그 실패가 도구 실행을 막지는 않는다."""
+def audit_target() -> Path:
+    """감사 로그 위치. 폴더면 날짜별 파일(<폴더>/<YYYY-MM-DD>.jsonl, R0), .jsonl로 끝나면 그 파일 하나(테스트·옛 설정 호환).
+    환경변수 TOOL_AUDIT_PATH가 설정 파일보다 우선."""
     s = load_settings().get("logging", {})
-    limit = int(s.get("max_arg_chars", 300))
-    path = Path(os.environ.get("TOOL_AUDIT_PATH") or s.get("path", "shared/logs/tool_audit.jsonl"))  # 환경변수 우선(테스트)
-    if not path.is_absolute():
-        path = ROOT / path
+    path = Path(os.environ.get("TOOL_AUDIT_PATH") or s.get("path", "shared/logs/tool_audit"))
+    return path if path.is_absolute() else ROOT / path
+
+
+def audit(event: dict) -> None:
+    """감사 로그 한 줄. 인자는 비밀 가리고 길이 자름. 로그 실패가 도구 실행을 막지는 않는다.
+    날짜별 파일이라 수집기가 하루치씩 옮기고, 보관 기간(AUDIT_RETENTION_DAYS, 기본 90일)이 지난 파일은 자동 정리된다."""
+    from contracts.log_utils import AUDIT_NAME, append_line
+
+    limit = int(load_settings().get("logging", {}).get("max_arg_chars", 300))
     if "args" in event:
         text = args_text(_mask(event["args"]))
         event["args"] = text if len(text) <= limit else text[:limit] + f"…(+{len(text) - limit}자)"
     line = json.dumps({"ts": round(time.time(), 3), **event}, ensure_ascii=False, default=str)
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with _audit_lock, path.open("a", encoding="utf-8") as f:
-            f.write(line + "\n")
-    except OSError:
-        pass
+    target = audit_target()
+    if target.suffix == ".jsonl":
+        append_line(target, line)
+    else:
+        append_line(target / f"{datetime.now().date().isoformat()}.jsonl", line, name=AUDIT_NAME)
+
+
+def read_audit(**filters) -> list[dict]:
+    """감사 로그 읽기 (날짜별 파일 + 옛 단일 파일 shared/logs/tool_audit.jsonl). filters: since, event, trace_id."""
+    from contracts.log_utils import read_events
+
+    target = audit_target()
+    if target.suffix == ".jsonl":
+        if not target.exists():
+            return []
+        return list(read_events(target.stem, base=target.parent, **filters))
+    return list(read_events(target.name, base=target.parent, **filters))
 
 
 def guarded_run(agent: str, tool: str, args: Any, run):

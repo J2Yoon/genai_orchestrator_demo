@@ -47,9 +47,8 @@ def db(monkeypatch):
 
 
 def _summary(trace_id):
-    path = get_settings().shared_dir / "logs" / "analysis.jsonl"
-    rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()]
-    return [r for r in rows if r.get("trace_id") == trace_id and r["event"] == "summary"][-1]
+    from contracts.log_utils import read_events
+    return list(read_events("analysis", event="summary", trace_id=trace_id))[-1]
 
 
 def test_prompt():

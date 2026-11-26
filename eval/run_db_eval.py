@@ -10,7 +10,7 @@
 
 지표 (원본 performance-plan 작업 0):
   결과 정확도 / 실행 성공률 / 올바른 거부율 / 평균 재시도 / 응답 시간 p50·p95 / 요청당 LLM 호출·토큰 / 일관성
-  재시도·LLM 호출·토큰은 DB agent가 shared/logs/db.jsonl에 남기는 "summary" 이벤트에서 읽는다(없으면 비움).
+  재시도·LLM 호출·토큰은 DB agent가 shared/logs/db/<날짜>.jsonl에 남기는 "summary" 이벤트에서 읽는다(없으면 비움).
 """
 import argparse
 import json
@@ -24,6 +24,7 @@ import httpx
 import pandas as pd
 import yaml
 
+from contracts.log_utils import read_summaries as read_summaries_from_logs
 from contracts.config import TIMEOUTS, get_settings
 from contracts.schemas import AgentRequest, AgentResponse
 from eval.compare import extract_frame, match
@@ -57,18 +58,8 @@ def invoke(question: str, trace_id: str) -> tuple[AgentResponse, float]:
 
 
 def read_summaries() -> dict[str, dict]:
-    """trace_id → DB agent의 summary 로그 (attempts, llm_calls, input_tokens, output_tokens)."""
-    path = get_settings().shared_dir / "logs" / "db.jsonl"
-    out: dict[str, dict] = {}
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if rec.get("event") == "summary" and "trace_id" in rec:
-                out[rec["trace_id"]] = rec
-    return out
+    """trace_id → db agent의 summary 로그 (날짜별 로그 파일, R0)."""
+    return read_summaries_from_logs("db")
 
 
 def grade(item: dict, resp: AgentResponse) -> tuple[str, str]:

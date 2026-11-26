@@ -16,6 +16,7 @@ from pathlib import Path
 import httpx
 import yaml
 
+from contracts.log_utils import read_summaries as read_summaries_from_logs
 from contracts.config import TIMEOUTS, get_settings
 from contracts.schemas import AgentRequest, AgentResponse
 from eval.analysis_grade import grade, load_record, summarize
@@ -42,17 +43,8 @@ def invoke(task: str, trace_id: str) -> tuple[AgentResponse, float]:
 
 
 def read_summaries() -> dict[str, dict]:
-    path = get_settings().shared_dir / "logs" / "analysis.jsonl"
-    out: dict[str, dict] = {}
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if rec.get("event") == "summary" and "trace_id" in rec:
-                out[rec["trace_id"]] = rec
-    return out
+    """trace_id → analysis agent의 summary 로그 (날짜별 로그 파일, R0)."""
+    return read_summaries_from_logs("analysis")
 
 
 def main() -> None:

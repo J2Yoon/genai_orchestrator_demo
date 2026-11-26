@@ -1,6 +1,7 @@
 {
   "logging": {
-    "path": "shared/logs/tool_audit.jsonl",
+    "path": "shared/logs/tool_audit",
+    "_path_comment": "폴더면 날짜별 파일(<폴더>/<YYYY-MM-DD>.jsonl), .jsonl로 끝나면 파일 하나. 보관 기간은 환경변수 AUDIT_RETENTION_DAYS(기본 90일)",
     "max_arg_chars": 300
   },
   "permissions": {

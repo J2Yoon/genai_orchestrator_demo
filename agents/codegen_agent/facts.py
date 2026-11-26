@@ -64,14 +64,16 @@ class Facts:
 
 
 # ---------------- DB 호출 ----------------
-def ask_db(task: str) -> AgentResponse:
+def ask_db(task: str, purpose: str = "") -> AgentResponse:
+    """purpose: 화면 진행 표시에 쓸 짧은 설명 (예: '설비 목록 확인'). 지시문 원문은 내부용이라 보이지 않는다 (U2)."""
     s = st.current()
     cfg = get_codegen_settings()
     if s.db_calls >= cfg.db_call_limit:
         raise FactsError("system", f"DB 호출 상한({cfg.db_call_limit}회)을 넘었습니다.")
     s.db_calls += 1
     s.db_tasks.append(task)
-    ran, out = guarded_run("codegen", "db_call", {"task": task}, lambda: call_agent("db", task))  # 권한 확인 + 감사 로그
+    args = {"task": task, **({"purpose": purpose} if purpose else {})}
+    ran, out = guarded_run("codegen", "db_call", args, lambda: call_agent("db", task))  # 권한 확인 + 감사 로그
     if not ran:
         raise FactsError("not_allowed", f"[권한 없음] {out}")
     return out
@@ -100,7 +102,8 @@ def _col(df: pd.DataFrame, *names: str) -> str | None:
 # ---------------- 설비 ----------------
 def equipment(eqp_id: str, chamber: str | None) -> tuple[str, str, str, list[str]]:
     """(chamber, step_id, eqp_type, 그 설비의 챔버 전부). 설비·챔버가 없으면 후보와 함께 missing_info."""
-    df = frame(ask_db("equipment 테이블에서 모든 설비의 eqp_id, chamber, eqp_type, step_id 목록 조회 (전체 기간 무관, 마스터 데이터)"))
+    df = frame(ask_db("equipment 테이블에서 모든 설비의 eqp_id, chamber, eqp_type, step_id 목록 조회 (전체 기간 무관, 마스터 데이터)",
+                      purpose="설비 목록 확인"))
     e, c, t, p = (_col(df, "eqp_id"), _col(df, "chamber"), _col(df, "eqp_type"), _col(df, "step_id"))
     if not all((e, c, t, p)):
         raise FactsError("system", f"설비 목록 형식이 예상과 다릅니다: {list(df.columns)}")
@@ -120,7 +123,8 @@ def equipment(eqp_id: str, chamber: str | None) -> tuple[str, str, str, list[str
 
 # ---------------- 센서 ----------------
 def sensor_meta(step_id: str, eqp_type: str) -> list[SensorMeta]:
-    df = frame(ask_db(f"공정 {step_id}의 센서 메타와 레시피 스펙 조회: sensor_id, unit, target, lsl, usl (템플릿 sensor_meta)"))
+    df = frame(ask_db(f"공정 {step_id}의 센서 메타와 레시피 스펙 조회: sensor_id, unit, target, lsl, usl (템플릿 sensor_meta)",
+                      purpose=f"{step_id} 센서·레시피 스펙 확인"))
     sid, unit, tgt, lsl, usl = (_col(df, "sensor_id"), _col(df, "unit"), _col(df, "target"), _col(df, "lsl"), _col(df, "usl"))
     if not all((sid, unit, tgt, lsl, usl)):
         raise FactsError("system", f"센서 메타 형식이 예상과 다릅니다: {list(df.columns)}")
@@ -182,7 +186,8 @@ def replay_data(f: Facts) -> tuple[pd.DataFrame, pd.DataFrame] | None:
     try:
         df = frame(ask_db(
             f"설비 {f.eqp_id} 챔버 {f.chamber} 공정 {f.step_id} 웨이퍼별 FDC 센서 {s}의 mean_val, max_val, std_val와 "
-            f"track_in, 제품(product_id), 수율(yield_pct) 조회. 전체 기간, track_in 오름차순, 웨이퍼 1행"))
+            f"track_in, 제품(product_id), 수율(yield_pct) 조회. 전체 기간, track_in 오름차순, 웨이퍼 1행",
+            purpose=f"재생 검증용 과거 센서 데이터 가져오기 ({f.eqp_id} {f.chamber} {s})"))
     except FactsError:
         return None
     need = {c: _col(df, c) for c in ("wafer_id", "mean_val", "max_val", "std_val", "track_in", "product_id", "yield_pct")}

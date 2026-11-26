@@ -68,6 +68,34 @@ def thinking(agent: str, messages: list) -> None:
     emit("info", "think", after if getattr(last, "type", "") == "tool" else first)
 
 
+_SNAKE = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")  # 내부 컬럼·테이블 이름 (wafer_id, track_in …)
+_LOWER_WORD = re.compile(r"(?<![A-Za-z0-9_-])[a-z][a-z0-9_]*(?![A-Za-z0-9_-])")  # 소문자 영단어 (equipment, chamber …) — ID는 대문자
+_PAREN_IDS = re.compile(r"\([^()]*\b[a-z][a-z0-9]*_[a-z0-9_]+[^()]*\)")  # 컬럼 이름이 든 괄호 덧붙임
+
+
+def plain_task(task: str, limit: int = 48) -> str:
+    """하위 agent에 보낸 지시문을 화면용으로 짧게 (U2). 내부 컬럼·테이블 이름 나열은 빼고, 날짜·설비·센서 ID는 둔다.
+    예: '2026-11-09 ~ 2026-11-22 기간에 투입된 웨이퍼별로 다음 컬럼을 조회: wafer_id, lot_id, …'
+        → '2026-11-09 ~ 2026-11-22 기간에 투입된 웨이퍼별로'"""
+    t = " ".join(str(task or "").split())
+    head, sep, tail = t.partition(":")
+    if sep and len(_SNAKE.findall(tail)) >= 2:  # '…조회: a_b, c_d, …' 같은 컬럼 나열은 통째로 뺀다
+        t = head
+    t = _PAREN_IDS.sub("", t)
+    t = _SNAKE.sub("", t)
+    t = _LOWER_WORD.sub("", t)
+    t = re.sub(r"(\s*,\s*)+(?=[\s,]*[가-힣A-Z0-9])", ", ", t)   # 빈 자리만 남은 쉼표 정리
+    t = re.sub(r"(^|\s)[,\s]+", r"\1", t)                      # 단어 앞에 남은 쉼표
+    t = re.sub(r",\s*(?=[가-힣]+\s*(목록|조회|$))", " ", t)      # '설비의 , 목록' → '설비의 목록'
+    t = re.sub(r"\(\s*[,\s]*\)", "", t)
+    t = re.sub(r"^\s*테이블에서\s*", "", t)  # 영문 테이블 이름이 빠지고 남은 말머리
+    t = re.sub(r"\s{2,}", " ", t).strip(" ,.:·-")
+    for w in ("다음 컬럼을 조회", "다음 컬럼", "컬럼을 조회", "조회", "테이블에서"):
+        if t.endswith(w):
+            t = t[: -len(w)].rstrip(" ,.:")
+    return (t[:limit] + "…") if len(t) > limit else t
+
+
 def _detail(agent: str, tool: str, args: Any) -> str:
     """화면에 붙일 짧은 설명 — 내부 내용(SQL·코드) 없이."""
     a = args if isinstance(args, dict) else {}
@@ -79,11 +107,13 @@ def _detail(agent: str, tool: str, args: Any) -> str:
     if tool == "probe_values":
         return ".".join(str(a[k]) for k in ("table", "column") if a.get(k))
     if tool == "run_template":
-        return str(a.get("name", a.get("template", "")))
+        return ""  # 템플릿 이름(sensor_meta 등)은 내부 이름이라 보이지 않는다 (U2)
     if tool == "search_docs":
         return str(a.get("query", ""))[:40]
+    if tool == "db_call" and a.get("purpose"):
+        return str(a["purpose"])  # 코드 생성의 정해진 조회는 고정 문구 (U2)
     if tool.startswith("call_") or tool == "db_call":
-        return str(a.get("task", ""))[:60]
+        return plain_task(a.get("task", ""))
     if tool in ("build", "test", "replay") and a.get("step") == "configure":
         return "빌드 준비"
     return ""

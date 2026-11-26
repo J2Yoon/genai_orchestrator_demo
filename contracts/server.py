@@ -38,7 +38,7 @@ def make_app(agent: str, handler: Handler) -> FastAPI:
         dept = req.user.dept if req.user else None
         with request_context(req.trace_id, req.depth, agent, req.user), track_denials() as denied:
             name = progress.AGENT_NAME.get(agent, agent)
-            progress.emit("start", "agent", f"{name} 작업 시작", req.task[:60])
+            progress.emit("start", "agent", f"{name} 작업 시작", progress.plain_task(req.task))
             if agent_blocked(dept, agent):  # 이 부서는 이 agent를 아예 못 쓴다 → LLM 부르기 전에 거절
                 audit({"agent": agent, "tool": "*", "trace_id": req.trace_id, "user_id": getattr(req.user, "user_id", None),
                        "dept": dept, "decision": "deny", "rule": "dept:agent-blocked", "reason": "요청 입구에서 거절"})

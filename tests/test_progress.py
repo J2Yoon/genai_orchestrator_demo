@@ -4,6 +4,8 @@ import os
 import time
 from types import SimpleNamespace
 
+import pytest
+
 from contracts import progress as pg
 from contracts import tool_hooks as th
 from contracts.context import request_context
@@ -154,6 +156,31 @@ def test_main_uses_client_trace_id():
     labels = [e["label"] for e in pg.read("tr-cccccccccc")]
     assert labels[0] == "Main 작업 시작" and labels[-1] == "Main 완료"
     assert ms.handle_chat("안녕", agent=FakeAgent(), trace_id="tr-cccccccccc")["trace_id"] != "tr-cccccccccc"  # 재사용 거절
+
+
+@pytest.mark.parametrize("task,expected", [
+    ("2026-11-09 ~ 2026-11-22 기간에 투입된 웨이퍼별로 다음 컬럼을 조회: wafer_id, lot_id, product_id, yield_pct",
+     "2026-11-09 ~ 2026-11-22 기간에 투입된 웨이퍼별로"),
+    ("equipment 테이블에서 모든 설비의 eqp_id, chamber, eqp_type, step_id 목록 조회 (전체 기간 무관, 마스터 데이터)",
+     "모든 설비의 목록 조회 (전체 기간 무관, 마스터 데이터)"),
+    ("LT1120-02 Lot의 수율 조회", "LT1120-02 Lot의 수율"),
+    ("2026-11-16 ~ 2026-11-22 기간 수율이 하락한 원인 분석", "2026-11-16 ~ 2026-11-22 기간 수율이 하락한 원인 분석"),
+])
+def test_plain_task_hides_internal_names(task, expected):  # U2
+    assert pg.plain_task(task) == expected
+
+
+def test_plain_task_keeps_ids_and_truncates():
+    t = pg.plain_task("설비 ETCH-02 챔버 CH-B 공정 ETCH_GATE 웨이퍼별 FDC 센서 RF_REFL_PWR의 mean_val, max_val와 track_in 조회")
+    assert "ETCH-02" in t and "CH-B" in t and "ETCH_GATE" in t and "mean_val" not in t and len(t) <= 49
+
+
+def test_codegen_db_call_uses_fixed_purpose():
+    with request_context("tr-pg9", 1, "codegen"):
+        th.guarded_run("codegen", "db_call", {"task": "equipment 테이블에서 eqp_id, chamber 목록", "purpose": "설비 목록 확인"},
+                       lambda: AgentResponse.ok("x"))
+    start = pg.read("tr-pg9")[0]
+    assert (start["label"], start["detail"]) == ("설비·센서 정보 조회 중", "설비 목록 확인")
 
 
 def test_old_files_pruned():

@@ -370,6 +370,15 @@ def trace_detail(trace_id: str, user_id: str | None = None) -> dict:
     return out
 
 
+@app.get("/api/trace/{trace_id}/flow")
+def trace_flow(trace_id: str, user_id: str | None = None) -> dict:
+    """흐름도 재생용 진행 이벤트 전부 (docs/agent_flow_plan.md). 추적 보기와 같은 권한(관리자)."""
+    if progress.path_for(trace_id) is None:
+        raise HTTPException(400, "잘못된 ID")
+    _trace_viewer(user_id, trace_id + ":flow")
+    return {"trace_id": trace_id, "events": progress.read_flow(trace_id)}
+
+
 def main() -> None:
     uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
 

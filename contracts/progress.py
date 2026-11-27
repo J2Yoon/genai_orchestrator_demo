@@ -17,6 +17,7 @@ from contracts.config import get_settings
 _TRACE = re.compile(r"^[A-Za-z0-9_-]{4,80}$")
 _lock = threading.Lock()
 KEEP_SECONDS = 24 * 3600
+FLOW_KEEP_DAYS_DEFAULT = 14  # 흐름도 재생용 보관 (docs/agent_flow_plan.md) — 24시간 지난 진행 기록을 flow/로 옮겨 둔다
 
 AGENT_NAME = {"main": "Main", "db": "DB agent", "analysis": "분석 agent", "codegen": "코드 생성 agent"}
 
@@ -145,14 +146,44 @@ def path_for(trace_id: str) -> Path | None:
     return progress_dir() / f"{trace_id}.jsonl" if trace_id and _TRACE.match(trace_id) else None
 
 
+def flow_dir() -> Path:
+    return get_settings().shared_dir / "flow"
+
+
+def flow_keep_seconds() -> float:
+    import os
+
+    try:
+        return max(0.0, float(os.getenv("FLOW_KEEP_DAYS", FLOW_KEEP_DAYS_DEFAULT))) * 86400
+    except ValueError:
+        return FLOW_KEEP_DAYS_DEFAULT * 86400
+
+
 def _prune(d: Path) -> None:
-    cutoff = time.time() - KEEP_SECONDS
+    """24시간 지난 진행 기록: 이벤트(jsonl)는 흐름도 재생용으로 flow/에 옮기고, 소유·취소 표시는 지운다.
+    flow/는 FLOW_KEEP_DAYS(기본 14일)가 지나면 지운다."""
+    now = time.time()
+    cutoff = now - KEEP_SECONDS
+    keep = flow_keep_seconds()
+    fd = flow_dir()
     for p in [*d.glob("*.jsonl"), *d.glob("*.owner"), *d.glob("*.cancel")]:  # 취소 표시도 같은 주기 (U7)
         try:
-            if p.stat().st_mtime < cutoff:
+            if p.stat().st_mtime >= cutoff:
+                continue
+            if p.suffix == ".jsonl" and keep > KEEP_SECONDS:
+                fd.mkdir(parents=True, exist_ok=True)
+                p.replace(fd / p.name)
+            else:
                 p.unlink()
         except OSError:
             pass
+    if fd.exists():
+        for p in fd.glob("*.jsonl"):
+            try:
+                if p.stat().st_mtime < now - keep:
+                    p.unlink()
+            except OSError:
+                pass
 
 
 def emit(kind: str, step: str, label: str, detail: str = "", status: str = "", elapsed_ms: int | None = None,
@@ -234,9 +265,22 @@ def tool_end(agent: str, tool: str, status: str, elapsed_ms: int) -> None:
     emit("end", tool, tool_label(agent, tool), status=status, elapsed_ms=elapsed_ms)
 
 
+def read_flow(trace_id: str) -> list[dict]:
+    """흐름도(추적 보기)용: 진행 중·24시간 안이면 progress/, 지났으면 flow/ 보관본에서 전부 읽는다."""
+    p = path_for(trace_id)
+    if p is None:
+        return []
+    if not p.exists():
+        p = flow_dir() / p.name
+    return _read_path(p, 0)
+
+
 def read(trace_id: str, after: int = 0) -> list[dict]:
     """after번째 줄 이후의 이벤트. 없는 trace면 []. 쓰는 중인 마지막 줄이 깨졌으면 건너뛴다(다음 조회에서 읽힘)."""
-    p = path_for(trace_id)
+    return _read_path(path_for(trace_id), after)
+
+
+def _read_path(p: Path | None, after: int) -> list[dict]:
     if p is None or not p.exists():
         return []
     out = []

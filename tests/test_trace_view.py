@@ -88,6 +88,10 @@ def test_web_access(tmp_shared, monkeypatch):
         assert c.get("/api/trace/tr-00000000tw", params={"user_id": uid}).status_code == 403, uid
     assert c.get("/api/traces").status_code == 403  # 사용자를 안 보내면 기본 사용자로 넘어가지 않는다
     assert c.get("/api/trace/tr-nope", params={"user_id": "admin01"}).status_code == 404
+    # 흐름도 이벤트 (agent_flow_plan): 같은 권한, 기록이 없으면 빈 목록
+    assert c.get("/api/trace/tr-00000000tw/flow", params={"user_id": "admin01"}).json()["events"] == []
+    assert c.get("/api/trace/tr-00000000tw/flow", params={"user_id": "proc01"}).status_code == 403
+    assert c.get("/api/trace/bad id/flow", params={"user_id": "admin01"}).status_code == 400
     monkeypatch.setenv("TRACE_VIEW_USERS", "hr01")  # 설정으로 추가 허용
     assert c.get("/api/traces", params={"user_id": "hr01"}).status_code == 200
     assert c.get("/api/traces", params={"user_id": "admin01"}).status_code == 200

@@ -213,3 +213,35 @@ def test_old_files_pruned():
     with request_context("tr-pg7", 0, "main"):
         pg.emit("info", "x", "y")
     assert not old.exists()
+    assert (pg.flow_dir() / "tr-old0.jsonl").exists()  # 흐름도 재생용으로 옮겨 둔다 (agent_flow_plan)
+
+
+def test_flow_archive_read_and_expiry(monkeypatch):
+    old = pg.progress_dir() / "tr-flow1.jsonl"
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_text(json.dumps({"agent": "main", "kind": "start", "step": "agent"}) + "\n", encoding="utf-8")
+    t = time.time() - pg.KEEP_SECONDS - 60
+    os.utime(old, (t, t))
+    with request_context("tr-pg11", 0, "main"):
+        pg.emit("info", "x", "y")
+    assert pg.read("tr-flow1") == []  # 진행 조회에서는 사라지고
+    assert pg.read_flow("tr-flow1")[0]["step"] == "agent"  # 흐름도에서는 읽힌다
+    assert pg.read_flow("tr-pg11")[0]["label"] == "y"  # 진행 중인 것도 읽힌다
+    arch = pg.flow_dir() / "tr-flow1.jsonl"
+    t = time.time() - 15 * 86400
+    os.utime(arch, (t, t))
+    with request_context("tr-pg12", 0, "main"):
+        pg.emit("info", "x", "y")
+    assert not arch.exists()  # 기본 14일 지나면 지운다
+
+
+def test_flow_keep_zero_deletes(monkeypatch):
+    monkeypatch.setenv("FLOW_KEEP_DAYS", "0")
+    old = pg.progress_dir() / "tr-flow2.jsonl"
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_text("{}\n", encoding="utf-8")
+    t = time.time() - pg.KEEP_SECONDS - 60
+    os.utime(old, (t, t))
+    with request_context("tr-pg13", 0, "main"):
+        pg.emit("info", "x", "y")
+    assert not old.exists() and not (pg.flow_dir() / "tr-flow2.jsonl").exists()

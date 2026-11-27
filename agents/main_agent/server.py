@@ -235,7 +235,8 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
         progress.emit("end", "agent", {"ok": "Main 완료", "cancelled": "Main 취소됨"}.get(status, "Main 처리 중단"), status=status,
                       elapsed_ms=round(s.elapsed() * 1000))
         session.record_turn(message, steps, cancelled=status == "cancelled",
-                            freshness=answer_freshness(steps, today()))  # 조회 시각·기준 시점도 함께 (T6)
+                            freshness=answer_freshness(steps, today()),  # 조회 시각·기준 시점도 함께 (T6)
+                            asked=status == "ok" and "?" in answer[-300:])  # Main이 직접 되물음 → 다음 답과 합침 (C 방식)
         save_session(session)
         artifacts, seen = [], set()
         for x in steps:

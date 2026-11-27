@@ -17,8 +17,22 @@ def _has(text: str, item) -> bool:
     return str(item) in text
 
 
+INTERP_HEAD = "[Main 해석]"
+
+
+def _interp(task: str) -> str:
+    """DB 지시문이 세 칸 형식(T5 C 방식)이면 Main이 쓴 [Main 해석] 칸만. 원문 칸의 지칭어는 사용자가 친 글이라 Main의 잘잘못이 아니다.
+    칸이 없는 옛 형식이면 전체 (docs/relay_c_plan.md 5-1)."""
+    task = task or ""
+    if INTERP_HEAD not in task:
+        return task
+    rest = task.split(INTERP_HEAD, 1)[1]
+    return rest.split("\n[", 1)[0].strip()
+
+
 def _tasks_to(steps: list[dict], agent: str) -> str:
-    return "\n".join(s.get("task", "") for s in steps if s.get("agent") == agent)
+    """그 agent로 간 지시문 — 자기완결성(지칭어를 풀었나) 채점용. DB는 Main 해석 칸만 본다."""
+    return "\n".join(_interp(s.get("task", "")) for s in steps if s.get("agent") == agent)
 
 
 def grade_turn(turn: dict, resp: dict, known_analysis_ids: set[str], known_numbers: set[float] | None = None) -> dict:

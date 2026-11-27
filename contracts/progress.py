@@ -78,8 +78,8 @@ def plain_task(task: str, limit: int = 48) -> str:
     예: '2026-11-09 ~ 2026-11-22 기간에 투입된 웨이퍼별로 다음 컬럼을 조회: wafer_id, lot_id, …'
         → '2026-11-09 ~ 2026-11-22 기간에 투입된 웨이퍼별로'"""
     t = str(task or "")
-    if "[사용자 질문" in t:  # DB에 원문을 그대로 보낸 형식 (T5) — 화면에는 원문만
-        t = t.split("[맥락 보충", 1)[0].split("]", 1)[-1]
+    if "[Main 해석]" in t:  # DB에 세 칸으로 보낸 형식 (T5 C 방식) — 화면에는 Main 해석 한 문장
+        t = t.split("[Main 해석]", 1)[1]
     t = " ".join(t.split())
     head, sep, tail = t.partition(":")
     if sep and len(_SNAKE.findall(tail)) >= 2:  # '…조회: a_b, c_d, …' 같은 컬럼 나열은 통째로 뺀다

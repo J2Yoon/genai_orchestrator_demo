@@ -38,9 +38,12 @@ def test_conversation_survives_restart():
     assert any("LT1102-03 수율 알려줘" in str(m.content) for m in history)  # 이전 대화가 파일에서 복원됨
 
     s = sess.get_session("sp1")  # 세션 기록도 파일에서 복원
-    # DB에는 사용자 질문 원문이 그대로 간다 (T5 Part 2, 기본 켜짐) — 저장된 지시문도 원문
-    assert len(s.turns) == 1 and s.turns[0].calls[0]["task"] == "LT1102-03 수율 알려줘"
-    assert "LT1102-03 수율 알려줘" in s.memo(2)
+    # DB에는 사용자 원문 + Main 해석이 함께 간다 (T5 Part 2 C 방식, 기본 켜짐) — 저장된 지시문도 두 칸
+    from agents.main_agent.db_passthrough import INTERP_HEAD, ORIGINAL_HEAD, block
+    task = s.turns[0].calls[0]["task"]
+    assert len(s.turns) == 1 and block(task, ORIGINAL_HEAD) == "LT1102-03 수율 알려줘"
+    assert block(task, INTERP_HEAD) == "LT1102-03 Lot 수율 조회"
+    assert "LT1102-03 Lot 수율 조회" in s.memo(2)  # 메모에는 Main 해석
 
 
 def test_sessions_are_separate():

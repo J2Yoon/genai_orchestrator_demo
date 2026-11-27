@@ -85,15 +85,16 @@ def call_db_agent_impl(task: str) -> str:
     return _call("db", task)
 
 
-def call_db_agent_passthrough_impl(context: str = "", part: str = "") -> str:
-    """사용자 질문 원문은 코드가 붙인다 — Main은 지칭어·날짜 풀이(context)와, 조회가 여럿일 때 맡길 부분(part)만 (T5 Part 2)."""
+def call_db_agent_passthrough_impl(task: str) -> str:
+    """Main 해석(task) + 사용자 원문 + 앞 질문 원문을 함께 (T5 Part 2 C 방식). 원문은 코드가 붙인다."""
     s = st.current()
     session = get_session(s.session_id) if s.session_id else None
     turns = session.turns if session else []
     original = dp.original_question(s.message, turns)
+    previous = dp.previous_question(turns)
     known = "\n".join(c.get("task", "") for t in turns for c in (t.calls or []))  # 이 대화의 앞 지시문 (이미 쓰인 날짜)
-    task = dp.compose(original, context, part)
-    reason = dp.check(original, context, part, known)
+    reason = dp.check(original, task, previous, known)
+    task = dp.compose(original, task, previous)
     if reason:
         return _blocked("db", task, [], reason, code="TASK_REJECTED")
     return _call("db", task)

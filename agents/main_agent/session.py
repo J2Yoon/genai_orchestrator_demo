@@ -36,6 +36,7 @@ class TurnRecord:
     cancelled: bool = False  # 사용자가 중단한 턴 (U7) — 이어서 처리하지 않는다
     at: float | None = None  # 이 턴에서 데이터를 조회한 시각 (T6 — 기억으로 답할 때 '언제 값인지')
     freshness: dict | None = None  # 이 턴 답의 데이터 기준 시점 (T1 형식)
+    asked: bool = False  # Main이 하위 호출 없이 직접 되물은 턴 — 다음 답을 원래 질문과 합친다 (C 방식, S3)
 
 
 @dataclass
@@ -62,13 +63,14 @@ class Session:
         return alive
 
     # ---------- 턴 ----------
-    def record_turn(self, user: str, steps: list[dict], cancelled: bool = False, freshness: dict | None = None) -> None:
+    def record_turn(self, user: str, steps: list[dict], cancelled: bool = False, freshness: dict | None = None,
+                    asked: bool = False) -> None:
         turn = len(self.turns)
         fetched = not cancelled and any(s["status"] == "ok" and s["agent"] in ("db", "analysis") for s in steps)
         self.turns.append(TurnRecord(
             turn, user,
             [{"agent": s["agent"], "task": s["task"], "refs": s["refs"], "status": s["status"]} for s in steps],
-            cancelled, time.time() if fetched else None, freshness if fetched else None,
+            cancelled, time.time() if fetched else None, freshness if fetched else None, asked and not steps,
         ))
         if cancelled:  # 취소된 턴의 중간 산출물은 다음 턴이 이어 쓰지 않게 목록에서 뺀다 (U7)
             self.artifacts = {k: v for k, v in self.artifacts.items() if v.turn != turn}
@@ -101,14 +103,19 @@ class Session:
                          "사용자가 다시 요청하지 않는 한 그 작업을 이어서 하지 말 것.")
         last = next((t for t in reversed(self.turns) if t.calls and not t.cancelled), None)
         if last:
-            lines.append("직전에 하위 agent로 보낸 지시문 (후속 질문은 이 조건에 새 조건을 더해 완결된 지시문으로 다시 쓸 것. "
-                         "단 DB agent는 다시 쓰지 말고 지칭어가 가리키는 값만 context에 풀어 적는다):")
-            lines += [f"- {c['agent']}: {c['task']}" for c in last.calls]
+            lines.append("직전에 하위 agent로 보낸 지시문 (후속 질문은 이 조건에 새 조건을 더해 완결된 지시문으로 다시 쓸 것):")
+            lines += [f"- {c['agent']}: {' '.join(_display(c['task']).split())}" for c in last.calls]
         if self.clarify_streak >= max_clarify:
             lines.append(
                 f"주의: 정보 부족으로 되묻기가 {self.clarify_streak}회 이어졌다. 이번에도 정보가 부족하면 더 묻지 말고 "
                 "'요청을 처리하지 못했습니다. 기간과 대상(제품·Lot·설비)을 포함해 다시 질문해 주세요.'라고 답하고 끝낸다.")
         return "\n".join(lines)
+
+
+def _display(task: str) -> str:
+    """DB에 세 칸 형식으로 보낸 지시문은 Main 해석만 (C 방식)."""
+    from agents.main_agent.db_passthrough import display
+    return display(task)
 
 
 def artifact_exists(obj_id: str) -> bool:

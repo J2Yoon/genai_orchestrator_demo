@@ -14,6 +14,7 @@ import pandas as pd
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
 
+from agents.analysis_agent import ids
 from agents.analysis_agent import state as st
 from agents.analysis_agent.sandbox import run_code
 from agents.analysis_agent.settings import get_analysis_settings
@@ -233,6 +234,12 @@ def save_analysis_impl(record: dict) -> str:
     except ValidationError as e:
         errs = "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()[:6])
         return f"[실패] 형식 오류: {errs}\n스키마에 맞게 고쳐 다시 저장하라."
+    # ID 정규화: 공정·센서·챔버를 ontology의 실제 ID로 (B37 'ILD CMP' → CMP_ILD, B39 RF_REFL_PWR_mean → RF_REFL_PWR + stat)
+    changes, id_errors = ids.normalize_record(rec)
+    if id_errors:
+        return ("[실패] " + " / ".join(id_errors) + "\n이름이 아니라 위 후보 중의 ID로 고쳐 다시 저장하라. "
+                "통계(평균·최대)는 센서 이름에 붙이지 말고 stat 칸에 적는다.")
+    s.id_fixes.extend(changes)
     # 이름 대조: 원인 설비·챔버·센서는 실제로 조회한 데이터에 나온 값이어야 한다 (환각 방지)
     ev = s.evidence()
     names = [t.sensor for t in rec.thresholds]

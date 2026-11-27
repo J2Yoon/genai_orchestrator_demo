@@ -17,6 +17,8 @@ from agents.analysis_agent.settings import get_analysis_settings
 from agents.analysis_agent.tools import skill_catalog
 from agents.analysis_agent.notes import build_notes
 from contracts import progress, store
+from contracts.config import TIMEOUTS
+from contracts.context import remaining_time
 from contracts.log_utils import log_event
 from contracts.schemas import AgentRequest, AgentResponse
 
@@ -24,7 +26,7 @@ _DECIMAL = re.compile(r"(?<![\w.])\d+\.\d+(?!\d|\.\d)")
 # 비교 기준값(p < 0.001, |ρ|<0.05, ≥ 0.5)은 데이터 주장이 아니라 판정 문턱이다 → 대조 대상에서 뺀다
 _CUTOFF = re.compile(r"[<>≤≥]=?\s*-?(\d+\.\d+)")
 SECTIONS = ("결론", "핵심 수치", "근거", "가정과 한계")
-REPAIR_MIN_REMAINING = 50  # 수정 요청은 호출자 타임아웃(300초)까지 이만큼 남았을 때만
+REPAIR_MIN_REMAINING = 50  # 수정 요청은 호출자 마감(기본 분석 한도 360초)까지 이만큼 남았을 때만
 
 
 def final_text(messages: list) -> str:
@@ -42,11 +44,57 @@ def final_text(messages: list) -> str:
     return ""
 
 
+def _derived(n: str, line: str, ev: set[float]) -> bool:
+    """n이 **같은 줄에 나란히 쓴 두 값**의 차이·비율로 정확히 설명되나 (Q1 B36: '89.98% → 88.45% (−1.53%p)').
+    두 값은 근거(계산 출력·DB 결과)에 있는 숫자여야 한다. 증거 숫자 아무 둘이 아니라 답에 함께 쓴 값만 —
+    그래야 지어낸 숫자를 걸러내는 힘이 남는다. 계산이 틀리면 여전히 걸린다."""
+    d = len(n.split(".")[1])
+    target = abs(float(n))
+    vals = [float(x) for x in _DECIMAL.findall(line) if x != n and float(x) in ev]
+    for i, a in enumerate(vals):
+        for b in vals[i + 1:]:
+            cands = [abs(a - b)]
+            if b:
+                cands += [a / b * 100, a / b, abs(a / b * 100 - 100)]
+            if a:
+                cands += [b / a * 100, b / a, abs(b / a * 100 - 100)]
+            if any(round(c, d) == target for c in cands):
+                return True
+    return False
+
+
 def number_mismatch(text: str, evidence: str) -> list[str]:
-    """최종 답의 소수가 툴 결과(DB·계산 출력)에 값으로 있는지. 없으면 근거 없는 숫자."""
+    """최종 답의 소수가 툴 결과(DB·계산 출력)에 값으로 있는지. 없으면 근거 없는 숫자.
+    같은 줄의 두 근거 숫자로 계산되는 차이·비율은 인정한다 (Q1 B36)."""
     ev = {float(n) for n in _DECIMAL.findall(evidence)}
     cutoffs = set(_CUTOFF.findall(text))
-    return sorted({n for n in _DECIMAL.findall(text) if float(n) not in ev and n not in cutoffs})
+    out = set()
+    for line in text.splitlines():
+        for n in _DECIMAL.findall(line):
+            if float(n) in ev or n in cutoffs or _derived(n, line, ev):
+                continue
+            out.add(n)
+    return sorted(out)
+
+
+def missing_defect(text: str, skills_read: list[str]) -> bool:
+    """원인 분석인데 결함 유형(시그니처) 근거가 답에 없나 (Q1 B33). 결함 데이터가 없다고 밝혔으면 통과."""
+    if "root_cause_commonality" not in skills_read:
+        return False
+    if re.search(r"결함\s*(데이터|정보|검사\s*결과)[^.\n]{0,12}(없|부족|확인되지)", text):
+        return False
+    return not any(w.lower() in text.lower() for w in _defect_words())
+
+
+def _defect_words() -> list[str]:
+    import yaml
+
+    from contracts.config import get_settings
+    onto = yaml.safe_load((get_settings().mock_data_dir / "ontology" / "fab_ontology.yaml").read_text(encoding="utf-8"))
+    words = []
+    for code, v in (onto.get("defect_classes") or {}).items():
+        words += [code, *((v or {}).get("aliases") or [])]
+    return words
 
 
 def strip_preamble(text: str) -> str:
@@ -70,13 +118,16 @@ def _usage(messages: list) -> tuple[int, int, int]:
     return calls, inp, out
 
 
-def repair_request(mism: list[str], secs: list[str]) -> str:
+def repair_request(mism: list[str], secs: list[str], defect: bool = False) -> str:
     parts = []
     if mism:
         parts.append(f"최종 답의 숫자 {', '.join(mism)}는 run_python 출력이나 DB 결과에 없다. 출력에 있는 값을 그대로 쓰거나, "
-                     "필요한 계산을 run_python으로 해서 출력한 뒤 그 값을 써라.")
+                     "필요한 계산(차이·비율·증감률 포함)을 run_python으로 해서 print한 뒤 그 값을 써라.")
     if secs:
         parts.append(f"최종 답에 다음 제목이 없다: {', '.join(secs)}. 결론 / 핵심 수치 / 근거 / 가정과 한계 형식을 지켜라.")
+    if defect:
+        parts.append("근거에 결함 유형(시그니처, 예: PARTICLE·SCRATCH)이 없다. 조회한 결함 데이터의 유형을 근거에 적거나, "
+                     "결함 데이터가 없었다면 그렇게 밝혀라.")
     return ("[검증] " + " ".join(parts) + " 고친 최종 답 전체를 '결론:'부터 다시 써라(앞에 다른 말을 붙이지 말 것). "
             "save_analysis는 다시 하지 않아도 된다.")
 
@@ -133,20 +184,30 @@ def handle(req: AgentRequest, agent=None, planner_model=None) -> AgentResponse:
         # ③ 결과 검사 + 1회 수정
         repaired = False
         mism: list[str] = []
+        repair_skipped = ""
         if text and "[정보 부족]" not in text:
             mism = number_mismatch(text, s.evidence())
             secs = missing_sections(text)
-            remaining = 300 - s.elapsed()
-            if (mism or secs) and remaining > REPAIR_MIN_REMAINING:
+            defect = missing_defect(text, s.skills_read)
+            # 남은 시간: 호출자가 준 실제 마감(M-7)으로. 없으면 예전처럼 300초 기준 — 고정 300초 때문에 280초짜리 원인 분석은
+            # 보완 요청을 한 번도 못 했다 (Q1 B36: P1 repaired=False)
+            rem = remaining_time()
+            remaining = rem if rem is not None else TIMEOUTS["analysis"] - s.elapsed()
+            if (mism or secs or defect) and remaining <= REPAIR_MIN_REMAINING:
+                repair_skipped = "time"
+            elif mism or secs or defect:
                 progress.emit("info", "repair", "결과 검토 후 보완 중")
                 try:
-                    out = agent.invoke({"messages": messages + [HumanMessage(repair_request(mism, secs))]}, config=config)
+                    out = agent.invoke({"messages": messages + [HumanMessage(repair_request(mism, secs, defect))]}, config=config)
                     new_text = strip_preamble(final_text(out["messages"][len(messages):]))
                     if new_text:
                         messages, text, repaired = out["messages"], new_text, True
                         mism = number_mismatch(text, s.evidence())
                 except GraphRecursionError:
                     pass
+        s.unverified = list(mism)
+        if repair_skipped:
+            log_event("analysis", "repair_skipped", trace_id=req.trace_id, reason=repair_skipped, remaining_s=round(remaining, 1))
         resp = build_response(s, text, unresolved=mism)
         if resp.status == "ok":  # 판단 근거: 계획·skill·문서·DB 조건 기록에서 (U0)
             resp.trace_notes = build_notes(s, plan_obj)

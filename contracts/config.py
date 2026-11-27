@@ -10,9 +10,11 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 DEFAULT_PORTS = {"main": 3700, "db": 3701, "analysis": 3702, "codegen": 3703}
 
-# 바깥쪽 호출이 안쪽보다 길어야 한다 (DB 쿼리 30 < DB 60 < codegen 240 < 분석 300 < main 600)
+# 바깥쪽 호출이 안쪽보다 길어야 한다 (DB 쿼리 30 < DB 60 < codegen 240 < 분석 360 < main 600)
 # 분석 180→300: Sonnet 4.6에서 DB 호출 1회가 10~20초라 원인 분석(DB 3~5회 + 계산)이 180초를 넘는다 (2026-11-25)
-TIMEOUTS = {"db_query": 30, "db": 60, "analysis": 300, "codegen": 240, "main": 600}
+# 분석 300→360 (Q1, 2026-11-27): 원인 분석이 260~290초라 결과 검사 후 보완 요청(50초 이상 남아야 함)을 할 시간이 없었다
+#   — P2 5회 중 숫자 문제가 난 2회 모두 시간 부족으로 보완 생략. Main 예산 540초(답 작성 몫 45초) 안이라 Main 쪽 변경은 없다
+TIMEOUTS = {"db_query": 30, "db": 60, "analysis": 360, "codegen": 240, "main": 600}
 
 DEFAULT_MODELS = {
     # 사용자 결정(2026-11-24): 모든 agent를 Sonnet 4.6으로 (GLM-5.2와 비슷한 수준으로 맞춤).

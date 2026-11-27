@@ -119,6 +119,7 @@ plan을 다 이해하지 못해도 아래 6가지는 확인할 수 있다.
 | 질의응답 기록 | `contracts/qa_store.py`, `docs/qa_store_plan.md` | 매 턴을 DB 한 행으로(질문·답·경로·상태·토큰·답 머리). **턴 시작에 running, 끝에 갱신**, 서버 기동 때 running → lost. 이 DB에 닿는 곳은 모듈 하나. 기록 실패가 답을 막지 않게. 회사 MySQL: `QA_DB_URL`만 바꾸되 **처음 연결 때 표 만들기·덮어쓰기(ON DUPLICATE KEY)·한글/이모지(utf8mb4)·긴 답(MEDIUMTEXT)을 직접 확인** — 데모에서는 MySQL로 돌려 보지 못했다 |
 | 답변 평가 👍/👎 | `contracts/feedback.py`, `eval/feedback_review.py`, `docs/feedback_plan.md` | 평가셋은 우리가 만든 질문만 본다 → 실제 사용에서 틀린 답을 모으는 통로. **질의응답 기록과 같은 DB에 trace 키로 덮어쓰기**(로그에 두면 보관 기간에 지워지고 질문과 이어 보기 번거롭다 — 데모에서 처음엔 로그로 했다가 옮김). 본인 답에만, 이유는 정해진 선택지로 1차 분류. 👎에서 버그·평가 문항 후보를 **사람이** 고른다(자동으로 평가셋에 넣지 않음). 의견 칸은 개인정보 안내 |
 | 대화 잇기 (대화 기억) | `agents/main_agent/agent.py`, `server.py` (`MAIN_MEMORY`) | LangGraph checkpoint는 공식이 SQLite·PostgreSQL뿐(MySQL은 커뮤니티 패키지). 질문·답을 이미 DB에 모은다면 **최근 N턴(질문 + 답) + 산출물 ID 메모**를 매 턴 넣는 것으로 이을 수 있다(`MAIN_MEMORY=qa`) — 저장소가 하나로 줄고 끊긴 도구 호출 정리도 필요 없다. 답에 안 나온 중간 결과는 기억에서 빠지므로 산출물 ID로 다시 조회하게. 데모 실험 결과는 `docs/qa_store_plan.md` 5-1 |
+| 분석 결과의 ID·숫자·필수 근거 | `agents/analysis_agent/ids.py`, `handler.py`, `docs/q1_plan.md` | LLM이 쓴 공정·센서를 **저장 때 사전 ID로 정규화**(이름·통계 접미어가 다음 단계 대조를 깨뜨림 — B37·B39). 숫자 대조는 "나란히 쓴 두 근거 숫자의 차이·비율"만 파생으로 인정(아무 둘이면 검사가 무력해짐). 필수 근거(결함 유형 등)는 코드가 검사해 보완 요청. **보완 요청은 시간이 남아야 돈다** — 분석 시간 한도를 실제 소요(우리는 260~290초)보다 넉넉히 |
 | 평가 | `eval/` | 평가 문항을 구현에 맞춰 고치지 않는다. 오답은 버그 기록으로 |
 
 ---

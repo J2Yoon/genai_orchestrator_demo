@@ -30,6 +30,8 @@ class AnalysisState:
     charts: list[tuple[str, str]] = field(default_factory=list)  # (chart_id, title)
     db_notes: list = field(default_factory=list)  # DB agent가 돌려준 판단 근거(TraceNote) — 그대로 이어서 전달 (U0)
     docs_found: list[str] = field(default_factory=list)  # 검색에서 실제로 나온 사내 문서 ID (U0)
+    id_fixes: list[str] = field(default_factory=list)  # 저장 때 이름 → ID로 바꾼 내역 (Q1 B37·B39) — 판단 근거 '검증'
+    unverified: list[str] = field(default_factory=list)  # 보완 후에도 계산 출력에서 확인 안 된 숫자 (Q1 B36)
 
     def elapsed(self) -> float:
         return time.perf_counter() - self.started

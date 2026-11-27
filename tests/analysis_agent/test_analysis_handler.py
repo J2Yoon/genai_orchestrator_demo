@@ -17,7 +17,7 @@ TABLE = AgentResponse.ok(
     "[조건] 2026-11-16~22, ETCH_GATE\n4행\n```csv\neqp_id,chamber,yield_pct\n"
     "ETCH-01,CH-A,91.28\nETCH-01,CH-B,91.26\nETCH-02,CH-A,90.91\nETCH-02,CH-B,78.12\n```")
 FINAL = ("결론: ETCH_GATE / ETCH-02 / CH-B 수율 저하\n핵심 수치: CH-B 78.12%, CH-A 90.91%\n"
-         "근거: 1) 공통성 [SOP-YLD-002]\n가정과 한계: 4개 챔버 비교\n산출물: 자동")
+         "근거: 1) 공통성 [SOP-YLD-002] 4) 결함 PARTICLE 집중\n가정과 한계: 4개 챔버 비교\n산출물: 자동")  # 원인 분석 답은 결함 유형 필수 (Q1 B33)
 
 
 class FakeToolModel(GenericFakeChatModel):

@@ -1,0 +1,184 @@
+{
+  "label": "q1_fix",
+  "repeat": 1,
+  "metrics": {
+    "pass_pct": 100.0,
+    "by_kind": {
+      "root_cause": "2/2",
+      "correlation": "1/1"
+    },
+    "root_cause_hit": "5/5",
+    "verdict": "2/2",
+    "onset": "1/1",
+    "threshold": null,
+    "sections": "3/3",
+    "missing_info": "0/0",
+    "numbers": "3/3",
+    "avg_db_calls": 2.7,
+    "latency_p50_s": 207.9,
+    "latency_max_s": 218.3
+  },
+  "rows": [
+    {
+      "id": "P1",
+      "kind": "root_cause",
+      "rep": 0,
+      "trace_id": "ea-20261127_084922-P1-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "root_cause:step": true,
+        "root_cause:eqp_id": true,
+        "root_cause:chamber": true,
+        "sensor": true,
+        "onset": true,
+        "text": true,
+        "numbers": true
+      },
+      "fails": [],
+      "seconds": 218.3,
+      "db_calls": 3,
+      "skill": "root_cause_commonality",
+      "record": {
+        "analysis_id": "ea-20261127_084922-P1-0-ae072eb",
+        "type": "root_cause",
+        "period": {
+          "from": "2026-11-16",
+          "to": "2026-11-22"
+        },
+        "root_cause": {
+          "step": "ETCH_GATE",
+          "eqp_id": "ETCH-02",
+          "chamber": "CH-B",
+          "evidence": "bad 웨이퍼 161장 중 140장(87.0%)이 ETCH-02 CH-B 통과, 문제 기간 수율 78.12% vs CH-A 90.91% (-12.79%p), RF_REFL_PWR 정상 9.90W → 문제기간 평균 19.25W (3σ 상한 10.22W 초과), p=6.10e-95"
+        },
+        "thresholds": [],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261127_084922-P1-0-r1df542",
+          "ea-20261127_084922-P1-0-r1fecad",
+          "ea-20261127_084922-P1-0-r25aa0f",
+          "ea-20261127_084922-P1-0-r45a809",
+          "ea-20261127_084922-P1-0-r90e5ae"
+        ],
+        "assumptions": [
+          "저수율 웨이퍼 정의: 제품별 정상 기간(11-09~15) die_yield 기준 -5%p 이하 (SOP-YLD-002)",
+          "정상 기간: 2026-11-09 ~ 2026-11-15 (질문 기간 직전 7일)",
+          "onset은 SOP -5%p 기준 처음 미달한 날(2026-11-18); 11-17 하락 시작은 추세상 선행 징후",
+          "결함 유형별 집계는 계산 상한으로 완료되지 않음 — 결함 시그니처 미확정"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-18",
+        "skill": "root_cause_commonality"
+      },
+      "result": "---\n\n## 결론\n\n**ETCH_GATE 공정 / ETCH-02 설비 / CH-B 챔버**의 이상이 2026-11-16~22 수율 하락의 원인이다. CH-B의 RF 반사전력(RF_REFL_PWR)이 2026-11-16부터 급격히 상승하기 시작해 2026-11-18부터 저수율 웨이퍼가 집중 발생하였다.\n\n---\n\n## 핵심 수치\n\n| 항목 | 수치 |\n|---|---|\n| 문제 기간 전체 수율 하락 | 89.98% → 88.45% (**−1.53%p**) |\n| ETCH-02 **CH-B** 수율 (문제 기간) | **78.12%** |\n| ETCH-02 CH-A 수율 (문제 기간, 비교 챔버) | **90.91%** |\n| CH-B vs CH-A 수율 차이 | **−12.79%p** |\n| bad 웨이퍼 편중률 | 161장 중 140장이 CH-B 통과 → **87.0%** |\n| 카이제곱 검정 | χ²=427.36, **p=6.10e−95** (유의) |\n| RF_REFL_PWR (CH-B 정상 기간 평균) | **9.90 W** (3σ 상한: 10.22 W) |\n| RF_REFL_PWR (CH-B 문제 기간 평균 → 최고) | **19.25 W → 27.02 W** |\n| RF_REFL_PWR (CH-A 동 기간 평균) | **9.89 W** (정상 유지) |\n| **onset** (SOP −5%p 기준 첫 미달일) | **2026-11-18** |\n\n---\n\n## 근거\n\n1. **[판정①] 공통성 편중**: 문제 기간 bad 웨이퍼 161장 중 140장(87.0%)이 ETCH-02 CH-B를 통과 — SOP 기준 70% 초과 [SOP-YLD-002]\n2. **[판정②] 같은 설비 다른 챔버는 정상**: ETCH-02 CH-A는 문제 기간 내내 90.91% 유지, 차이 −12.79%p → 챔버 고유 문제로 판정 [SOP-YLD-002]\n3. **[판정③] 센서 이상**: RF_REFL_PWR (CH-B)이 2026-11-16부터 상승 시작, 2026-11-17 13.69W→11-22 27.02W로 드리프트. 정상 3σ 상한(10.22 W)을 대폭 초과. CH-A는 동 기간 9.45~10.23W로 완전 정상.\n4. **[판정⑤] 시점 일치**: RF_REFL_PWR 상승 시작(11-16)과 수율 하락 시작(11-17~18)이 일치\n5. **결함 시그니처**: 계산 상한 도달로 결함 유형별 집계 완료되지 않음 — 미확인\n\n**종합**: 판정 기준 ①②③⑤ 4개 충족 → `cause_found` [SOP-YLD-002]\n\n**RF 반사전력 상승 메커니즘**: 반사전력(RF_REFL_PWR) 급등은 플라즈마-임피던스 불일치를 의미하며, 챔버 내 파티클 오염, 전극 소모, 매칭 네트워크 이상이 주요 원인으로 의심된다.\n\n---\n\n## 가정과 한계\n\n- **저수율 정의**: 제품별 정상 기간(2026-11-09~15) die_yield 기준 −5%p 이하 [SOP-YLD-002]\n- **정상 기간**: 질문 기간(11-16~22) 직전 7일(2026-11-09~15) 사용\n- **onset**: SOP −5%p 기준 첫 미달일 = 2026-11-18; 단, 추세상 2026-11-17부터 하락이 시작된 것으로 보임\n- **결함 시그니처**: run_python 실행 상한(8회) 도달로 결함 유형 집계 미완료 — 결함 유형·맵 패턴 별도 확인 권장\n- 인과관계는 통계적 공통성·센서 시점 기반 추정이며, RF 반사전력 상승의 물리적 원인(파티클·매칭 불량 등)은 현장 점검으로 확인 필요\n\n---\n\n**산출물**: analysis_id `ea-20261127_084922-P1-0-ae072eb`"
+    },
+    {
+      "id": "S2",
+      "kind": "root_cause",
+      "rep": 0,
+      "trace_id": "ea-20261127_084922-S2-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "root_cause:step": true,
+        "root_cause:eqp_id": true,
+        "text": true,
+        "numbers": true
+      },
+      "fails": [],
+      "seconds": 201.0,
+      "db_calls": 4,
+      "skill": "defect_pattern",
+      "record": {
+        "analysis_id": "ea-20261127_084922-S2-0-a7b603f",
+        "type": "defect_pattern",
+        "period": {
+          "from": "2026-11-09",
+          "to": "2026-11-11"
+        },
+        "root_cause": {
+          "step": "CMP_ILD",
+          "eqp_id": "CMP-01",
+          "chamber": "CH-A",
+          "evidence": "11-09~10 SCRATCH 결함 1,583건 전량이 CMP-01 CH-A 처리 웨이퍼(75장)에 집중; PAD_TEMP 평균 44.96→47.61°C 상승·최고 49.42°C(WARN 48°C 초과), 11-10 PAD_TEMP 경보 발생, 11-11 패드 수명 말기(end of life) 교체 — 패드 Glazing으로 인한 Scratch 패턴과 일치"
+        },
+        "thresholds": [],
+        "defect_signature": {
+          "class": "SCRATCH",
+          "map_pattern": "LINE",
+          "bin": 8
+        },
+        "source_result_ids": [
+          "ea-20261127_084922-S2-0-r798634",
+          "ea-20261127_084922-S2-0-r549c2e",
+          "ea-20261127_084922-S2-0-r337a53",
+          "ea-20261127_084922-S2-0-r329650"
+        ],
+        "assumptions": [
+          "정상 기간을 2026-11-02~11-08(7일)로 정의",
+          "SCRATCH 결함의 Wafer Map 좌표 데이터가 없어 LINE 패턴은 유형 특성(CMP Scratch)으로 추정",
+          "11-11에 SCRATCH가 0건인 것은 09:00 패드 교체 이후 개선된 것으로 해석"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-09",
+        "skill": "defect_pattern"
+      },
+      "result": "---\n\n## 결론\n\n**CMP-01 / CH-A의 연마 패드 수명 말기(Glazing)** 가 11-09~11-10 SCRATCH 급증의 원인입니다. 패드가 Glazing 상태로 진입하면서 PAD_TEMP가 비정상 상승하고 슬러리 응집 이물이 웨이퍼 표면에 선형 Scratch를 남겼으며, 11-11 오전 패드 교체 후 SCRATCH가 즉시 소멸되었습니다.\n\n---\n\n## 핵심 수치\n\n| 항목 | 수치 |\n|---|---|\n| 문제기간(11-09~10) SCRATCH 결함 총계 | **1,583건** |\n| 정상기간(11-02~08) SCRATCH 결함 | **0건** |\n| 문제기간 일평균 SCRATCH | **527.67건/일** |\n| 문제기간 웨이퍼당 SCRATCH | **21.11개/장** |\n| 문제기간 전체 결함 중 SCRATCH 비율 | **36.69%** (1위) |\n| SCRATCH 결함 웨이퍼의 CMP-01 CH-A 집중도 | **100%** (75/75장) |\n| PAD_TEMP 정상기간 평균 | **44.96 °C** |\n| PAD_TEMP 문제기간(11-09~10) 평균 | **46.71 °C** (+1.75 °C) |\n| PAD_TEMP 최고값(11-09) | **49.42 °C** (WARN 기준 48 °C 초과) |\n| PAD_TEMP 경보 발생 | **2026-11-10 15:20** |\n| 패드 교체(PART_REPLACE) | **2026-11-11 09:00** (수명 말기) |\n\n---\n\n## 근거\n\n1. **설비 편중**: 문제기간 SCRATCH 결함 1,583건이 발생한 웨이퍼 75장 전량이 CMP-01 CH-A 처리 웨이퍼 — 다른 설비·챔버에선 SCRATCH 0건 [GUIDE-DEF-001]\n2. **PAD_TEMP 비정상 상승**: 정상기간 44.96 °C → 11-09 일평균 47.72 °C, 최고 49.42 °C로 경보 기준(48 °C) 초과 [MAN-CMP-001]\n3. **패드 수명 말기 메커니즘 부합**: 패드 Glazing → 마찰 증가 → PAD_TEMP 상승 → 슬러리 응집 → 선형 Scratch 패턴. SCRATCH는 CMP 주요 발생 공정, 수율 킬러 비율 0.60(최고) [GUIDE-DEF-001, MAN-CMP-001, TS-YLD-001]\n4. **이벤트 타임라인 일치**: 11-10 15:20 Pad temperature high warning 알람 → 11-11 09:00 패드 수명 말기 교체 → 11-11 SCRATCH 즉시 0건\n5. **이상 시작 시점**: 2026-11-09부터 SCRATCH 첫 발생, 패드 교체 전까지 2일간 지속\n\n---\n\n## 가정과 한계\n\n- 정상 기간을 2026-11-02~11-08(7일)로 정의함. 그 이전 기간은 조회하지 않아 더 긴 기저 수준은 미확인\n- SCRATCH 결함의 Wafer Map 좌표(x_mm, y_mm) 데이터를 받지 못해 LINE 패턴 여부는 결함 유형 특성(CMP Scratch → 선형)으로 추정 [GUIDE-DEF-001]\n- PAD_TEMP 데이터는 11-05 이후만 조회됨 (패드 Glazing 시작 시점을 정밀하게 역추적하지는 못함)\n- 11-11에 SCRATCH가 0건인 것은 09:00 패드 교체 이후로 해석하나, 11-11 오전 처리 웨이퍼의 세부 타임스탬프는 미확인\n\n---\n\n산출물: `analysis_id ea-20261127_084922-S2-0-a7b603f`"
+    },
+    {
+      "id": "CR1",
+      "kind": "correlation",
+      "rep": 0,
+      "trace_id": "ea-20261127_084922-CR1-0",
+      "passed": true,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "sensor": true,
+        "text": true,
+        "numbers": true
+      },
+      "fails": [],
+      "seconds": 207.9,
+      "db_calls": 1,
+      "skill": "sensor_correlation",
+      "record": {
+        "analysis_id": "ea-20261127_084922-CR1-0-a1c5c46",
+        "type": "correlation",
+        "period": {
+          "from": "2026-11-02",
+          "to": "2026-11-22"
+        },
+        "root_cause": {
+          "step": "ETCH_GATE",
+          "eqp_id": "ETCH-02",
+          "chamber": "CH-B",
+          "evidence": "RF_REFL_PWR_mean이 ETCH-02 CH-B에서 수율과 Spearman ρ=-0.529(p=1.3e-41)의 강한 음의 상관을 보임; 같은 설비 CH-A 및 ETCH-01 양 챔버에서는 ρ≈0으로 CH-B 챔버 고유 문제"
+        },
+        "thresholds": [],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261127_084922-CR1-0-r682ef6",
+          "ea-20261127_084922-CR1-0-rf0103d",
+          "ea-20261127_084922-CR1-0-rbc82fa",
+          "ea-20261127_084922-CR1-0-rce533f"
+        ],
+        "assumptions": [
+          "FDC 센서값은 웨이퍼 처리 구간의 mean_val 기준",
+          "분석 대상 센서는 RF_FWD_PWR, RF_REFL_PWR, CHAMBER_PRESS, ESC_TEMP, CF4_FLOW 5종",
+          "수율은 yield_pct(good_die/total_die×100) 기준",
+          "상관은 인과를 의미하지 않으며, 원인 확정을 위해서는 매처 점검·결함 패턴 추가 확인 필요"
+        ],
+        "verdict": "cause_found",
+        "onset": null,
+        "skill": "sensor_correlation"
+      },
+      "result": "결론: **RF_REFL_PWR(반사전력)** 이 수율과 관련이 가장 큰 센서입니다. 단, 이 관계는 **ETCH-02 CH-B 챔버에서만 국소적으로** 나타납니다(ρ=-0.529). 같은 설비의 CH-A나 ETCH-01 양 챔버에서는 사실상 무상관(ρ≈0)으로, 전체 상관의 대부분이 이 챔버 한 곳에서 비롯되었습니다.\n\n---\n\n## 핵심 수치\n\n| 센서 | Spearman ρ (전체) | p값 | n |\n|---|---|---|---|\n| **RF_REFL_PWR_mean** | **-0.160** | **0.0000** | 2075 |\n| RF_FWD_PWR_mean | -0.022 | 0.3140 | 2075 |\n| CF4_FLOW_mean | 0.015 | 0.5036 | 2075 |\n| ESC_TEMP_mean | 0.013 | 0.5604 | 2075 |\n| CHAMBER_PRESS_mean | -0.010 | 0.6430 | 2075 |\n\n**챔버별 RF_REFL_PWR_mean ↔ 수율 Spearman ρ**\n\n| 설비 | 챔버 | ρ | p값 | n |\n|---|---|---|---|---|\n| ETCH-02 | **CH-B** | **-0.529** | **1.3e-41** | 558 |\n| ETCH-02 | CH-A | 0.046 | 0.28 | 542 |\n| ETCH-01 | CH-A | 0.023 | 0.60 | 494 |\n| ETCH-01 | CH-B | 0.025 | 0.59 | 481 |\n\n**ETCH-02 CH-B 구간별 평균 수율 (RF_REFL_PWR 중앙값 기준)**\n- 정상 구간(≤12W): 평균 수율 **89.21%**\n- 16W 구간(sensor_mid=15.96): **82.79%** (정상 대비 **-6.42%p**)\n- 26W 구간(sensor_mid=26.00): **71.85%** (정상 대비 **-17.36%p**)\n\n---\n\n## 근거\n\n1. **전체 5개 센서 중 RF_REFL_PWR_mean 단독으로 수율과 유의미한 Spearman 상관(|ρ|=0.160, p≈0)**. 나머지 4개는 p>0.31로 통계적으로 무의미.\n2. **챔버별 분리 분석에서 ETCH-02 CH-B에서만 ρ=-0.529(p=1.3e-41)의 강한 음의 상관** 확인. 같은 설비 CH-A(ρ=0.046)와 대조적이어서 전체 상관이 그룹 차이에 의한 착시가 아님을 시사.\n3. Pearson r=-0.709가 Spearman ρ=-0.160보다 크게 나타난 것은 **상위 꼬리의 고반사 이상치(최대 29.89W)**가 선형 계수를 왜곡시킨 효과이며, 이상치 제거(1~99%ile) 후 Pearson r=-0.646로 수렴.\n4. **[MAN-ETCH-001]** RF_REFL_PWR 정상 범위: Target 10W, 스펙 0~30W, 정상 산포 약 1.2W. 정상 챔버 실측 mean=9.98W, std=1.2W(±2σ: 7.58~12.38W). ETCH-02 CH-B 최대값 29.89W는 ±2σ 상한을 크게 초과.\n5. **[TS-YLD-001]** RF 반사전력 상승 → 플라즈마 불안정 → 식각 불균일 및 벽 증착물 박리로 수율 저하가 가능한 메커니즘으로 명시. 원인 후보로 매처 열화 또는 챔버 증착물 누적.\n\n---\n\n## 가정과 한계\n\n- FDC 센서값은 웨이퍼 처리 구간의 **mean_val 기준**이며, 순간 최대값 패턴은 별도 분석 필요.\n- 분석 대상 센서는 DB에서 제공된 5종(RF_FWD_PWR, RF_REFL_PWR, CHAMBER_PRESS, ESC_TEMP, CF4_FLOW)에 한정됨.\n- **상관은 인과가 아님.** ETCH-02 CH-B RF_REFL_PWR과 수율의 강한 상관이 확인되었으나, 원인 확정을 위해서는 ① 매처/챔버 점검 이력, ② 결함 패턴(Edge Particle 등) 추가 확인이 필요 [TS-YLD-001].\n- 제품별(D1X-8G: ρ=-0.133, N2Y-512: ρ=-0.178) 차이는 미미하여 제품 혼재에 의한 가짜 상관 가능성은 낮음.\n\n---\n\n산출물: analysis_id **ea-20261127_084922-CR1-0-a1c5c46**"
+    }
+  ]
+}

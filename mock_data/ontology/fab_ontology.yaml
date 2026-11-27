@@ -25,12 +25,12 @@ entities:
   process_step:
     table: process_step
     values:
-      PHOTO_GATE: {seq: 1, aliases: ["게이트 포토", "노광"]}
-      ETCH_GATE: {seq: 2, aliases: ["게이트 식각", "식각", "에치", "etch"]}
-      CVD_ILD: {seq: 3, aliases: ["ILD 증착", "산화막 증착", "CVD"]}
-      CMP_ILD: {seq: 4, aliases: ["ILD 연마", "CMP", "평탄화"]}
-      IMPLANT_SD: {seq: 5, aliases: ["소스/드레인 이온주입", "임플란트"]}
-      METAL_DEP: {seq: 6, aliases: ["메탈1 증착", "PVD", "스퍼터"]}
+      PHOTO_GATE: {seq: 1, aliases: ["게이트 포토", "노광", "Gate Photo"]}
+      ETCH_GATE: {seq: 2, aliases: ["게이트 식각", "식각", "에치", "etch", "Gate Etch"]}
+      CVD_ILD: {seq: 3, aliases: ["ILD 증착", "산화막 증착", "CVD", "ILD Oxide CVD"]}
+      CMP_ILD: {seq: 4, aliases: ["ILD 연마", "CMP", "평탄화", "ILD CMP"]}
+      IMPLANT_SD: {seq: 5, aliases: ["소스/드레인 이온주입", "임플란트", "S/D Implant"]}
+      METAL_DEP: {seq: 6, aliases: ["메탈1 증착", "PVD", "스퍼터", "Metal1 PVD"]}
   equipment:
     table: equipment
     key: [eqp_id, chamber]

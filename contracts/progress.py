@@ -194,7 +194,7 @@ def tool_start(agent: str, tool: str, args: Any) -> None:
 
 # ---------------- 예상 시간 (U1) ----------------
 # 실제 소요 기록(각 agent 서버의 invoke 로그)에서 최근 14일 성공 요청의 중앙값·90% 값. 기록이 적으면 기본값.
-ETA_DEFAULT = {"db": (10, 25), "analysis": (180, 300), "codegen": (70, 120)}
+ETA_DEFAULT = {"db": (10, 25), "analysis": (180, 360), "codegen": (70, 120)}
 ETA_MIN_SAMPLES = 5
 ETA_DAYS = 14
 _ETA_TTL = 600

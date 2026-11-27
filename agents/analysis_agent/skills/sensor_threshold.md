@@ -12,6 +12,8 @@ description: 설비 센서의 FDC 인터록 기준(WARN/HOLD)을 도출하거나
 ## 근거 문서
 - `search_docs("FDC 인터록 임계치 WARN HOLD 설정 기준")` → POL-FDC-001 (판정 단계, 임계치 규칙, 연속 판정, 검증 기준)
 - 설비 매뉴얼에서 센서 정상 범위 (예: MAN-ETCH-001)
+- **정책은 최신판만**: 검색 결과에 `[구판 — 대체됨]`이 붙은 인터록 정책(구판 Rev)의 기준값·규칙은 쓰지 않는다 — 구판 값이 WARN/HOLD로 이어지지 않게.
+  `[비공식 메모]`는 데이터로 확인된 내용만 근거로
 
 ## DB에 요청할 데이터
 1. "설비 E 챔버 C의 공정 S 웨이퍼별 센서 X 요약값(mean, max), track_in, 수율(yield_pct) — 기간 전체" (한 번에)
@@ -51,6 +53,7 @@ print(dict(mu=round(mu, 2), sd=round(sd, 2), warn=warn, hold=hold))
 - 근거: 계산 방법, [POL-FDC-001]
 - 가정과 한계: 정상 구간 정의, 웨이퍼 요약값 기준(실시간 트레이스 아님)
 - `save_analysis`: type=threshold, verdict=cause_found(드리프트가 있으면) 또는 inconclusive, root_cause(설비·챔버·공정), thresholds=[{sensor, stat:"mean", unit, warn, hold, window:3, min_hits:2, method, recipe_usl}]
+  - sensor는 **센서 ID만** (예: HEATER_TEMP). 통계 이름을 붙이지 않는다(`HEATER_TEMP_mean` ✗) — 평균·최대는 stat 칸에. 공정도 ID로(예: CVD_ILD)
 
 ## 흔한 함정
 - 이상 구간이 섞인 데이터로 평균·σ를 잡으면 기준이 너무 높아진다.

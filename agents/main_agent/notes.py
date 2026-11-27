@@ -94,6 +94,8 @@ def limits(steps: list[dict]) -> list[dict]:
             for n in step.get("notes") or []:
                 if n.get("kind") == "가정":
                     add("가정", n["text"])
+                elif n.get("kind") == "검증" and str(n.get("text", "")).startswith("계산 출력에서 확인되지 않은 숫자"):
+                    add("검증", f"분석 답의 {n['text']} — 원문 표·계산 결과를 확인하세요")  # Q1 B36: 보완 못 한 숫자
     return out
 
 

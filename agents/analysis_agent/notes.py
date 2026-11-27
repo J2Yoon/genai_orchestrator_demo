@@ -19,6 +19,7 @@ SKILL_RULE = {
     "defect_pattern": "결함 위치(반경)·유형 분포를 기간·설비별로 비교",
     "sensor_correlation": "웨이퍼별 센서 값과 수율의 상관을 보고, 구간별 수율 차이로 확인",
 }
+UNVERIFIED_PREFIX = "계산 출력에서 확인되지 않은 숫자:"
 YIELD_SKILLS = {"root_cause_commonality", "yield_trend", "event_impact"}
 
 
@@ -44,6 +45,10 @@ def build_notes(state, plan=None) -> list[TraceNote]:
         notes.append(TraceNote(kind="출처", text="참고 문서: " + "; ".join(state.docs_found[:3])))
     for a in (getattr(plan, "assumptions", None) or [])[:2]:
         notes.append(TraceNote(kind="가정", text=a))
+    if getattr(state, "id_fixes", None):  # 저장 때 이름을 ID로 바꿈 (Q1 B37·B39)
+        notes.append(TraceNote(kind="검증", text="ID로 정규화: " + ", ".join(state.id_fixes[:4])))
+    if getattr(state, "unverified", None):  # 보완 후에도 계산 출력에 없는 숫자 (Q1 B36) — Main 답 머리 ⚠로 올라간다
+        notes.append(TraceNote(kind="검증", text=f"{UNVERIFIED_PREFIX} {', '.join(state.unverified[:6])}"))
     for n in notes:
         n.agent = "analysis"
     notes.extend(state.db_notes)  # DB agent 기록은 agent="db" 그대로

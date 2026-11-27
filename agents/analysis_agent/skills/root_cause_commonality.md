@@ -12,6 +12,8 @@ description: 수율 하락·불량 증가의 원인 설비·챔버를 찾는다 
 ## 근거 문서
 - `search_docs("공통성 분석 저수율 정의 카이제곱")` → SOP-YLD-002 (절차·판정 기준)
 - 원인 후보가 나오면 그 증상으로 `search_docs` (예: 결함 유형 + 센서 이름) → TS-YLD-001, 설비 매뉴얼
+- **근거로 쓰는 기준**: 검색 결과에 `[구판 — 대체됨]`이 붙은 문서는 근거로 쓰지 않는다(최신판 기준만). `[비공식 메모]`(교대 인수인계 메모)는
+  추측·잡담이 섞여 있으니 **조회·계산한 데이터로 확인된 내용만** 근거로 쓰고, 확인 안 된 추측(예: "다른 설비 탓")은 쓰지 않는다
 
 ## DB에 요청할 데이터 (호출 수를 아끼기 위해 한 번에 넓게)
 1. **웨이퍼 단위 수율 + 공정 이력(피벗)**: "기간 X~Y에 투입된 웨이퍼별로 제품, 수율(yield_pct), good_die, total_die, 그리고 공정별 설비·챔버를 열로(ETCH_GATE_eqp, ETCH_GATE_chamber, CVD_ILD_eqp, … 웨이퍼 1행), ETCH_GATE track_in 포함"
@@ -65,8 +67,9 @@ print(die_yield(df[q & sel]), die_yield(df[q & ~sel]))
 
 ## 결과 구성
 - 결론: 원인 (공정 / 설비 / 챔버 / 센서), 시작 시점
-- 핵심 수치: 후보 챔버 vs 나머지 수율, 웨이퍼 수, 센서 정상 vs 이상 구간 값
-- 근거: 위 1~5 중 맞은 항목 번호별로, 문서 인용 [doc_id]
+- 핵심 수치: 후보 챔버 vs 나머지 수율, 웨이퍼 수, 센서 정상 vs 이상 구간 값 — 차이(%p)·비율도 run_python에서 계산해 print한 값으로
+- 근거: 위 1~5 중 맞은 항목 번호별로, 문서 인용 [doc_id]. **결함 유형(시그니처, 예: PARTICLE)은 항상 적는다** — 결함 데이터가 없었다면 "결함 데이터 없음"이라고 밝힌다
+- 공정·설비·챔버·센서는 이름이 아니라 **ID**로 (예: 'ILD Oxide CVD' ✗ → CVD_ILD, CVD-01, CH-A, HEATER_TEMP). save_analysis가 ID가 아니면 돌려보낸다
 - 가정과 한계: 저수율 정의, 사용한 기간, 인과는 통계·시점 기반 추정
 - `save_analysis`: type=root_cause, verdict, root_cause, onset, defect_signature, (센서가 특정되면) thresholds는 비워 두거나 sensor_threshold 절차로 따로 도출
 

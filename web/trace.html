@@ -68,6 +68,10 @@ pre { background:var(--code); padding:10px 12px; border-radius:6px; overflow-x:a
 .fl { display:grid; grid-template-columns:40px 52px minmax(0,1fr); gap:6px; padding:3px 12px; border-left:3px solid var(--c, var(--muted)); cursor:pointer }
 .fl.cur { background:var(--bg) } .fl.fut { opacity:.35 } .fl.quiet { color:var(--muted) } .fl.bad { color:var(--bad) }
 .fl .s { color:var(--muted); font-variant-numeric:tabular-nums }
+.fdet { margin-top:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; max-height:480px; overflow:auto }
+.fdh { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px }
+.fdet pre { max-height:340px; overflow:auto }
+.tree .fnode { cursor:pointer }
 @media (max-width: 820px) { .wrap { grid-template-columns:minmax(0,1fr); height:auto } #list { max-height:40vh; border-right:0; border-bottom:1px solid var(--line) } }
 </style>
 </head>
@@ -252,7 +256,7 @@ async function loadFlow(id) {
   if (flow) { clearTimeout(flow.timer); flow = null; }
   const box = $("flowbox");
   try {
-    const { events } = await api(`/api/trace/${encodeURIComponent(id)}/flow`);
+    const { events, calls = [], agents = {} } = await api(`/api/trace/${encodeURIComponent(id)}/flow`);
     if (current !== id || !$("flowbox")) return;
     if (!events.length) { box.innerHTML = `<p class="muted">흐름 기록이 없습니다 (보관 기간이 지났거나 진행 기록 없이 실행된 요청).</p>`; return; }
     const f = buildFlow(events);
@@ -262,8 +266,13 @@ async function loadFlow(id) {
         <select data-a="speed" title="재생 속도"><option value="0.5">0.5배</option><option value="1" selected>1배</option><option value="2">2배</option><option value="4">4배</option></select>
         <span class="pos"></span></div>
       <div class="flow"><div class="tree"><ul><li>${treeHtml(f.nodes, "user")}</li></ul></div>
-      <div class="flog">${f.steps.map((s, i) => flowLine(s, i, f.t0)).join("")}</div></div>`;
-    flow = { ...f, idx: 0, playing: false, speed: 1, timer: null };
+      <div class="flog">${f.steps.map((s, i) => flowLine(s, i, f.t0)).join("")}</div></div>
+      <div class="fdet"><p class="muted">줄을 누르거나 재생하면 그 호출의 입력·SQL·코드가 여기 보입니다. 계층도의 agent 상자를 누르면 그 agent의 계획·해석이 보입니다.</p></div>`;
+    flow = { ...f, idx: 0, playing: false, speed: 1, timer: null, calls, agents };
+    box.querySelector(".tree").addEventListener("click", (ev) => {
+      const n = ev.target.closest(".fnode")?.dataset.n; if (!n || n === "user") return;
+      flowPause(); box.querySelector(".fdet").innerHTML = agentDetail(flow.nodes[n].agent);
+    });
     box.querySelector(".ctrl").addEventListener("click", (ev) => { const a = ev.target.closest("button")?.dataset.a; if (a) flowAct(a); });
     box.querySelector("select").addEventListener("change", (ev) => { flow.speed = Number(ev.target.value); });
     box.querySelector(".flog").addEventListener("click", (ev) => { const r = ev.target.closest(".fl"); if (r) { flowPause(); flowSeek(Number(r.dataset.i) + 1); } });
@@ -331,7 +340,40 @@ function flowSeek(n) {
   log.querySelectorAll(".fl").forEach((r, i) => { r.classList.toggle("cur", i === flow.idx - 1); r.classList.toggle("fut", i >= flow.idx); });
   const cur = log.querySelector(".fl.cur");
   if (cur) log.scrollTop = Math.max(0, cur.offsetTop - log.clientHeight / 2);
+  // 상세 칸: 지금 줄이 도구 호출이면 그 호출, 아니면 그대로 둔다
+  if (last && last.e.call != null) box.querySelector(".fdet").innerHTML = callDetail(flow.calls[last.e.call], last.e.call);
   flowPaint();
+}
+
+// ---------------- 흐름도 상세 (docs/flow_detail_plan.md) — 감사·DB·분석 로그에서 ----------------
+const pre = (v) => `<pre>${esc(typeof v === "string" ? v.trim() : JSON.stringify(v, null, 2))}</pre>`;
+
+function callDetail(c, i) {
+  if (!c) return `<p class="muted">상세 기록이 없습니다.</p>`;
+  const same = flow.calls.filter((x) => x.agent === c.agent && x.tool === c.tool);
+  const nth = same.indexOf(c) + 1;
+  const deny = c.decision === "deny";
+  const st = deny ? `<span class="tag bad">실행 안 함</span>` : c.outcome === "ok" && c.ok !== false ? `<span class="tag ok">성공</span>`
+    : `<span class="tag bad">${esc(c.ok === false ? "계산 오류" : c.outcome || "?")}</span>`;
+  let html = `<div class="fdh"><b>${esc(FLOW_NAME[c.agent] || c.agent)} → ${esc(c.tool)}</b>${same.length > 1 ? ` <span class="muted">${nth}/${same.length}번째</span>` : ""} ${st}
+    ${c.elapsed_ms != null ? `<span class="muted">${(c.elapsed_ms / 1000).toFixed(1)}초</span>` : ""} <span class="muted">· 규칙 ${esc(c.rule || "-")}</span></div>`;
+  if (deny) html += `<p class="err">거부 사유: ${esc(c.reason || "-")}</p>`;
+  if (c.sql) html += `<div class="muted">SQL</div>${pre(c.sql)}${c.params && Object.keys(c.params).length ? `<div class="muted">파라미터</div>${pre(c.params)}` : ""}`;
+  else if (c.code) html += `<div class="muted">계산 코드</div>${pre(c.code)}`;
+  else if (c.args != null && c.args !== "") html += `<div class="muted">입력</div>${pre(c.args)}`;
+  if (c.error) html += `<div class="err">오류</div>${pre(c.error)}`;
+  return html;
+}
+
+function agentDetail(agent) {
+  const a = flow.agents[agent] || {};
+  const name = esc(FLOW_NAME[agent] || agent);
+  let body = "";
+  if (agent === "main" && a.tasks) body = `<div class="muted">하위 agent에 맡긴 일</div>${pre(a.tasks.map((t) => `[${t.agent}] ${t.task}`).join("\n"))}`;
+  if (agent === "analysis" && a.plan) body = `<div class="muted">분석 계획</div>${pre(a.plan)}`;
+  if (agent === "db" && a.structured) body = a.structured.map((s, i) => `<div class="muted">질문 해석${a.structured.length > 1 ? ` (${i + 1}번째 호출)` : ""}</div>${pre(s)}`).join("");
+  const n = flow.calls.filter((c) => c.agent === agent).length;
+  return `<div class="fdh"><b>${name}</b> <span class="muted">도구 호출 ${n}번</span></div>${body || `<p class="muted">계획·해석 기록이 없습니다.</p>`}`;
 }
 
 function flowPaint() {

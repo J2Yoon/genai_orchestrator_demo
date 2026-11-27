@@ -105,3 +105,63 @@ def test_admin_flag_comes_from_server_user_list():
     assert is_admin("admin01") and not is_admin("proc01") and not is_admin(None) and not is_admin("nobody")
     html = open("web/index.html", encoding="utf-8").read()
     assert 'id="traceLink"' in html and "hidden" in html.split('id="traceLink"')[1].split(">")[0]  # 기본은 숨김
+
+
+# ---------------- 흐름도 상세 (docs/flow_detail_plan.md) ----------------
+def _audit(agent, tool, ts, ms, decision="allow", **kw):
+    from contracts.tool_hooks import audit_target
+
+    p = audit_target()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    rec = {"ts": ts, "agent": agent, "tool": tool, "trace_id": "tr-00000000fd", "args": kw.pop("args", ""), "decision": decision,
+           "rule": "r", "elapsed_ms": None if decision == "deny" else ms, **kw}
+    if decision == "allow":
+        rec.setdefault("outcome", "ok")
+    with open(p, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def _ev(agent, kind, step, ts, **kw):
+    return {"ts": ts, "agent": agent, "depth": 1, "kind": kind, "step": step, "label": step, **kw}
+
+
+def test_flow_details_pairs_calls(tmp_shared):
+    tr = "tr-00000000fd"
+    # 계산 3번(순서대로), 동시에 시작한 SQL 2개(짧은 것이 먼저 끝남), 거부 1번
+    for n, (s, ms) in enumerate(((10, 500), (12, 700), (14, 300)), start=1):
+        _audit("analysis", "run_python", T0 + s + ms / 1000, ms, args="code")
+        write("analysis", "python", T0 + s + ms / 1000, trace_id=tr, n=n, ok=n != 2, code=f"print({n})", error="E" if n == 2 else "")
+    _audit("db", "run_sql", T0 + 20 + 5.0, 5000, args="q1")  # 20초 시작, 5초
+    _audit("db", "run_sql", T0 + 20.1 + 1.0, 1000, args="q2")  # 20.1초 시작, 1초 → 먼저 끝남
+    write("db", "tool", T0 + 20, trace_id=tr, tool="run_sql", sql="SELECT 1", params={})
+    write("db", "tool", T0 + 20.1, trace_id=tr, tool="run_sql", sql="SELECT 2", params={"a": 1})
+    _audit("analysis", "run_python", T0 + 30, 0, decision="deny", reason="상한")
+    write("db", "structured", T0 + 19, trace_id=tr, structured={"request_type": "lookup"})
+    write("analysis", "plan", T0 + 5, trace_id=tr, plan={"skill": "yield_trend"})
+    events = []
+    for s, ms in ((10, 500), (12, 700), (14, 300)):
+        events += [_ev("analysis", "start", "run_python", T0 + s), _ev("analysis", "end", "run_python", T0 + s + ms / 1000, elapsed_ms=ms, status="ok")]
+    events += [_ev("db", "start", "run_sql", T0 + 20), _ev("db", "start", "run_sql", T0 + 20.1),
+               _ev("db", "end", "run_sql", T0 + 21.1, elapsed_ms=1000, status="ok"), _ev("db", "end", "run_sql", T0 + 25, elapsed_ms=5000, status="ok"),
+               _ev("analysis", "end", "run_python", T0 + 30, status="denied"), _ev("analysis", "info", "think", T0 + 31)]
+    d = tv.flow_details(tr, events)
+    calls, ev = d["calls"], d["events"]
+    code = lambda e: calls[e["call"]].get("code")  # noqa: E731
+    assert [code(e) for e in ev[:6]] == ["print(1)"] * 2 + ["print(2)"] * 2 + ["print(3)"] * 2  # 같은 도구 순서대로
+    assert calls[ev[2]["call"]]["error"] == "E" and calls[ev[2]["call"]]["ok"] is False
+    sql = lambda e: calls[e["call"]]["sql"]  # noqa: E731
+    assert [sql(e) for e in ev[6:10]] == ["SELECT 1", "SELECT 2", "SELECT 2", "SELECT 1"]  # 먼저 끝난 짧은 호출에 맞게
+    assert calls[ev[10]["call"]]["decision"] == "deny" and calls[ev[10]["call"]]["reason"] == "상한"
+    assert "call" not in ev[11]  # 도구가 아닌 줄
+    assert d["agents"]["analysis"]["plan"]["skill"] == "yield_trend" and d["agents"]["db"]["structured"][0]["request_type"] == "lookup"
+
+
+def test_flow_details_without_logs_and_long_code(tmp_shared):
+    tr = "tr-00000000fd"
+    events = [_ev("db", "start", "run_sql", T0), _ev("db", "end", "run_sql", T0 + 1, elapsed_ms=1000, status="ok")]
+    d = tv.flow_details(tr, events)
+    assert d["calls"] == [] and all("call" not in e for e in d["events"])  # 짝 없으면 빈칸
+    _audit("analysis", "run_python", T0 + 1, 100)
+    write("analysis", "python", T0 + 1, trace_id=tr, n=1, ok=True, code="x" * (tv.DETAIL_CHARS + 50), error="")
+    c = tv.flow_details(tr, [])["calls"][0]
+    assert len(c["code"]) < tv.DETAIL_CHARS + 20 and c["code"].endswith("(+50자)")

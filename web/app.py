@@ -375,8 +375,11 @@ def trace_flow(trace_id: str, user_id: str | None = None) -> dict:
     """흐름도 재생용 진행 이벤트 전부 (docs/agent_flow_plan.md). 추적 보기와 같은 권한(관리자)."""
     if progress.path_for(trace_id) is None:
         raise HTTPException(400, "잘못된 ID")
+    from contracts import trace_view
+
     _trace_viewer(user_id, trace_id + ":flow")
-    return {"trace_id": trace_id, "events": progress.read_flow(trace_id)}
+    # 이벤트에 호출 번호(call)를 붙이고, 호출 상세(인자·SQL·코드·허용 여부)와 agent별 계획을 함께 (docs/flow_detail_plan.md)
+    return {"trace_id": trace_id, **trace_view.flow_details(trace_id, progress.read_flow(trace_id))}
 
 
 def main() -> None:

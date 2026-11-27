@@ -30,6 +30,21 @@
 @keyframes fv-pulse { 50% { box-shadow:0 0 0 6px color-mix(in srgb, var(--c, var(--fv-main)) 15%, transparent) } }
 @media (prefers-reduced-motion: reduce) { .fv-node.busy, .fv-chip.busy { animation:none } }
 .fv-node.fail, .fv-chip.fail { border-color:var(--fv-bad) } .fv-chip.fail { color:var(--fv-bad) }
+/* 오류 표시 (docs/flow_error_plan.md): 시작된 실패 = 진한 빨강, 아래에서 올라온 실패 = 연한 빨강(점선), 되묻기 = 노랑 */
+.fv { --fv-ask:#b26a00 }
+@media (prefers-color-scheme: dark) { .fv { --fv-ask:#e0a54a } }
+.fv-node.fail { background:color-mix(in srgb, var(--fv-bad) 9%, var(--fv-panel)) } .fv-node.fail .sb { color:var(--fv-bad) }
+.fv-node.failw { border-color:color-mix(in srgb, var(--fv-bad) 55%, var(--fv-line)); border-style:dashed; border-left-style:solid } .fv-node.failw .sb { color:var(--fv-bad) }
+.fv-node.ask, .fv-chip.ask { border-color:var(--fv-ask) } .fv-node.ask .sb { color:var(--fv-ask) }
+.fv-l.ask { color:var(--fv-ask) }
+.fv-tag.ask { color:var(--fv-ask) }
+.fv-code { font:11.5px Consolas,monospace; background:var(--fv-code); padding:0 5px; border-radius:4px }
+.fv-banner { display:flex; flex-direction:column; gap:4px; margin:0 0 8px }
+.fv-fail { text-align:left; font:inherit; font-size:13px; padding:7px 10px; border:1px solid var(--fv-bad); border-left:5px solid var(--fv-bad); border-radius:7px;
+  background:color-mix(in srgb, var(--fv-bad) 8%, var(--fv-panel)); color:var(--fv-fg); cursor:pointer }
+.fv-fail:hover, .fv-fail:focus-visible { background:color-mix(in srgb, var(--fv-bad) 15%, var(--fv-panel)) }
+.fv-fail b { color:var(--fv-bad) } .fv-fail .act { color:var(--fv-muted) }
+.fv-det p { margin:4px 0 }
 .fv-ctrl { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:0 0 8px }
 .fv-ctrl button, .fv-ctrl select { font:inherit; padding:3px 8px; border:1px solid var(--fv-line); border-radius:6px; background:var(--fv-panel); color:var(--fv-fg); cursor:pointer }
 .fv-ctrl .pos { color:var(--fv-muted); font-size:12px; font-variant-numeric:tabular-nums }

@@ -299,6 +299,7 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
             user_id=getattr(user, "user_id", None), dept=getattr(user, "dept", None),
             route=[x["agent"] for x in steps], step_status=[x["status"] for x in steps],
             tasks=[{"agent": x["agent"], "task": x["task"], "refs": x["refs"]} for x in steps],  # 지시문 추적용
+            step_errors=[x.get("error") for x in steps],  # 단계별 실패 원인 — 실행 전에 막은 호출의 사유는 여기에만 남는다 (docs/flow_error_plan.md)
             answer=answer[:800], subcalls=s.subcalls,
             clarify_streak=session.clarify_streak, llm_calls=calls, input_tokens=inp, output_tokens=outp,
             cache_read_tokens=cache_read, cache_write_tokens=cache_write,
@@ -349,11 +350,11 @@ async def _lifespan(_app):
     m = _qa(qa_store.mark_running_lost) or 0  # 질의응답 기록도 같은 처리 (T3)
     if n or m:
         log_event("main", "results_lost", count=n, qa_turns=m)
-    yield
     import asyncio
 
     # 하위 agent 계약 버전 확인 (저장소 분리 대비) — 기다리지 않는다. 꺼져 있으면 첫 호출 응답에서 다시 판정
     asyncio.get_running_loop().run_in_executor(None, compat.probe, ["db", "analysis", "codegen"])
+    yield
 
 
 app = FastAPI(title="main agent", version=CONTRACT_VERSION, lifespan=_lifespan)

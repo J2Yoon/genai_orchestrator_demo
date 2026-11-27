@@ -372,8 +372,10 @@ def my_flow(trace_id: str, user_id: str | None = None) -> dict:
     events = progress.read_flow(trace_id)
     # 호출 상세(SQL·코드·인자): 관리자 + 본인(질문한 사람은 그 데이터와 관련 있는 사람). 본인에게 숨기려면 FLOW_DETAILS_FOR_OWNER=0
     if admin or os.getenv("FLOW_DETAILS_FOR_OWNER", "1") != "0":
-        return {"trace_id": trace_id, "details": True, **trace_view.flow_details(trace_id, events)}
-    return {"trace_id": trace_id, "details": False, "events": events}
+        return {"trace_id": trace_id, "details": True, **trace_view.flow_details(trace_id, events, admin=admin)}  # 오류 원문은 관리자만
+    # 상세는 숨겨도 '어디서 왜 실패했나'(원인 문장·할 일)는 본인에게 보여 준다 (docs/flow_error_plan.md)
+    evs, failures = trace_view.attach_failures(trace_id, events)
+    return {"trace_id": trace_id, "details": False, "events": evs, "failures": failures}
 
 
 @app.get("/trace")
@@ -411,7 +413,7 @@ def trace_flow(trace_id: str, user_id: str | None = None) -> dict:
 
     _trace_viewer(user_id, trace_id + ":flow")
     # 이벤트에 호출 번호(call)를 붙이고, 호출 상세(인자·SQL·코드·허용 여부)와 agent별 계획을 함께 (docs/flow_detail_plan.md)
-    return {"trace_id": trace_id, **trace_view.flow_details(trace_id, progress.read_flow(trace_id))}
+    return {"trace_id": trace_id, **trace_view.flow_details(trace_id, progress.read_flow(trace_id), admin=True)}
 
 
 def main() -> None:

@@ -88,13 +88,20 @@ async function loadUsers() {
   if (!users.length) $("msg").textContent = "관리자로 등록된 사용자가 없습니다";
 }
 
+// 목록의 점: Main이 답을 냈어도(ok) 하위 단계가 실패·막힘·되묻기면 그 상태로 (docs/flow_error_plan.md)
+function worst(t) {
+  if (t.status && t.status !== "ok") return t.status;
+  const st = t.step_status || [];
+  return st.find((s) => !["ok", "missing_info", "cancelled"].includes(s)) || st.find((s) => s === "missing_info") || t.status;
+}
+
 async function loadList() {
   $("msg").textContent = "불러오는 중…";
   try {
     const { traces } = await api(`/api/traces?days=${$("days").value}`);
     $("list").innerHTML = traces.map((t) => `
       <div class="row${t.trace_id === current ? " on" : ""}" data-id="${esc(t.trace_id)}" tabindex="0">
-        <div class="q"><span class="dot ${cls(t.status)}"></span>${esc(t.question) || "<span class='muted'>(질문 없음)</span>"}</div>
+        <div class="q"><span class="dot ${cls(worst(t))}" title="${esc(STATUS[worst(t)] || worst(t))}"></span>${esc(t.question) || "<span class='muted'>(질문 없음)</span>"}</div>
         <div class="m"><span>${when(t.ts)}</span><span>${esc(t.user_id || "-")}</span><span>${(t.elapsed_s ?? 0).toFixed(1)}초</span>
           <span>${(t.route || []).map((a) => NAME[a] || a).join(" → ") || "하위 호출 없음"}</span></div>
       </div>`).join("") || `<p class="muted" style="padding:14px">기록이 없습니다.</p>`;

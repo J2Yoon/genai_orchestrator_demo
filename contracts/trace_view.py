@@ -195,8 +195,163 @@ def attach_calls(events: list[dict], calls: list[dict]) -> list[dict]:
     return out
 
 
-def flow_details(trace_id: str, events: list[dict], days: int = 14, base: Path | None = None) -> dict:
-    """흐름 이벤트(call 번호 붙임) + 호출 상세 + agent별 계획·해석·맡긴 일."""
+# ---------------- 흐름도 오류 표시 (docs/flow_error_plan.md) ----------------
+# 진행 이벤트에는 상태만 있다. 왜 실패했는지·무엇이 실행되지 않았는지를 이미 쌓는 로그(invoke, Main summary·exception)에서 붙인다.
+AGENT_LABEL = {"main": "Main", "db": "DB agent", "analysis": "분석 agent", "codegen": "코드 생성 agent"}
+_NOT_FAIL = ("ok", "missing_info", "cancelled")  # 정보 부족은 되묻기, 취소는 사용자가 한 일 — 실패로 칠하지 않는다
+
+
+def _cause(agent: str, code: str | None, http: int | None = None) -> dict:
+    from contracts.errors import describe
+
+    cause, action, retry = describe(code, agent, http)
+    return {"code": code or "INTERNAL", "http": http, "cause": cause, "action": action, "retry": retry}
+
+
+def _is_agent_call(step: str) -> str | None:
+    """하위 agent를 부르는 도구면 그 agent 이름 (call_db_agent → db)."""
+    if step == "db_call":
+        return "db"
+    if step.startswith("call_") and step.endswith("_agent"):
+        return step[5:-6]
+    return None
+
+
+def attach_failures(trace_id: str, events: list[dict], days: int = 14, base: Path | None = None, admin: bool = False) -> tuple[list[dict], list[dict]]:
+    """반환 (이벤트, 실패 요약). 이벤트에 붙이는 것:
+    - 하위 agent 끝(status가 실패): fail {status, code, http, cause, action, retry, timed_out, caused_by, origin, error(관리자만)}
+    - 하위 agent 끝(정보 부족): ask True  — 실패가 아니라 되묻기
+    - 하위 agent를 부른 쪽의 호출 끝: sub_status (호출은 돌아왔어도 하위가 실패했으면 실패로 보이게)
+    - Main이 실행 전에 막은 호출: kind='blocked' 이벤트를 단계 순서 자리에 끼움 (시각 기록이 없어 자리는 추정)
+    - Main 자신의 실패: Main 끝 이벤트에 fail
+    짝을 못 찾으면 붙이지 않는다 (틀린 짝보다 빈칸)."""
+    since = _since(days)
+    out = [dict(e) for e in events]
+    invokes = {a: list(read_events(a, since=since, event="invoke", trace_id=trace_id, base=base)) for a in SUB_AGENTS}
+
+    # 1) 하위 agent 끝 ↔ invoke 로그 (끝 시각이 가장 가까운 것)
+    for ev in out:
+        if ev.get("step") != "agent" or ev.get("kind") != "end" or ev.get("agent") not in SUB_AGENTS:
+            continue
+        status = ev.get("status") or "ok"
+        if status == "missing_info":
+            ev["ask"] = True
+        if status in _NOT_FAIL:
+            continue
+        pool = invokes[ev["agent"]]
+        inv = min(pool, key=lambda x: abs(float(x["ts"]) - float(ev.get("ts") or 0))) if pool else None
+        if inv is not None and abs(float(inv["ts"]) - float(ev.get("ts") or 0)) <= 3.0:
+            pool.remove(inv)
+            f = {"status": status, **_cause(ev["agent"], inv.get("error_code"), inv.get("error_http")), "timed_out": bool(inv.get("timed_out"))}
+            cb = inv.get("caused_by")
+            if cb and cb.get("agent") and cb.get("agent") != ev["agent"]:
+                f["caused_by"] = {"agent": cb["agent"], **_cause(cb["agent"], cb.get("error_code"), cb.get("error_http"))}
+            if admin and inv.get("error"):
+                f["error"] = str(inv["error"])[:300]
+        else:
+            f = {"status": status}
+        f["origin"] = "caused_by" not in f  # 여기서 시작된 실패인가 (아래에서 올라온 것이 아닌가)
+        ev["fail"] = f
+
+    # 2) 부른 쪽의 호출 끝 ← 그 호출로 돈 하위 agent의 실제 결과 (뒤에서부터 가장 가까운, 아직 안 쓴 끝)
+    used: set[int] = set()
+    for i, ev in enumerate(out):
+        target = _is_agent_call(str(ev.get("step") or "")) if ev.get("kind") == "end" else None
+        if not target:
+            continue
+        d = (ev.get("depth") or 0) + 1
+        j = next((j for j in range(i - 1, -1, -1) if j not in used and out[j].get("step") == "agent" and out[j].get("kind") == "end"
+                  and out[j].get("agent") == target and (out[j].get("depth") or 0) == d), None)
+        if j is not None:
+            used.add(j)
+            ev["sub_status"] = out[j].get("status") or "ok"
+            if out[j].get("fail"):
+                ev["sub_cause"] = out[j]["fail"].get("cause")
+
+    # 2-1) 하위 agent가 **시작도 못 한** 호출 (서버가 꺼짐·연결 실패·시간 초과): 하위의 끝 이벤트가 없어 위에서 못 잡는다.
+    #      부른 쪽의 호출 로그(call: target·status·error_code)로 그 호출 줄에 직접 붙인다 — 2026-11-27 DB agent를 내리고 확인하다 발견
+    for caller in AGENTS:
+        logs = [c for c in read_events(caller, since=since, event="call", trace_id=trace_id, base=base)]
+        for ev in out:
+            target = _is_agent_call(str(ev.get("step") or "")) if ev.get("kind") == "end" and ev.get("agent") == caller else None
+            if not target:
+                continue
+            pool = [c for c in logs if c.get("target") == target]
+            c = min(pool, key=lambda x: abs(float(x["ts"]) - float(ev.get("ts") or 0))) if pool else None
+            if c is None or abs(float(c["ts"]) - float(ev.get("ts") or 0)) > 3.0:
+                continue
+            logs.remove(c)
+            if c.get("status") == "error" and c.get("error_kind") not in ("missing_info", "cancelled", "not_allowed") and "sub_status" not in ev:
+                ev["sub_status"] = "system"
+                ev["fail"] = {"status": "system", "origin": True, "unreached": True,  # 하위 agent에 닿지 못함
+                              **_cause(target, c.get("error_code"), c.get("error_http"))}
+
+    # 2-2) 권한으로 거부된 도구·호출: 실행되지 않았다 — 요약에 올린다 (거부 사유 상세는 호출 상세에 이미 있다)
+    for ev in out:
+        if ev.get("kind") == "end" and ev.get("status") == "denied" and "fail" not in ev:
+            ev["fail"] = {"status": "denied", "origin": True, **_cause(ev.get("agent"), "NOT_ALLOWED")}
+
+    # 3) Main 요약: 막힌 호출 · Main 자신의 실패
+    mains = list(read_events("main", since=since, event="summary", trace_id=trace_id, base=base))
+    m = mains[-1] if mains else {}
+    route, statuses = m.get("route") or [], m.get("step_status") or []
+    errs = m.get("step_errors") or []  # 이 칸이 생기기 전의 요청에는 없다 → 사유 없음
+    main_ends = [i for i, e in enumerate(out) if e.get("agent") == "main" and e.get("kind") == "end" and _is_agent_call(str(e.get("step") or ""))]
+    inserts, before = [], 0  # (끼울 자리, 이벤트)
+    for k, (agent, status) in enumerate(zip(route, statuses)):
+        if status != "blocked":
+            before += 1
+            continue
+        code = (errs[k] or {}).get("code") if k < len(errs) and errs[k] else None
+        if before and before <= len(main_ends):
+            at = main_ends[before - 1] + 1
+        else:  # 첫 단계부터 막혔거나 자리를 모르면 Main 끝 바로 앞
+            at = next((i for i, e in enumerate(out) if e.get("agent") == "main" and e.get("step") == "agent" and e.get("kind") == "end"), len(out))
+        prev = out[at - 1] if at else {}
+        f = {"status": "blocked", "origin": True, **(_cause(agent, code) if code else {"cause": "실행하지 않았습니다 (사유 기록 없음)", "action": "", "retry": False})}
+        inserts.append((at, {"ts": prev.get("ts", 0), "agent": "main", "depth": 0, "kind": "blocked", "step": f"call_{agent}_agent",
+                             "label": f"{AGENT_LABEL.get(agent, agent)} 호출하지 않음", "status": "blocked", "fail": f}))
+    for at, ev in sorted(inserts, key=lambda x: x[0], reverse=True):  # 뒤에서부터 끼워야 앞 자리가 밀리지 않는다
+        out.insert(at, ev)
+
+    if m.get("status") in ("error", "recursion_limit"):
+        end = next((e for e in reversed(out) if e.get("agent") == "main" and e.get("step") == "agent" and e.get("kind") == "end"), None)
+        if end is not None:
+            exc = list(read_events("main", since=since, event="exception", trace_id=trace_id, base=base))
+            code = "RECURSION_LIMIT" if m["status"] == "recursion_limit" else ((exc[-1].get("error_code") if exc else None) or "INTERNAL")
+            f = {"status": m["status"], "origin": True, **_cause("main", code, exc[-1].get("error_http") if exc else None)}
+            if admin and exc and exc[-1].get("error"):
+                f["error"] = str(exc[-1]["error"])[:300]
+            end["fail"] = f
+
+    # 4) 요약 (흐름도 위 배너): 시작점인 실패와 막힌 호출만. 올라온 실패는 시작점을 가리킨다
+    failures = []
+    for i, ev in enumerate(out):
+        f = ev.get("fail")
+        if not f or not f.get("origin"):
+            continue
+        who = AGENT_LABEL.get(ev.get("agent"), ev.get("agent"))
+        target = _is_agent_call(str(ev.get("step") or ""))
+        if ev.get("kind") == "blocked":
+            who = ev.get("label")
+        elif target:  # 호출 자체가 안 됨 (닿지 못함·권한 거부)
+            who = f"{who} → {AGENT_LABEL.get(target, target)} 호출"
+        elif ev.get("step") != "agent":
+            who = f"{who}의 도구 {ev.get('step')}"
+        elif (ev.get("depth") or 0) >= 2:
+            who += " (하위 agent가 부름)"
+        same = next((x for x in failures if (x["where"], x["code"], x["status"]) == (who, f.get("code"), f.get("status"))), None)
+        if same:  # 같은 곳에서 같은 원인으로 여러 번(다시 시도 등) — 한 줄로 묶고 횟수만
+            same["n"] = same.get("n", 1) + 1
+            continue
+        failures.append({"i": i, "where": who, "status": f.get("status"), "cause": f.get("cause") or "", "action": f.get("action") or "",
+                         "code": f.get("code")})
+    return out, failures
+
+
+def flow_details(trace_id: str, events: list[dict], days: int = 14, base: Path | None = None, admin: bool = False) -> dict:
+    """흐름 이벤트(call 번호 붙임) + 호출 상세 + agent별 계획·해석·맡긴 일 + 실패 원인(docs/flow_error_plan.md).
+    admin: 오류 원문까지 (기본은 원인 문장·할 일만)."""
     since = _since(days)
     calls = _calls(trace_id, since, base)
     agents: dict[str, dict] = {}
@@ -207,7 +362,8 @@ def flow_details(trace_id: str, events: list[dict], days: int = 14, base: Path |
         agents.setdefault("db", {})["structured"] = structured  # DB는 여러 번 불릴 수 있다 — 불린 순서대로
     for e in read_events("main", since=since, event="summary", trace_id=trace_id, base=base):
         agents.setdefault("main", {})["tasks"] = e.get("tasks")
-    return {"events": attach_calls(events, calls), "calls": calls, "agents": agents}
+    evs, failures = attach_failures(trace_id, attach_calls(events, calls), days, base, admin)
+    return {"events": evs, "calls": calls, "agents": agents, "failures": failures}
 
 
 def owner_of_trace(trace_id: str, days: int = 14, base: Path | None = None) -> str | None:

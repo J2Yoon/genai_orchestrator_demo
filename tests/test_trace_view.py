@@ -165,3 +165,30 @@ def test_flow_details_without_logs_and_long_code(tmp_shared):
     write("analysis", "python", T0 + 1, trace_id=tr, n=1, ok=True, code="x" * (tv.DETAIL_CHARS + 50), error="")
     c = tv.flow_details(tr, [])["calls"][0]
     assert len(c["code"]) < tv.DETAIL_CHARS + 20 and c["code"].endswith("(+50자)")
+
+
+# ---------------- 질문 화면 흐름도 (docs/flow_live_plan.md) ----------------
+def test_my_flow_owner_and_admin(tmp_shared):
+    from contracts import cancel, progress
+    from contracts.context import request_context
+    from web.app import app
+
+    c = TestClient(app)
+    tr = "tr-00000000fl"
+    seed(tr)  # Main 요약의 user_id = proc01
+    with request_context(tr, 0, "main"):
+        progress.emit("start", "agent", "Main 작업 시작")
+        progress.tool_start("main", "read_skill", {"name": "yield_trend"})
+    _audit("main", "read_skill", T0, 10, args="yield_trend")
+    get = lambda uid: c.get(f"/api/flow/{tr}", params={"user_id": uid})  # noqa: E731
+    mine = get("proc01")
+    assert mine.status_code == 200 and mine.json()["details"] is False and "calls" not in mine.json()  # 본인: 이름·상태만
+    assert [e["step"] for e in mine.json()["events"]] == ["agent", "read_skill"]
+    assert get("hr01").status_code == 403 and get("nobody").status_code == 403  # 남의 질문
+    assert c.get(f"/api/flow/{tr}").status_code == 403
+    adm = get("admin01").json()
+    assert adm["details"] is True and "calls" in adm  # 관리자: 호출 상세까지
+    cancel.register_owner(tr, "hr01")  # 진행 소유 표시가 있으면 그것이 먼저
+    assert get("hr01").status_code == 200
+    assert c.get("/api/flow/bad id", params={"user_id": "proc01"}).status_code == 400
+    assert c.get("/flow.js").status_code == 200 and c.get("/flow.css").status_code == 200

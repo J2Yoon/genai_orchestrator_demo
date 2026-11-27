@@ -43,37 +43,10 @@ th { color:var(--muted); font-weight:600; font-size:12px } td.n { text-align:rig
 pre { background:var(--code); padding:10px 12px; border-radius:6px; overflow-x:auto; font:12.5px/1.5 Consolas,monospace; white-space:pre-wrap; margin:6px 0 }
 .muted { color:var(--muted) } .err { color:var(--bad) }
 .scroll { overflow-x:auto }
-/* agent 흐름도 (docs/agent_flow_plan.md) */
-.flow { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:12px }
-@media (max-width: 1100px) { .flow { grid-template-columns:minmax(0,1fr) } }
-.tree, .flog { background:var(--panel); border:1px solid var(--line); border-radius:8px }
-.tree { padding:12px 14px; overflow-x:auto }
-.tree ul { list-style:none; margin:0; padding-left:22px; border-left:1px dashed var(--line) }
-.tree > ul { padding-left:0; border-left:0 }
-.tree li { margin:6px 0 }
-.fnode { display:inline-flex; flex-direction:column; min-width:150px; padding:5px 10px; border:1.5px solid var(--line); border-left:5px solid var(--c, var(--muted));
-  border-radius:7px; background:var(--panel); transition:box-shadow .25s, border-color .25s }
-.fnode .nm { font-weight:600 } .fnode .sb { color:var(--muted); font-size:12px; min-height:1.2em }
-.chips { display:flex; flex-wrap:wrap; gap:5px; margin:5px 0 0 }
-.chip { font-size:12px; padding:1px 8px; border:1.5px solid var(--line); border-radius:999px; color:var(--muted); transition:box-shadow .25s, border-color .25s }
-.fnode.on, .chip.on { border-color:var(--c, var(--accent)); box-shadow:0 0 0 3px color-mix(in srgb, var(--c, var(--accent)) 30%, transparent) }
-.chip.on { color:var(--fg) }
-.fnode.busy, .chip.busy { animation:pulse 1.2s ease-in-out infinite }
-@keyframes pulse { 50% { box-shadow:0 0 0 6px color-mix(in srgb, var(--c, var(--accent)) 15%, transparent) } }
-.fnode.fail, .chip.fail { border-color:var(--bad) } .chip.fail { color:var(--bad) }
-.chip .n { font-variant-numeric:tabular-nums; opacity:.7; margin-left:3px }
-.ctrl { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:0 0 8px }
-.ctrl .pos { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums }
-.flog { position:relative; max-height:420px; overflow:auto; font-size:12.5px; padding:6px 0 }
-.fl { display:grid; grid-template-columns:40px 52px minmax(0,1fr); gap:6px; padding:3px 12px; border-left:3px solid var(--c, var(--muted)); cursor:pointer }
-.fl.cur { background:var(--bg) } .fl.fut { opacity:.35 } .fl.quiet { color:var(--muted) } .fl.bad { color:var(--bad) }
-.fl .s { color:var(--muted); font-variant-numeric:tabular-nums }
-.fdet { margin-top:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; max-height:480px; overflow:auto }
-.fdh { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px }
-.fdet pre { max-height:340px; overflow:auto }
-.tree .fnode { cursor:pointer }
 @media (max-width: 820px) { .wrap { grid-template-columns:minmax(0,1fr); height:auto } #list { max-height:40vh; border-right:0; border-bottom:1px solid var(--line) } }
 </style>
+<link rel="stylesheet" href="/flow.css">
+<script src="/flow.js"></script>
 </head>
 <body>
 <header>
@@ -195,191 +168,19 @@ async function show(id) {
   } catch (e) { $("detail").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
-// ---------------- agent 흐름도 (docs/agent_flow_plan.md) ----------------
-// 진행 이벤트(contracts/progress.py)로 계층도를 만들고, 한 줄씩 재생하며 지금 일하는 칸에 불을 켠다. LLM을 다시 부르지 않는다.
-const FLOW_NAME = { main: "Main", db: "DB agent", analysis: "분석 agent", codegen: "코드 생성 agent" };
-const FLOW_KIND = { start: "시작", end: "끝", info: "" };
+// ---------------- agent 흐름도 — 공통 부품 web/flow.js (docs/agent_flow_plan.md · flow_detail_plan.md) ----------------
 let flow = null;
-
-function buildFlow(events) {
-  const nodes = { user: { id: "user", agent: "user", kids: [], tools: [] } };
-  const active = [];  // depth → 지금 일하는 agent 칸
-  const steps = events.map((e) => {
-    const d = e.depth ?? 0;
-    let node;
-    if (e.step === "agent" && e.kind === "start") {
-      const parent = d === 0 ? "user" : active[d - 1] || "user";
-      node = `${parent}>${e.agent}`;
-      if (!nodes[node]) { nodes[node] = { id: node, agent: e.agent, kids: [], tools: [], count: 0 }; nodes[parent].kids.push(node); }
-      nodes[node].count += 1;
-      active[d] = node; active.length = d + 1;
-    } else {
-      const owner = active[d] || `user>${e.agent}`;
-      if (!nodes[owner]) { nodes[owner] = { id: owner, agent: e.agent, kids: [], tools: [], count: 0 }; nodes.user.kids.push(owner); }
-      node = owner;
-      // 하위 agent 호출(call_*, db_call)은 도구 칸을 만들지 않고 그 agent 칸이 보여 준다
-      if (e.step !== "agent" && e.kind !== "info" && !e.step.startsWith("call_") && e.step !== "db_call") {
-        const leaf = `${owner}:${e.step}`;
-        if (!nodes[leaf]) { nodes[leaf] = { id: leaf, agent: e.agent, tool: e.step, label: e.label, count: 0 }; nodes[owner].tools.push(leaf); }
-        if (e.kind === "start") nodes[leaf].count += 1;
-        node = leaf;
-      }
-    }
-    return { e, node, owner: node.split(":")[0] };
-  });
-  return { nodes, steps, t0: events.length ? events[0].ts : 0 };
-}
-
-function treeHtml(nodes, id) {
-  const n = nodes[id];
-  if (n.agent === "user") {
-    const kids = n.kids.length ? `<ul>${n.kids.map((k) => `<li>${treeHtml(nodes, k)}</li>`).join("")}</ul>` : "";
-    return `<div class="fnode" data-n="user" style="--c:var(--muted)"><span class="nm">사용자</span><span class="sb">질문</span></div>${kids}`;
-  }
-  const c = `var(--${n.agent})`;
-  const box = `<div class="fnode" data-n="${esc(id)}" style="--c:${c}"><span class="nm">${esc(FLOW_NAME[n.agent] || n.agent)}${n.count > 1 ? ` <span class="muted">×${n.count}</span>` : ""}</span><span class="sb"></span></div>`;
-  const chips = n.tools.length ? `<div class="chips">${n.tools.map((t) => `<span class="chip" data-n="${esc(t)}" style="--c:${c}" title="${esc(nodes[t].label || "")}">${esc(nodes[t].tool)}${nodes[t].count > 1 ? `<span class="n">×${nodes[t].count}</span>` : ""}</span>`).join("")}</div>` : "";
-  const kids = n.kids.length ? `<ul>${n.kids.map((k) => `<li>${treeHtml(nodes, k)}</li>`).join("")}</ul>` : "";
-  return `${box}${chips}${kids}`;
-}
-
-function flowLine(s, i, t0) {
-  const e = s.e;
-  const bad = e.status && e.status !== "ok";
-  const what = [FLOW_KIND[e.kind], e.label, e.detail ? `· ${e.detail}` : "", bad ? `· ${STATUS[e.status] || e.status}` : "",
-    e.elapsed_ms != null ? `(${(e.elapsed_ms / 1000).toFixed(1)}초)` : ""].filter(Boolean).join(" ");
-  return `<div class="fl${e.kind === "info" ? " quiet" : ""}${bad ? " bad" : ""}" data-i="${i}" style="--c:var(--${e.agent})">
-    <span class="s">#${i + 1}</span><span class="s">${(e.ts - t0).toFixed(1)}s</span><span>${esc(FLOW_NAME[e.agent] || e.agent)} · ${esc(what)}</span></div>`;
-}
-
 async function loadFlow(id) {
-  if (flow) { clearTimeout(flow.timer); flow = null; }
+  if (flow) { flow.stop(); flow = null; }
   const box = $("flowbox");
   try {
-    const { events, calls = [], agents = {} } = await api(`/api/trace/${encodeURIComponent(id)}/flow`);
+    const d = await api(`/api/trace/${encodeURIComponent(id)}/flow`);
     if (current !== id || !$("flowbox")) return;
-    if (!events.length) { box.innerHTML = `<p class="muted">흐름 기록이 없습니다 (보관 기간이 지났거나 진행 기록 없이 실행된 요청).</p>`; return; }
-    const f = buildFlow(events);
-    box.innerHTML = `<div class="ctrl">
-        <button data-a="restart" title="처음부터">⏮</button><button data-a="back" title="이전 단계">◀</button>
-        <button data-a="play" title="재생 / 멈춤">▶</button><button data-a="next" title="다음 단계">▶|</button><button data-a="end" title="끝까지">⏭</button>
-        <select data-a="speed" title="재생 속도"><option value="0.5">0.5배</option><option value="1" selected>1배</option><option value="2">2배</option><option value="4">4배</option></select>
-        <span class="pos"></span></div>
-      <div class="flow"><div class="tree"><ul><li>${treeHtml(f.nodes, "user")}</li></ul></div>
-      <div class="flog">${f.steps.map((s, i) => flowLine(s, i, f.t0)).join("")}</div></div>
-      <div class="fdet"><p class="muted">줄을 누르거나 재생하면 그 호출의 입력·SQL·코드가 여기 보입니다. 계층도의 agent 상자를 누르면 그 agent의 계획·해석이 보입니다.</p></div>`;
-    flow = { ...f, idx: 0, playing: false, speed: 1, timer: null, calls, agents };
-    box.querySelector(".tree").addEventListener("click", (ev) => {
-      const n = ev.target.closest(".fnode")?.dataset.n; if (!n || n === "user") return;
-      flowPause(); box.querySelector(".fdet").innerHTML = agentDetail(flow.nodes[n].agent);
-    });
-    box.querySelector(".ctrl").addEventListener("click", (ev) => { const a = ev.target.closest("button")?.dataset.a; if (a) flowAct(a); });
-    box.querySelector("select").addEventListener("change", (ev) => { flow.speed = Number(ev.target.value); });
-    box.querySelector(".flog").addEventListener("click", (ev) => { const r = ev.target.closest(".fl"); if (r) { flowPause(); flowSeek(Number(r.dataset.i) + 1); } });
-    flowSeek(0); flowAct("play");  // 고르면 처음부터 재생
+    if (!d.events.length) { box.innerHTML = `<p class="muted">흐름 기록이 없습니다 (보관 기간이 지났거나 진행 기록 없이 실행된 요청).</p>`; return; }
+    flow = new FlowView(box);
+    flow.load(d.events, d);
+    flow.act("play");  // 고르면 처음부터 재생
   } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
-}
-
-function flowPause() { if (!flow) return; flow.playing = false; clearTimeout(flow.timer); flow.timer = null; flowPaint(); }
-
-function flowAct(a) {
-  if (!flow) return;
-  if (a === "play") {
-    if (flow.playing) return flowPause();
-    if (flow.idx >= flow.steps.length) flowSeek(0);
-    flow.playing = true; flowTick(); return;
-  }
-  flowPause();
-  if (a === "restart") flowSeek(0);
-  if (a === "back") flowSeek(flow.idx - 1);
-  if (a === "next") flowSeek(flow.idx + 1);
-  if (a === "end") flowSeek(flow.steps.length);
-}
-
-function flowTick() {
-  if (!flow || !flow.playing) return;
-  if (flow.idx >= flow.steps.length) { flow.playing = false; flowPaint(); return; }
-  flowSeek(flow.idx + 1);
-  const cur = flow.steps[flow.idx - 1].e, nxt = flow.steps[flow.idx]?.e;
-  // 실제 시간 간격을 따라가되 0.25~1.5초로 줄인다 (몇 분 걸린 분석도 짧게 재생)
-  const gap = nxt ? Math.min(1500, Math.max(250, (nxt.ts - cur.ts) * 120)) : 0;
-  flow.timer = setTimeout(flowTick, gap / flow.speed);
-}
-
-// n번째 이벤트까지 적용한 모습: 열린(start 후 end 전) 칸은 일하는 중, 마지막 이벤트의 칸은 빛, 실패한 칸은 빨강
-function flowSeek(n) {
-  flow.idx = Math.max(0, Math.min(n, flow.steps.length));
-  const open = new Map(), fail = new Set(), sub = {};
-  for (const s of flow.steps.slice(0, flow.idx)) {
-    const e = s.e;
-    if (e.kind === "start") open.set(s.node, (open.get(s.node) || 0) + 1);
-    if (e.kind === "end") {
-      const c = (open.get(s.node) || 1) - 1;
-      if (c) open.set(s.node, c); else open.delete(s.node);
-      if (e.status && e.status !== "ok") fail.add(s.node);
-    }
-    if (e.kind === "info") sub[s.owner] = e.label;
-    if (e.step === "agent" && e.kind === "end") sub[s.owner] = e.status === "ok" ? "완료" : STATUS[e.status] || e.status;
-  }
-  const last = flow.idx ? flow.steps[flow.idx - 1] : null;
-  const lit = new Set(last ? [last.node, last.owner] : []);
-  if (last && last.e.step.startsWith("call_") && last.e.step.endsWith("_agent")) {  // 하위 agent 호출: 부른 쪽과 불린 쪽을 함께
-    const target = last.e.step.slice(5, -6);
-    for (const k of flow.nodes[last.owner]?.kids || []) if (k.endsWith(">" + target)) lit.add(k);
-  }
-  if (last && (flow.idx === 1 || flow.idx === flow.steps.length)) lit.add("user");  // 질문과 최종 답
-  const box = $("flowbox");
-  box.querySelectorAll("[data-n]").forEach((el) => {
-    const id = el.dataset.n;
-    el.classList.toggle("busy", open.has(id));
-    el.classList.toggle("on", lit.has(id) || open.has(id));
-    el.classList.toggle("fail", fail.has(id));
-    const sb = el.querySelector(".sb"); if (sb && id !== "user") sb.textContent = sub[id] || "";
-  });
-  const log = box.querySelector(".flog");
-  log.querySelectorAll(".fl").forEach((r, i) => { r.classList.toggle("cur", i === flow.idx - 1); r.classList.toggle("fut", i >= flow.idx); });
-  const cur = log.querySelector(".fl.cur");
-  if (cur) log.scrollTop = Math.max(0, cur.offsetTop - log.clientHeight / 2);
-  // 상세 칸: 지금 줄이 도구 호출이면 그 호출, 아니면 그대로 둔다
-  if (last && last.e.call != null) box.querySelector(".fdet").innerHTML = callDetail(flow.calls[last.e.call], last.e.call);
-  flowPaint();
-}
-
-// ---------------- 흐름도 상세 (docs/flow_detail_plan.md) — 감사·DB·분석 로그에서 ----------------
-const pre = (v) => `<pre>${esc(typeof v === "string" ? v.trim() : JSON.stringify(v, null, 2))}</pre>`;
-
-function callDetail(c, i) {
-  if (!c) return `<p class="muted">상세 기록이 없습니다.</p>`;
-  const same = flow.calls.filter((x) => x.agent === c.agent && x.tool === c.tool);
-  const nth = same.indexOf(c) + 1;
-  const deny = c.decision === "deny";
-  const st = deny ? `<span class="tag bad">실행 안 함</span>` : c.outcome === "ok" && c.ok !== false ? `<span class="tag ok">성공</span>`
-    : `<span class="tag bad">${esc(c.ok === false ? "계산 오류" : c.outcome || "?")}</span>`;
-  let html = `<div class="fdh"><b>${esc(FLOW_NAME[c.agent] || c.agent)} → ${esc(c.tool)}</b>${same.length > 1 ? ` <span class="muted">${nth}/${same.length}번째</span>` : ""} ${st}
-    ${c.elapsed_ms != null ? `<span class="muted">${(c.elapsed_ms / 1000).toFixed(1)}초</span>` : ""} <span class="muted">· 규칙 ${esc(c.rule || "-")}</span></div>`;
-  if (deny) html += `<p class="err">거부 사유: ${esc(c.reason || "-")}</p>`;
-  if (c.sql) html += `<div class="muted">SQL</div>${pre(c.sql)}${c.params && Object.keys(c.params).length ? `<div class="muted">파라미터</div>${pre(c.params)}` : ""}`;
-  else if (c.code) html += `<div class="muted">계산 코드</div>${pre(c.code)}`;
-  else if (c.args != null && c.args !== "") html += `<div class="muted">입력</div>${pre(c.args)}`;
-  if (c.error) html += `<div class="err">오류</div>${pre(c.error)}`;
-  return html;
-}
-
-function agentDetail(agent) {
-  const a = flow.agents[agent] || {};
-  const name = esc(FLOW_NAME[agent] || agent);
-  let body = "";
-  if (agent === "main" && a.tasks) body = `<div class="muted">하위 agent에 맡긴 일</div>${pre(a.tasks.map((t) => `[${t.agent}] ${t.task}`).join("\n"))}`;
-  if (agent === "analysis" && a.plan) body = `<div class="muted">분석 계획</div>${pre(a.plan)}`;
-  if (agent === "db" && a.structured) body = a.structured.map((s, i) => `<div class="muted">질문 해석${a.structured.length > 1 ? ` (${i + 1}번째 호출)` : ""}</div>${pre(s)}`).join("");
-  const n = flow.calls.filter((c) => c.agent === agent).length;
-  return `<div class="fdh"><b>${name}</b> <span class="muted">도구 호출 ${n}번</span></div>${body || `<p class="muted">계획·해석 기록이 없습니다.</p>`}`;
-}
-
-function flowPaint() {
-  const box = $("flowbox"); if (!flow || !box || !box.querySelector(".ctrl")) return;
-  box.querySelector('[data-a="play"]').textContent = flow.playing ? "⏸" : "▶";
-  box.querySelector(".pos").textContent = `${flow.idx} / ${flow.steps.length}`;
 }
 
 $("list").addEventListener("click", (e) => { const r = e.target.closest(".row"); if (r) show(r.dataset.id); });

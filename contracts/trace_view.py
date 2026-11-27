@@ -208,3 +208,15 @@ def flow_details(trace_id: str, events: list[dict], days: int = 14, base: Path |
     for e in read_events("main", since=since, event="summary", trace_id=trace_id, base=base):
         agents.setdefault("main", {})["tasks"] = e.get("tasks")
     return {"events": attach_calls(events, calls), "calls": calls, "agents": agents}
+
+
+def owner_of_trace(trace_id: str, days: int = 14, base: Path | None = None) -> str | None:
+    """요청을 보낸 사용자: 진행 기록의 소유 표시(24시간 보관), 없으면 Main 요약의 user_id (docs/flow_live_plan.md)."""
+    from contracts.cancel import owner_of
+
+    who = owner_of(trace_id)
+    if who:
+        return who
+    for e in read_events("main", since=_since(days), event="summary", trace_id=trace_id, base=base):
+        who = e.get("user_id") or who
+    return who

@@ -132,7 +132,12 @@
     #chat { border-right: 0; border-bottom: 1px solid var(--line); }
     .msg { max-width: 100%; }
   }
+  .tracebtn { font: inherit; font-size: 12px; padding: 2px 10px; margin-left: 8px; border-radius: 10px; border: 1px solid var(--accent); background: none; color: var(--accent); cursor: pointer; }
+  .tracebtn:hover, .tracebtn:focus-visible { background: var(--accent-soft); }
+  #flow .fv-log { max-height: 300px; }
 </style>
+<link rel="stylesheet" href="/flow.css">
+<script src="/flow.js"></script>
 </head>
 <body>
 <header>
@@ -329,15 +334,25 @@ async function refreshHealth() {
   } catch (e) { $("mode").textContent = "서버 연결 실패"; }
 }
 
-function renderFlow(data) {
-  if (!data.steps || !data.steps.length) { $("flow").innerHTML = `<p class="muted">trace ${esc(data.trace_id)} · 하위 호출 없음</p>`; return; }
-  $("flow").innerHTML = `<p class="muted">trace ${esc(data.trace_id)} · ${esc(data.mode)}</p>` + data.steps.map((s, i) => `
-    <div class="step">
-      <div class="head"><span>${i + 1}. main → ${esc(s.agent)}</span><span><span class="badge ${esc(s.status)}">${esc(s.status)}</span> ${(s.elapsed_ms / 1000).toFixed(1)}s</span></div>
-      <div class="task">${esc(s.task)}</div>
-      ${(s.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("")}
-    </div>`).join("");
+// ---- 호출 흐름 (docs/flow_live_plan.md): 공통 부품 web/flow.js. 실행 중엔 실시간, 답 뒤엔 재생. ----
+// 도구·skill 이름은 모두에게, 호출 상세(SQL·코드·인자)는 관리자에게만 (서버가 판단)
+async function flowData(traceId) {
+  const r = await fetch(`/api/flow/${encodeURIComponent(traceId)}?user_id=${encodeURIComponent(userId() || "")}`);
+  if (!r.ok) throw new Error(r.status === 403 ? "본인 질문의 흐름만 볼 수 있습니다" : r.status === 400 ? "흐름 기록이 없는 요청입니다" : `오류 ${r.status}`);
+  return r.json();
 }
+async function openFlow(traceId) {
+  showPane("flow");
+  $("flow").innerHTML = `<p class="muted">trace ${esc(traceId)} 흐름 불러오는 중…</p>`;
+  try {
+    const d = await flowData(traceId);
+    if (!d.events.length) { $("flow").innerHTML = `<p class="muted">trace ${esc(traceId)} · 흐름 기록이 없습니다 (보관 14일이 지났거나 하위 호출 없이 끝난 요청).</p>`; return; }
+    const fv = new FlowView($("flow"), { narrow: true });
+    fv.load(d.events, d);
+    fv.act("play");
+  } catch (e) { $("flow").innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+document.addEventListener("click", e => { const b = e.target.closest(".tracebtn"); if (b) openFlow(b.dataset.trace); });
 
 async function openArtifact(id) {
   showPane("viewer");
@@ -417,6 +432,7 @@ class Progress {
     if (!r.ok) throw new Error("progress " + r.status);
     const d = await r.json();
     for (const ev of d.events) { this.add(ev); this.seen = ev.seq; }
+    if (this.onEvents && d.events.length) this.onEvents(d.events);  // 옆 패널 흐름도 (docs/flow_live_plan.md)
     return d.events.length;
   }
   // 답이 올 때까지: 응답을 받으면 바로 다음 요청. 오류면 잠깐 쉬고 다시 (서버 재시작·네트워크 끊김)
@@ -606,6 +622,9 @@ async function run(text, prog, pending) {
     $("log").scrollTop = $("log").scrollHeight;
   };
   const stop = new AbortController();
+  const fv = new FlowView($("flow"), { live: true, narrow: true });  // 옆 패널: 실시간 흐름도
+  $("flow").innerHTML = `<p class="muted">실행 중 — 흐름을 기다리는 중…</p>`; showPane("flow");
+  prog.onEvents = evs => fv.push(evs);
   prog.follow(stop.signal, paint);                 // 진행 단계: 롱 폴링 (네트워크)
   const timer = setInterval(paint, 1000);          // 경과 시간: 화면 안에서만 갱신 (네트워크 요청 없음)
   const finish = () => { clearInterval(timer); stop.abort(); };
@@ -630,14 +649,19 @@ async function run(text, prog, pending) {
     if (data.session_id) saveSession(data.session_id, uid);
     const refs = (data.artifacts || []).map(a => `<button class="ref" data-id="${esc(a.id)}">${esc(a.kind)}: ${esc(a.id)}</button>`).join("");
     wait.innerHTML = prog.doneHtml() + answerHtml(data) + notesHtml(data.notes) + suggHtml(data.suggestions) +
-      (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + feedbackHtml(data) + `<div class="meta">trace ${esc(data.trace_id)}</div>`;
+      (refs ? `<div style="margin-top:8px">${refs}</div>` : "") + feedbackHtml(data) + `<div class="meta">trace ${esc(data.trace_id)}` +
+      (data.trace_id && data.trace_id !== "-" ? `<button type="button" class="tracebtn" data-trace="${esc(data.trace_id)}">추적 확인하기</button>` : "") + `</div>`;
     bindSugg(wait, data.suggestions || []);
     bindFeedback(wait, uid, data.feedback);
-    renderFlow(data); showPane("flow");
+    prog.onEvents = null;
+    if (fv.events.length) {  // 실시간이 끝남 → 재생 조작, 관리자면 호출 상세까지
+      let d = null; try { d = await flowData(prog.traceId); } catch (e) {}
+      fv.setDone(d && d.events.length ? d : null);
+    } else $("flow").innerHTML = `<p class="muted">trace ${esc(data.trace_id)} · 하위 호출 없음</p>`;
     appendCharts(wait, data.artifacts);
     notifyDone(text, !String(data.answer || "").startsWith("요청을 끝까지 처리하지 못했습니다"));
   } catch (e) {
-    finish();
+    finish(); prog.onEvents = null; if (fv.events.length) fv.setDone();
     wait.innerHTML = prog.doneHtml() + `[연결 오류] ${esc(String(e))}`;
     notifyDone(text, false);
   } finally { setBusy(false); refreshHealth(); }

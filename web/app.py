@@ -344,6 +344,36 @@ def _trace_viewer(user_id: str | None, what: str) -> None:
         raise HTTPException(403, "추적 보기 권한이 없습니다")
 
 
+@app.get("/flow.js")
+def flow_js() -> FileResponse:
+    return FileResponse(HERE / "flow.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/flow.css")
+def flow_css() -> FileResponse:
+    return FileResponse(HERE / "flow.css", media_type="text/css", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/flow/{trace_id}")
+def my_flow(trace_id: str, user_id: str | None = None) -> dict:
+    """질문 화면의 흐름도 (docs/flow_live_plan.md): 본인 질문 또는 관리자.
+    도구·skill 이름·상태는 모두에게, 호출 상세(SQL·코드·인자·거부 사유)는 관리자에게만."""
+    from contracts import trace_view
+
+    if progress.path_for(trace_id) is None:
+        raise HTTPException(400, "잘못된 ID")
+    admin = bool(user_id) and resolve_user(user_id) is not None and trace_view.can_view(user_id)
+    mine = bool(user_id) and resolve_user(user_id) is not None and trace_view.owner_of_trace(trace_id) == user_id
+    audit({"agent": "web", "tool": "flow_view", "trace_id": trace_id, "user_id": user_id,
+           "decision": "allow" if admin or mine else "deny", "rule": "flow-admin" if admin else "flow-owner"})
+    if not (admin or mine):
+        raise HTTPException(403, "본인 질문의 흐름만 볼 수 있습니다")
+    events = progress.read_flow(trace_id)
+    if admin:
+        return {"trace_id": trace_id, "details": True, **trace_view.flow_details(trace_id, events)}
+    return {"trace_id": trace_id, "details": False, "events": events}
+
+
 @app.get("/trace")
 def trace_page() -> FileResponse:
     return FileResponse(HERE / "trace.html", headers={"Cache-Control": "no-store"})

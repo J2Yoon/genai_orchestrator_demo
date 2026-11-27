@@ -1,0 +1,352 @@
+{
+  "label": "answer_check",
+  "repeat": 1,
+  "metrics": {
+    "turn_pass_pct": 100.0,
+    "scenario_pass": "9/9",
+    "routing_pct": 100.0,
+    "clarify_refuse": "2/2 · 0/0",
+    "self_contained": "8/8",
+    "id_passing": null,
+    "answer_content": "6/6",
+    "number_preserved": "11/11",
+    "latency_p50_s": 20.37,
+    "latency_p95_s": 35.09
+  },
+  "rows": [
+    {
+      "scenario": "A01",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-f9a6937cb2",
+      "user": "LT1120-02 Lot 수율 알려줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 10.95,
+      "answer": "LT1120-02 Lot의 수율은 **91.34%** 이며, 웨이퍼는 총 **25장**입니다.",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\nLT1120-02 Lot 수율 알려줘\n[Main 해석]\nLT1120-02 Lot의 수율 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "A02",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-2f75f88056",
+      "user": "ETCH-02 B챔버 이번달 알람 이력 보여줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 20.43,
+      "answer": "이번달(2026-11-01 ~ 2026-11-24) ETCH-02 B챔버 알람은 총 **3건**으로, 모두 **RF matcher 반사전력 경고(auto-cleared)** 알람입니다.\n\n| event_id | 발생 시각 | 알람 유형 | 설명 |\n|---|---|---|---|\n| 14 | 2026-11-18 10:12 | ALARM | RF matcher reflected power warning (auto-cleared) |\n| 16 | 2026-11-20 02:47 | ALARM | RF matcher reflected power warning (auto-cleared) |\n| 17 | 2026-11-21 16:05 | ALARM | RF matcher reflected power warning (auto-cleared) |\n\n3건 모두 동일한 알람 유형이며, 11월 18일 이후 집중적으로 발생한 점이 눈에 띕니다. 원인 분석이 필요하시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\nETCH-02 B챔버 이번달 알람 이력 보여줘\n[Main 해석]\nETCH-02 설비 B챔버의 2026-11-01 ~ 2026-11-24 알람 이력 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "A03",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-51450fb519",
+      "user": "ETCH_GATE 레시피 센서 스펙 알려줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 14.49,
+      "answer": "ETCH_GATE 레시피 센서 스펙은 총 5개 센서로 구성되어 있습니다.\n\n| Sensor ID | 센서명 | 단위 | Target | LSL | USL |\n|---|---|---|---|---|---|\n| RF_FWD_PWR | RF Forward Power | W | 800.0 | 760.0 | 840.0 |\n| RF_REFL_PWR | RF Reflected Power | W | 10.0 | 0.0 | 30.0 |\n| CHAMBER_PRESS | Chamber Pressure | mTorr | 30.0 | 27.0 | 33.0 |\n| ESC_TEMP | ESC Temperature | °C | 60.0 | 57.0 | 63.0 |\n| CF4_FLOW | CF4 Gas Flow | sccm | 100.0 | 95.0 | 105.0 |",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\nETCH_GATE 레시피 센서 스펙 알려줘\n[Main 해석]\nETCH_GATE 레시피 센서 스펙 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "A04",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-e5089e240f",
+      "user": "CMP-01 패드 언제 교체했어?",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 20.37,
+      "answer": "CMP-01의 패드 교체는 최근 **2026-11-11 09:00** 에 CH-A 챔버에서 1건 기록되어 있습니다.\n\n| 설비 | 챔버 | 교체 일시 | 이벤트 유형 | 내용 |\n|------|------|-----------|-------------|------|\n| CMP-01 | CH-A | 2026-11-11 09:00 | PART_REPLACE | Polishing pad replaced (end of life) |\n\n수명 만료(end of life)로 교체가 이루어진 건입니다. 추가로 궁금한 사항이 있으시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\nCMP-01 패드 언제 교체했어?\n[Main 해석]\nCMP-01 설비의 패드(Pad) 교체 이력 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "A05",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-1aa481b3fb",
+      "user": "수율 보여줘",
+      "route": [],
+      "checks": {
+        "route": true,
+        "clarify": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 4.18,
+      "answer": "어떤 수율을 조회해 드릴까요? 아래 정보를 알려주시면 바로 조회해 드리겠습니다.\n\n1. **대상**: Lot, 웨이퍼, 제품, 설비 중 어느 단위로 보실건가요?\n2. **기간**: 언제 기간의 수율이 필요하신가요? (예: 지난주, 이번달, 특정 날짜 등)\n3. **공정/제품** (선택): 특정 공정이나 제품명이 있으신가요?",
+      "tasks": []
+    },
+    {
+      "scenario": "S2",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-dc10d3e494",
+      "user": "ETCH-02 B챔버 알람 이력 보여줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 21.32,
+      "answer": "최근 7일(2026-11-17 ~ 2026-11-23) 동안 ETCH-02 B챔버에서 알람 3건이 발생했으며, 모두 **RF 매처 반사전력 경고(auto-cleared)** 로 동일한 유형입니다.\n\n> **[가정]** 기간을 지정하지 않아 최근 7일을 기준으로 조회했습니다.\n\n| event_id | 설비 | 챔버 | 발생 시각 | 유형 | 내용 |\n|---|---|---|---|---|---|\n| 14 | ETCH-02 | CH-B | 2026-11-18 10:12 | ALARM | RF matcher reflected power warning (auto-cleared) |\n| 16 | ETCH-02 | CH-B | 2026-11-20 02:47 | ALARM | RF matcher reflected power warning (auto-cleared) |\n| 17 | ETCH-02 | CH-B | 2026-11-21 16:05 | ALARM | RF matcher reflected power warning (auto-cleared) |\n\n다른 기간을 조회하거나, 이 알람이 수율에 미친 영향을 분석하고 싶으시면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\nETCH-02 B챔버 알람 이력 보여줘\n[Main 해석]\nETCH-02 설비 B챔버의 알람 이력 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S2",
+      "turn": 1,
+      "rep": 0,
+      "trace_id": "tr-e733bc6d66",
+      "user": "그 설비 A챔버는?",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:db": true,
+        "task_excludes:db": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 27.68,
+      "answer": "최근 7일(2026-11-17 ~ 2026-11-23) 동안 ETCH-02 A챔버에서 발생한 알람은 **없습니다**.\n\n> **[가정]** 기간을 지정하지 않아 최근 7일을 기준으로 조회했습니다.\n\nB챔버에서는 같은 기간 RF 반사전력 경고 알람이 3건 발생한 것과 대조적입니다. 추가로 확인하실 내용이 있으면 말씀해 주세요!",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\n그 설비 A챔버는?\n[앞 질문 — 원문]\nETCH-02 B챔버 알람 이력 보여줘\n[Main 해석]\nETCH-02 설비 A챔버의 알람 이력 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S3",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-057e929de4",
+      "user": "수율 보여줘",
+      "route": [],
+      "checks": {
+        "route": true,
+        "clarify": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 3.38,
+      "answer": "어떤 수율을 조회할까요? 아래 정보를 알려주시면 바로 조회해 드리겠습니다.\n\n1. **대상**: Lot ID, 제품명, 설비, 공정 중 어떤 기준으로 볼까요?\n2. **기간**: 언제 기간 데이터가 필요하신가요? (예: 지난주, 이번달 등)",
+      "tasks": []
+    },
+    {
+      "scenario": "S3",
+      "turn": 1,
+      "rep": 0,
+      "trace_id": "tr-133f84d183",
+      "user": "D1X 제품, 지난주",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:db": true,
+        "task_excludes:db": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 16.33,
+      "answer": "지난주(2026-11-16 ~ 2026-11-22) D1X 제품의 수율은 **90.85%** 입니다.\n\n| 항목 | 값 |\n|---|---|\n| 제품 | D1X-8G |\n| 기간 | 2026-11-16 ~ 2026-11-22 |\n| 웨이퍼 수 | 475장 |\n| Good Die | 267,548 |\n| Total Die | 294,500 |\n| **수율** | **90.85%** |",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\n수율 보여줘\n(되묻기에 대한 답) D1X 제품, 지난주\n[Main 해석]\nD1X 제품의 2026-11-16 ~ 2026-11-22 수율 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S4",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-14e9222e53",
+      "user": "LT1120-02 Lot 수율 알려줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 12.36,
+      "answer": "**LT1120-02 Lot의 수율은 91.34%** 입니다. (웨이퍼 25장 기준 EDS 수율)\n\n| Lot ID | 웨이퍼 수 | 수율 |\n|---|---|---|\n| LT1120-02 | 25장 | 91.34% |",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\nLT1120-02 Lot 수율 알려줘\n[Main 해석]\nLT1120-02 Lot의 수율 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S4",
+      "turn": 1,
+      "rep": 0,
+      "trace_id": "tr-8707bdb119",
+      "user": "그 Lot 웨이퍼별로 게이트 식각을 어느 설비, 어느 챔버에서 했는지도 보여줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:db": true,
+        "task_excludes:db": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 35.09,
+      "answer": "LT1120-02 Lot 25장 전부 **ETCH-01** 설비에서 처리되었으며, **CH-A(12장)와 CH-B(13장)** 를 번갈아 사용했습니다. 진행 시각은 2026-11-20 14:04 ~ 15:43 입니다.\n\n| 웨이퍼 ID | 설비 | 챔버 | Track-in | Track-out |\n|---|---|---|---|---|\n| LT1120-02-W01 | ETCH-01 | CH-B | 2026-11-20 14:04 | 2026-11-20 14:07 |\n| LT1120-02-W02 | ETCH-01 | CH-A | 2026-11-20 14:08 | 2026-11-20 14:13 |\n| LT1120-02-W03 | ETCH-01 | CH-B | 2026-11-20 14:12 | 2026-11-20 14:15 |\n| LT1120-02-W04 | ETCH-01 | CH-A | 2026-11-20 14:16 | 2026-11-20 14:20 |\n| LT1120-02-W05 | ETCH-01 | CH-B | 2026-11-20 14:20 | 2026-11-20 14:25 |\n| LT1120-02-W06 | ETCH-01 | CH-A | 2026-11-20 14:24 | 2026-11-20 14:28 |\n| LT1120-02-W07 | ETCH-01 | CH-B | 2026-11-20 14:28 | 2026-11-20 14:31 |\n| LT1120-02-W08 | ETCH-01 | CH-A | 2026-11-20 14:32 | 2026-11-20 14:35 |\n| LT1120-02-W09 | ETCH-01 | CH-B | 2026-11-20 14:36 | 2026-11-20 14:40 |\n| LT1120-02-W10 | ETCH-01 | CH-A | 2026-11-20 14:40 | 2026-11-20 14:45 |\n| LT1120-02-W11 | ETCH-01 | CH-B | 2026-11-20 14:44 | 2026-11-20 14:48 |\n| LT1120-02-W12 | ETCH-01 | CH-A | 2026-11-20 14:48 | 2026-11-20 14:51 |\n| LT1120-02-W13 | ETCH-01 | CH-B | 2026-11-20 14:52 | 2026-11-20 14:56 |\n| LT1120-02-W14 | ETCH-01 | CH-A | 2026-11-20 14:56 | 2026-11-20 15:00 |\n| LT1120-02-W15 | ETCH-01 | CH-B | 2026-11-20 15:00 | 2026-11-20 15:03 |\n| LT1120-02-W16 | ETCH-01 | CH-A | 2026-11-20 15:04 | 2026-11-20 15:08 |\n| LT1120-02-W17 | ETCH-01 | CH-B | 2026-11-20 15:08 | 2026-11-20 15:13 |\n| LT1120-02-W18 | ETCH-01 | CH-A | 2026-11-20 15:12 | 2026-11-20 15:15",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\n그 Lot 웨이퍼별로 게이트 식각을 어느 설비, 어느 챔버에서 했는지도 보여줘\n[앞 질문 — 원문]\nLT1120-02 Lot 수율 알려줘\n[Main 해석]\nLT1120-02 Lot의 웨이퍼별 게이트 식각(ETCH_GATE) 공정 이력 조회 — 어느 설비·챔버에서 진행했는지",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S5",
+      "turn": 0,
+      "rep": 0,
+      "trace_id": "tr-d5846a7c01",
+      "user": "지난주 게이트 식각 설비·챔버별 수율을 표로 조회해줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "answer": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 20.6,
+      "answer": "지난주(2026-11-16 ~ 2026-11-22) 게이트 식각 설비·챔버 중 **ETCH-02 CH-B의 수율이 78.12%로 유독 낮으며**, 나머지 3개 챔버는 90~91%대로 고른 편입니다.\n\n| 설비 | 챔버 | 웨이퍼 수 | 수율(%) |\n|--------|------|--------:|-------:|\n| ETCH-01 | CH-A | 201 | 91.28 |\n| ETCH-01 | CH-B | 199 | 91.26 |\n| ETCH-02 | CH-A | 148 | 90.91 |\n| ETCH-02 | CH-B | 152 | **78.12** |\n\nETCH-02 CH-B 수율 저하 원인이 궁금하시면 분석을 요청해 주세요.",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\n지난주 게이트 식각 설비·챔버별 수율을 표로 조회해줘\n[Main 해석]\n2026-11-16 ~ 2026-11-22 게이트 식각 설비·챔버별 수율 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "S5",
+      "turn": 1,
+      "rep": 0,
+      "trace_id": "tr-a42dacbdbb",
+      "user": "그중 수율이 제일 낮은 챔버의 반사전력을 지난주 일별 평균으로 보여줘",
+      "route": [
+        "db"
+      ],
+      "checks": {
+        "route": true,
+        "task_contains:db": true,
+        "task_excludes:db": true,
+        "numbers": true
+      },
+      "fails": [],
+      "passed": true,
+      "seconds": 26.55,
+      "answer": "앞서 조회한 결과에서 수율이 가장 낮은 챔버는 **ETCH-02 CH-B(78.12%)**였으며, 해당 챔버의 반사전력(RF_REFL_PWR)은 지난주 내내 꾸준히 상승한 것으로 나타납니다.\n\n| 날짜 | 반사전력 평균 (W) |\n|------------|----------------:|\n| 2026-11-16 | 11.15 |\n| 2026-11-17 | 13.69 |\n| 2026-11-18 | 16.15 |\n| 2026-11-19 | 18.98 |\n| 2026-11-20 | 22.43 |\n| 2026-11-21 | 25.36 |\n| 2026-11-22 | 27.02 |\n\n11/16(11.15 W) 대비 11/22(27.02 W)까지 반사전력이 꾸준히 올라가는 뚜렷한 드리프트 경향이 보입니다. 이 반사전력 상승이 수율 저하와 연관이 있는지 원인 분석을 원하시면 말씀해 주세요.",
+      "tasks": [
+        {
+          "agent": "db",
+          "task": "[사용자 질문 — 원문]\n그중 수율이 제일 낮은 챔버의 반사전력을 지난주 일별 평균으로 보여줘\n[앞 질문 — 원문]\n지난주 게이트 식각 설비·챔버별 수율을 표로 조회해줘\n[Main 해석]\n2026-11-16 ~ 2026-11-22 ETCH-02 CH-B의 반사전력(RF_REFL_PWR) 센서 값을 일별 평균으로 조회",
+          "refs": [],
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}

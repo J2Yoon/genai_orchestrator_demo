@@ -15,6 +15,7 @@ class MainSettings:
     qa_turns: int = 6  # qa 모드에서 넣을 최근 턴 수
     memory_fresh_min: int = 30  # 앞 조회가 이보다 오래면 기억으로 답하지 말고 다시 조회 (T6)
     db_passthrough: bool = True  # DB agent에 사용자 질문 원문을 그대로 (T5 Part 2). 끄려면 MAIN_DB_PASSTHROUGH=0
+    answer_check: bool = True  # 최종 답의 숫자·단계 상태 대조 (docs/main_answer_check_plan.md). 끄려면 MAIN_ANSWER_CHECK=0
 
 
 def get_main_settings() -> MainSettings:
@@ -29,4 +30,5 @@ def get_main_settings() -> MainSettings:
         qa_turns=int(os.getenv("MAIN_QA_TURNS", 6)),
         memory_fresh_min=int(os.getenv("MAIN_MEMORY_FRESH_MIN", 30)),
         db_passthrough=os.getenv("MAIN_DB_PASSTHROUGH", "1").strip().lower() in ("1", "true", "yes", "on"),
+        answer_check=os.getenv("MAIN_ANSWER_CHECK", "1").strip().lower() in ("1", "true", "yes", "on"),
     )

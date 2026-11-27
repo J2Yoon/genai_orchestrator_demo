@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel
 
+from agents.main_agent import answer_check as ac
 from agents.main_agent import memory_answer as mem
 from agents.main_agent import state as st
 from agents.main_agent.agent import get_agent, get_stateless_agent
@@ -113,7 +114,7 @@ def _unlock(session_id: str, lock: "threading.Lock") -> None:
 
 
 def handle_chat(message: str, session_id: str | None = None, agent=None, user: UserInfo | None = None,
-                trace_id: str | None = None) -> dict:
+                trace_id: str | None = None, check_model=None) -> dict:
     """agent 인자는 테스트용(가짜 LLM 에이전트). user가 None이면 '사용자 정보 없는 요청' 규칙(평가 스크립트).
     같은 세션의 요청은 한 번에 하나만 — 동시에 오면 기다리지 않고 '처리 중' 안내 (B41: 대화 기억이 섞이는 것 방지)."""
     session_id = claim_session(session_id or uuid.uuid4().hex[:12], getattr(user, "user_id", None))  # 남의 세션이면 새 세션 (B43)
@@ -121,7 +122,7 @@ def handle_chat(message: str, session_id: str | None = None, agent=None, user: U
     if lock is None:
         return _busy(message, session_id, user, trace_id)
     try:
-        return _handle_chat(message, session_id, agent, user, trace_id)
+        return _handle_chat(message, session_id, agent, user, trace_id, check_model)
     finally:
         _unlock(session_id, lock)
 
@@ -170,12 +171,46 @@ def submit_chat(message: str, session_id: str | None = None, agent=None, user: U
     return {"status": "accepted", "trace_id": tid, "session_id": session_id}
 
 
-def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, trace_id: str | None) -> dict:
+def _prior_texts(messages: list, before: int, qa_mode: bool) -> list[str]:
+    """이 대화의 앞선 하위 결과(도구 메시지) — 기억으로 답할 때의 근거. qa 모드는 도구 결과가 없어 앞선 답을 근거로."""
+    kinds = ("tool", "ai") if qa_mode else ("tool",)
+    out = []
+    for m in messages[:before]:
+        if getattr(m, "type", "") in kinds:
+            c = m.content
+            out.append(c if isinstance(c, str) else "\n".join(str(b.get("text", "")) for b in c if isinstance(b, dict)))
+    return out
+
+
+def _check_answer(answer, steps, messages, before, message, qa_mode, cfg, elapsed, check_model, real_agent) -> dict:
+    """검사 → (문제가 있으면) 도구 없는 단발 호출로 한 번 다시 쓰기. 테스트의 가짜 agent에서는 모델을 주입했을 때만 다시 쓴다."""
+    model = check_model
+    if model is None and real_agent:
+        chk = ac.check(answer, steps, _prior_texts(messages, before, qa_mode), message)
+        if chk.needs_repair:
+            from agents.main_agent.agent import make_model
+            model = make_model()
+    return ac.run(answer, steps, _prior_texts(messages, before, qa_mode), message, model=model,
+                  remaining_s=cfg.request_budget - elapsed)
+
+
+def _replace_last_answer(agent, config: dict, new_messages: list, answer: str) -> None:
+    """대화 기억의 마지막 답을 고친 답으로 덮어쓴다 (같은 메시지 ID → 교체). 못 바꿔도 답은 나간다."""
+    from langchain_core.messages import AIMessage
+
+    for m in reversed(new_messages):
+        if getattr(m, "type", "") == "ai" and getattr(m, "id", None) and not (getattr(m, "tool_calls", None) or []):
+            agent.update_state(config, {"messages": [AIMessage(content=answer, id=m.id)]}, as_node="model")
+            return
+
+
+def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, trace_id: str | None, check_model=None) -> dict:
     cfg = get_main_settings()
     session = get_session(session_id)
     trace_id = trace_id if progress.valid_client_trace(trace_id) else new_trace_id()
 
     qa_mode = cfg.memory == "qa"  # 실험: checkpoint 대신 질의응답 기록으로 대화 잇기 (T3 5-1)
+    injected = agent is not None  # 테스트가 가짜 agent를 넣었나 — 그때는 답 검수용 실제 모델을 부르지 않는다
     agent = agent or (get_stateless_agent() if qa_mode else get_agent())
 
     prior_fetch = session.last_fetch()  # 기억으로 답하면 '언제 조회한 값인지' (T6)
@@ -226,6 +261,17 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
         if cancel.is_cancelled(trace_id):  # 하위 agent·도구에서 멈췄거나 끝난 직후 취소 — 반쯤 된 결과는 버린다
             status = "cancelled"
         steps = [x.to_dict() for x in s.steps]
+        checked, answer_before = None, ""
+        if status == "ok" and answer and cfg.answer_check:  # 사용자가 보는 마지막 문장을 대조 (docs/main_answer_check_plan.md)
+            try:
+                checked = _check_answer(answer, steps, messages, before, message, qa_mode, cfg, s.elapsed(),
+                                        check_model, real_agent=not injected)
+                if checked["repaired"]:
+                    answer_before, answer = answer, checked["answer"]  # 고치기 전 답은 로그에만 (검수가 무엇을 바꿨는지 보려고)
+                    if not qa_mode:
+                        _replace_last_answer(agent, config, messages[before:], answer)  # 다음 턴이 고치기 전 숫자를 이어 쓰지 않게
+            except Exception as e:  # noqa: BLE001 - 검사가 실패해도 답은 나간다
+                log_event("main", "answer_check_error", trace_id=trace_id, error=f"{type(e).__name__}: {e}")
         if status == "cancelled":
             answer = _cancelled_answer(steps)
         elif not answer:
@@ -255,6 +301,9 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
             answer=answer[:800], subcalls=s.subcalls,
             clarify_streak=session.clarify_streak, llm_calls=calls, input_tokens=inp, output_tokens=outp,
             cache_read_tokens=cache_read, cache_write_tokens=cache_write,
+            answer_check=({"before": checked["before"], "repaired": checked["repaired"], "remaining": checked["remaining"],
+                           "skipped": checked["skipped"], "changed": bool(answer_before) and answer_before != answer,
+                           "answer_before": answer_before[:800]} if checked else None),
             elapsed_s=round(s.elapsed(), 2),
         )
         if status == "cancelled":  # 취소: 중간 결과를 화면에 내놓지 않는다 — 답 문장('중간 결과는 쓰지 않았습니다')과 맞춘다 (U7)
@@ -264,6 +313,9 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
             limits, fresh = [], None
         else:
             limits, fresh = answer_limits(steps), answer_freshness(steps, today())  # 답 머리: 확인할 점 · 기준 시점 (T1)
+            left = ac.limit_note(checked["remaining"]) if checked else None  # 고쳐 쓴 뒤에도 남은 숫자는 밝힌다
+            if left:
+                limits.insert(0, left)
             if mem.is_memory_answer(steps, answer, status):  # 하위 호출 없이 데이터 값을 말함 = 기억 답 (T6)
                 m_fresh, m_warn = mem.annotate(prior_fetch, message, today(), cfg.memory_fresh_min)
                 fresh = m_fresh or fresh

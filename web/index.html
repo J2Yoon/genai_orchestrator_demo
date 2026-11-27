@@ -622,7 +622,8 @@ async function run(text, prog, pending) {
     $("log").scrollTop = $("log").scrollHeight;
   };
   const stop = new AbortController();
-  const fv = new FlowView($("flow"), { live: true, narrow: true });  // 옆 패널: 실시간 흐름도
+  // 옆 패널: 실시간 흐름도. 도구가 끝날 때마다 상세를 다시 물어, 관리자에게는 실행한 SQL·코드를 바로 보여 준다
+  const fv = new FlowView($("flow"), { live: true, narrow: true, detailsSource: () => flowData(prog.traceId) });
   $("flow").innerHTML = `<p class="muted">실행 중 — 흐름을 기다리는 중…</p>`; showPane("flow");
   prog.onEvents = evs => fv.push(evs);
   prog.follow(stop.signal, paint);                 // 진행 단계: 롱 폴링 (네트워크)

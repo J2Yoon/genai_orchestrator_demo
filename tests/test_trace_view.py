@@ -168,7 +168,7 @@ def test_flow_details_without_logs_and_long_code(tmp_shared):
 
 
 # ---------------- 질문 화면 흐름도 (docs/flow_live_plan.md) ----------------
-def test_my_flow_owner_and_admin(tmp_shared):
+def test_my_flow_owner_and_admin(tmp_shared, monkeypatch):
     from contracts import cancel, progress
     from contracts.context import request_context
     from web.app import app
@@ -182,8 +182,13 @@ def test_my_flow_owner_and_admin(tmp_shared):
     _audit("main", "read_skill", T0, 10, args="yield_trend")
     get = lambda uid: c.get(f"/api/flow/{tr}", params={"user_id": uid})  # noqa: E731
     mine = get("proc01")
-    assert mine.status_code == 200 and mine.json()["details"] is False and "calls" not in mine.json()  # 본인: 이름·상태만
+    assert mine.status_code == 200 and mine.json()["details"] is True and "calls" in mine.json()  # 본인: 상세까지 (기본)
     assert [e["step"] for e in mine.json()["events"]] == ["agent", "read_skill"]
+    monkeypatch.setenv("FLOW_DETAILS_FOR_OWNER", "0")  # 끄면 본인은 이름·상태만
+    off = get("proc01").json()
+    assert off["details"] is False and "calls" not in off
+    assert get("admin01").json()["details"] is True  # 관리자는 그대로
+    monkeypatch.delenv("FLOW_DETAILS_FOR_OWNER")
     assert get("hr01").status_code == 403 and get("nobody").status_code == 403  # 남의 질문
     assert c.get(f"/api/flow/{tr}").status_code == 403
     adm = get("admin01").json()

@@ -8,6 +8,7 @@
 사용: .venv\\Scripts\\python -m web.app  →  http://127.0.0.1:8000
 """
 import asyncio
+import os
 import re
 import time
 import uuid
@@ -357,7 +358,7 @@ def flow_css() -> FileResponse:
 @app.get("/api/flow/{trace_id}")
 def my_flow(trace_id: str, user_id: str | None = None) -> dict:
     """질문 화면의 흐름도 (docs/flow_live_plan.md): 본인 질문 또는 관리자.
-    도구·skill 이름·상태는 모두에게, 호출 상세(SQL·코드·인자·거부 사유)는 관리자에게만."""
+    호출 상세(SQL·코드·인자·거부 사유)도 본인·관리자에게 (FLOW_DETAILS_FOR_OWNER=0이면 관리자만)."""
     from contracts import trace_view
 
     if progress.path_for(trace_id) is None:
@@ -369,7 +370,8 @@ def my_flow(trace_id: str, user_id: str | None = None) -> dict:
     if not (admin or mine):
         raise HTTPException(403, "본인 질문의 흐름만 볼 수 있습니다")
     events = progress.read_flow(trace_id)
-    if admin:
+    # 호출 상세(SQL·코드·인자): 관리자 + 본인(질문한 사람은 그 데이터와 관련 있는 사람). 본인에게 숨기려면 FLOW_DETAILS_FOR_OWNER=0
+    if admin or os.getenv("FLOW_DETAILS_FOR_OWNER", "1") != "0":
         return {"trace_id": trace_id, "details": True, **trace_view.flow_details(trace_id, events)}
     return {"trace_id": trace_id, "details": False, "events": events}
 

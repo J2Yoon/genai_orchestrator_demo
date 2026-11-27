@@ -14,12 +14,18 @@
 .fv-node { display:inline-flex; flex-direction:column; min-width:140px; padding:4px 10px; border:1.5px solid var(--fv-line); border-left:5px solid var(--c, var(--fv-muted));
   border-radius:7px; background:var(--fv-panel); color:var(--fv-fg); transition:box-shadow .25s, border-color .25s; cursor:pointer }
 .fv-node .nm { font-weight:600 } .fv-node .sb { color:var(--fv-muted); font-size:12px; min-height:1.2em }
-.fv-chips { display:flex; flex-wrap:wrap; gap:5px; margin:5px 0 0 }
-.fv-chip { font-size:12px; padding:1px 8px; border:1.5px solid var(--fv-line); border-radius:999px; color:var(--fv-muted); transition:box-shadow .25s, border-color .25s }
-.fv-chip .n { font-variant-numeric:tabular-nums; opacity:.7; margin-left:3px }
-.fv-chip .d { margin-left:5px; opacity:.85 }
+.fv-chips { display:flex; flex-direction:column; gap:3px; margin:6px 0 0 }
+.fv-chip { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 7px; font-size:12.5px; padding:4px 9px; border:1.5px solid var(--fv-line);
+  border-left:3px solid var(--c, var(--fv-muted)); border-radius:6px; color:var(--fv-fg); background:var(--fv-panel); transition:box-shadow .25s, border-color .25s }
+.fv-chip .ic { font-size:13px; line-height:1 }
+.fv-chip .tn { font-weight:600 }
+.fv-chip .id { font:11.5px Consolas,monospace; color:var(--fv-muted); background:var(--fv-code); padding:0 5px; border-radius:4px }
+.fv-chip .n { font-variant-numeric:tabular-nums; color:var(--fv-muted); font-size:11.5px }
+.fv-chip .d { flex-basis:100%; color:var(--fv-muted); font-size:12px; padding-left:20px; overflow-wrap:anywhere }
+.fv-l code.tool { font:11.5px Consolas,monospace; background:var(--fv-code); padding:0 5px; border-radius:4px; white-space:nowrap }
+.fv-l code.sq { display:block; margin-top:2px; font:11.5px/1.45 Consolas,monospace; color:var(--fv-fg); background:var(--fv-code); padding:3px 6px;
+  border-radius:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .fv-node.on, .fv-chip.on { border-color:var(--c, var(--fv-main)); box-shadow:0 0 0 3px color-mix(in srgb, var(--c, var(--fv-main)) 30%, transparent) }
-.fv-chip.on { color:var(--fv-fg) }
 .fv-node.busy, .fv-chip.busy { animation:fv-pulse 1.2s ease-in-out infinite }
 @keyframes fv-pulse { 50% { box-shadow:0 0 0 6px color-mix(in srgb, var(--c, var(--fv-main)) 15%, transparent) } }
 @media (prefers-reduced-motion: reduce) { .fv-node.busy, .fv-chip.busy { animation:none } }

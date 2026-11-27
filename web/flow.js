@@ -9,13 +9,22 @@
     blocked: "실행 안 함", denied: "실행 안 함", recursion_limit: "단계 상한" };
   const pre = (v) => `<pre>${esc(typeof v === "string" ? v.trim() : JSON.stringify(v, null, 2))}</pre>`;
   const isCall = (step) => step.startsWith("call_") || step === "db_call";  // 하위 agent 호출은 그 agent 칸이 보여 준다
+  // 도구 종류 → 아이콘·종류 (도구 이름으로 판단). 한글 이름은 진행 문구 'OO 중'에서 '중'을 뗀 것
+  const KINDS = [
+    [/sql|template|probe|describe|list_tables/, "📋", "DB"], [/python|calc/, "🧮", "계산"], [/skill/, "📘", "절차서"],
+    [/search|docs/, "🔎", "문서"], [/chart/, "📊", "차트"], [/save|store/, "💾", "저장"], [/build|test|replay|compile/, "🛠", "빌드"],
+  ];
+  const kindOf = (tool) => KINDS.find(([re]) => re.test(tool)) || [null, "🔧", "도구"];
+  const plain = (label) => String(label || "").replace(/\s*중$/, "").trim();
+  const oneLine = (sql) => String(sql || "").replace(/\s+/g, " ").trim();
 
   class FlowView {
     /** box: 그릴 자리. opts.live: 실시간(조작 숨김, 늘 마지막 모습) */
     constructor(box, opts = {}) {
       this.box = box; this.live = !!opts.live; this.narrow = !!opts.narrow;
       this.events = []; this.calls = []; this.agents = {}; this.idx = 0; this.playing = false; this.speed = 1; this.timer = null;
-      this.hint = opts.hint ?? "줄을 누르면 그 단계로 이동합니다.";
+      this.detailsSource = opts.detailsSource || null;  // 실시간 중 호출 상세를 가져오는 함수 (내용은 관리자에게만 온다)
+      this.noDetails = false; this.refreshTimer = null;
     }
 
     /** 이벤트 전부를 새로 올린다 (끝난 요청). details = {calls, agents} (관리자만 온다) */
@@ -33,6 +42,25 @@
       if (!this.box.querySelector(".fv-tree") || Object.keys(this.nodes).length !== known) this.#layout();
       else this.box.querySelector(".fv-log").insertAdjacentHTML("beforeend", this.steps.slice(-evs.length).map((s, i) => this.#line(s, this.steps.length - evs.length + i)).join(""));
       this.seek(this.steps.length);
+      // 도구 하나가 끝날 때마다 상세(SQL·코드)를 다시 가져온다 — 실행한 SQL을 바로 보이게 (관리자)
+      if (this.detailsSource && !this.noDetails && evs.some((e) => e.kind === "end" && e.step !== "agent")) {
+        clearTimeout(this.refreshTimer);
+        this.refreshTimer = setTimeout(() => this.#refresh(), 400);
+      }
+    }
+    async #refresh() {
+      let d = null;
+      try { d = await this.detailsSource(); } catch (e) { return; }
+      if (!d || !d.details) { this.noDetails = true; return; }  // 일반 사용자: 상세가 오지 않는다 → 더 묻지 않음
+      this.calls = d.calls || []; this.agents = d.agents || {};
+      const bySeq = new Map((d.events || []).filter((e) => e.call != null).map((e) => [e.seq, e.call]));
+      for (const e of this.events) if (bySeq.has(e.seq)) e.call = bySeq.get(e.seq);
+      this.#build(); this.#layout(); this.seek(this.live ? this.steps.length : this.idx);
+      if (this.live) {  // 실시간: 가장 최근에 끝난 SQL·계산을 상세 칸에
+        const lastCall = [...this.steps].reverse().find((x) => x.e.call != null && x.e.kind === "end");
+        const det = this.box.querySelector(".fv-det");
+        if (lastCall && det) det.innerHTML = this.#callDetail(this.calls[lastCall.e.call]);
+      }
     }
     /** 실시간이 끝남: 재생 조작을 켜고, 상세가 있으면 붙인다 */
     setDone(details) {
@@ -40,7 +68,7 @@
       if (details) { this.events = details.events || this.events; this.calls = details.calls || []; this.agents = details.agents || {}; this.#build(); }
       this.#layout(); this.seek(this.steps.length);
     }
-    stop() { this.playing = false; clearTimeout(this.timer); this.timer = null; }
+    stop() { this.playing = false; clearTimeout(this.timer); this.timer = null; clearTimeout(this.refreshTimer); }
 
     #build() {
       const nodes = { user: { id: "user", agent: "user", kids: [], tools: [] } };
@@ -77,11 +105,15 @@
       if (n.agent === "user") return `<div class="fv-node" data-n="user" style="--c:var(--fv-muted)"><span class="nm">사용자</span><span class="sb">질문</span></div>${kids}`;
       const c = `var(--fv-${n.agent}, var(--fv-muted))`;
       const box = `<div class="fv-node" data-n="${esc(id)}" style="--c:${c}"><span class="nm">${esc(NAME[n.agent] || n.agent)}${n.count > 1 ? ` <span class="fv-m">×${n.count}</span>` : ""}</span><span class="sb"></span></div>`;
+      // 도구 한 줄: 아이콘 · 한글 이름 · 도구 ID · 횟수 · 무엇을(skill 이름·검색어·표 이름)
       const chips = n.tools.length ? `<div class="fv-chips">${n.tools.map((t) => {
         const x = this.nodes[t];
+        const [, icon, kind] = kindOf(x.tool);
         const tip = [x.label, ...x.details].filter(Boolean).join(" · ");
-        const what = x.details.length ? `<span class="d">${esc(x.details.slice(0, 2).join(", "))}${x.details.length > 2 ? " …" : ""}</span>` : "";  // skill 이름·검색어
-        return `<span class="fv-chip" data-n="${esc(t)}" style="--c:${c}" title="${esc(tip)}">${esc(x.tool)}${x.count > 1 ? `<span class="n">×${x.count}</span>` : ""}${what}</span>`;
+        const what = x.details.length ? `<span class="d">${esc(x.details.slice(0, 3).join(", "))}${x.details.length > 3 ? " …" : ""}</span>` : "";
+        return `<div class="fv-chip" data-n="${esc(t)}" style="--c:${c}" title="${esc(tip)}">` +
+          `<span class="ic" role="img" aria-label="${esc(kind)}">${icon}</span><span class="tn">${esc(plain(x.label) || x.tool)}</span>` +
+          `<code class="id">${esc(x.tool)}</code>${x.count > 1 ? `<span class="n">×${x.count}</span>` : ""}${what}</div>`;
       }).join("")}</div>` : "";
       return `${box}${chips}${kids}`;
     }
@@ -91,8 +123,11 @@
       const bad = e.status && e.status !== "ok";
       const what = [KIND[e.kind], e.label, e.detail ? `· ${e.detail}` : "", bad ? `· ${STATUS[e.status] || e.status}` : "",
         e.elapsed_ms != null ? `(${(e.elapsed_ms / 1000).toFixed(1)}초)` : ""].filter(Boolean).join(" ");
+      const tool = e.step !== "agent" && e.kind !== "info" ? `<code class="tool">${kindOf(e.step)[1]} ${esc(e.step)}</code> ` : "";
+      const c = e.call != null ? this.calls[e.call] : null;
+      const sql = c && c.sql && e.kind === "end" ? `<code class="sq" title="${esc(c.sql.trim())}">${esc(oneLine(c.sql).slice(0, 200))}</code>` : "";  // 실행한 SQL (관리자)
       return `<div class="fv-l${e.kind === "info" ? " quiet" : ""}${bad ? " bad" : ""}" data-i="${i}" style="--c:var(--fv-${e.agent}, var(--fv-muted))">
-        <span class="s">#${i + 1}</span><span class="s">${(e.ts - this.t0).toFixed(1)}s</span><span>${esc(NAME[e.agent] || e.agent)} · ${esc(what)}</span></div>`;
+        <span class="s">#${i + 1}</span><span class="s">${(e.ts - this.t0).toFixed(1)}s</span><span>${esc(NAME[e.agent] || e.agent)} · ${tool}${esc(what)}${sql}</span></div>`;
     }
 
     #layout() {

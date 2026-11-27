@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-CONTRACT_VERSION = "1.9.0"  # 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0) / 1.6: cancelled (U7) / 1.7: time_budget_s (M-7) / 1.8: NoteKind 시점 (T1) / 1.9: error_code·error_http·caused_by (T4)
+CONTRACT_VERSION = "1.10.0"  # 1.10: contract 칸 (저장소 분리 시 버전 대조, docs/compat_check_plan.md) / 1.2: chart / 1.3: AgentRequest.user / 1.4: Artifact 위치 정보 (R4) / 1.5: trace_notes 판단 근거 (U0) / 1.6: cancelled (U7) / 1.7: time_budget_s (M-7) / 1.8: NoteKind 시점 (T1) / 1.9: error_code·error_http·caused_by (T4)
 MAX_DEPTH = 2
 
 AgentName = Literal["main", "analysis", "db", "codegen"]
@@ -30,6 +30,7 @@ class AgentRequest(BaseModel):
     # 1.7 (M-7): 호출자가 기다려 줄 남은 시간(초). 절대 시각이 아니라 남은 초 — 받는 쪽이 자기 시계로 마감을 계산(서버 간 시계 차이 무관).
     # 지나면 하위 agent도 스스로 멈춘다. 없으면 제한 없음(옛 호출자·평가 스크립트).
     time_budget_s: float | None = None
+    contract: str | None = None  # 1.10: 보내는 쪽 계약 버전 — 받는 쪽이 MAJOR 불일치면 거절 (contracts/compat.py)
 
 
 class Artifact(BaseModel):
@@ -68,6 +69,7 @@ class AgentResponse(BaseModel):
     error_code: str | None = None
     error_http: int | None = None  # 원인이 HTTP 응답이면 상태 코드 (501, 529 …)
     caused_by: dict | None = None  # 하위 agent 실패 때문이면 {agent, error_code, error_http}
+    contract: str | None = None  # 1.10: 응답한 쪽 계약 버전 (make_app이 채움)
 
     @classmethod
     def ok(cls, result: str, artifacts: list[Artifact] | None = None, result_id: str | None = None) -> "AgentResponse":

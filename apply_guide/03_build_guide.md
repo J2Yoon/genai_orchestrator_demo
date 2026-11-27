@@ -129,6 +129,7 @@ plan을 다 이해하지 못해도 아래 6가지는 확인할 수 있다.
 | 대화 잇기 (대화 기억) | `agents/main_agent/agent.py`, `server.py` (`MAIN_MEMORY`) | LangGraph checkpoint는 공식이 SQLite·PostgreSQL뿐(MySQL은 커뮤니티 패키지). 질문·답을 이미 DB에 모은다면 **최근 N턴(질문 + 답) + 산출물 ID 메모**를 매 턴 넣는 것으로 이을 수 있다(`MAIN_MEMORY=qa`) — 저장소가 하나로 줄고 끊긴 도구 호출 정리도 필요 없다. 답에 안 나온 중간 결과는 기억에서 빠지므로 산출물 ID로 다시 조회하게. 데모 실험 결과는 `docs/qa_store_plan.md` 5-1 |
 | 분석 결과의 ID·숫자·필수 근거 | `agents/analysis_agent/ids.py`, `handler.py`, `docs/q1_plan.md` | LLM이 쓴 공정·센서를 **저장 때 사전 ID로 정규화**(이름·통계 접미어가 다음 단계 대조를 깨뜨림 — B37·B39). 숫자 대조는 "나란히 쓴 두 근거 숫자의 차이·비율"만 파생으로 인정(아무 둘이면 검사가 무력해짐). 필수 근거(결함 유형 등)는 코드가 검사해 보완 요청. **보완 요청은 시간이 남아야 돈다** — 분석 시간 한도를 실제 소요(우리는 260~290초)보다 넉넉히 |
 | 평가 | `eval/` | 평가 문항을 구현에 맞춰 고치지 않는다. 오답은 버그 기록으로 |
+| agent별 저장소 분리 · 계약 버전 | `contracts/compat.py`, `docs/compat_check_plan.md`, `04_agent_communication.md` 9·9-1 | 계약을 **패키지로 버전 고정**, 요청·응답에 버전을 실어 MAJOR가 다르면 막고 MINOR는 경고. 배포는 받는 쪽 먼저. **`shared/` 파일로 주고받던 취소·진행·산출물·로그는 호스트가 나뉘면 오류 없이 조용히 멈춘다** — 분리 전에 공유 저장소로 바꿀 것(04의 9-1 표) |
 
 ---
 

@@ -15,7 +15,7 @@ A1 = {"kind": "analysis", "id": "tr-x-a1", "summary": "s"}
 
 def test_eval_set_shape():
     turns = [t for s in SCENARIOS for t in s["turns"]]
-    assert len(SCENARIOS) == 19 and len(turns) == 24
+    assert len(SCENARIOS) == 21 and len(turns) == 28  # S6·S7 분석 경로 되묻기 (compat_check_plan 3)
     assert all("route" in t or "route_any_of" in t for t in turns)
     assert len({s["id"] for s in SCENARIOS}) == len(SCENARIOS)
 

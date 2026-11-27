@@ -35,6 +35,7 @@ from contracts.context import new_trace_id, request_context
 from contracts.errors import classify_exception
 from contracts.errors import describe as describe_error
 from contracts.log_utils import log_event
+from contracts import compat
 from contracts.schemas import CONTRACT_VERSION, UserInfo
 from contracts.tool_hooks import resolve_user
 
@@ -349,6 +350,10 @@ async def _lifespan(_app):
     if n or m:
         log_event("main", "results_lost", count=n, qa_turns=m)
     yield
+    import asyncio
+
+    # 하위 agent 계약 버전 확인 (저장소 분리 대비) — 기다리지 않는다. 꺼져 있으면 첫 호출 응답에서 다시 판정
+    asyncio.get_running_loop().run_in_executor(None, compat.probe, ["db", "analysis", "codegen"])
 
 
 app = FastAPI(title="main agent", version=CONTRACT_VERSION, lifespan=_lifespan)
@@ -356,7 +361,8 @@ app = FastAPI(title="main agent", version=CONTRACT_VERSION, lifespan=_lifespan)
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "agent": "main", "contract": CONTRACT_VERSION}
+    # 하위 agent별 계약 버전 판정 (ok·warn·block·unknown·down) — 운영자가 배포 버전 어긋남을 바로 본다
+    return {"status": "ok", "agent": "main", "contract": CONTRACT_VERSION, "agents": compat.seen()}
 
 
 @app.post("/chat")

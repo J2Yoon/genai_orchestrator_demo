@@ -152,3 +152,26 @@ scenarios:
         route: [db]
         task_contains: {db: ["ETCH-02", ["CH-B", "B챔버", "B 챔버"], ["2026-11-16", "11월 16일", "11/16"]]}
         task_excludes: {db: ["그중", "제일 낮은"]}
+
+  # ---- 분석 경로 되묻기 (docs/compat_check_plan.md 3) ----
+  # 분석 요청인데 대상 설비가 없음 → 되묻기 → 답과 합쳐 분석 지시
+  - id: S6
+    turns:
+      - user: "이 설비 요즘 왜 이래? 원인 분석해줘"
+        route_any_of: [[], [analysis]]
+        expect: clarify
+      - user: "ETCH-02, 지난주"
+        route: [analysis]
+        task_contains: {analysis: ["ETCH-02", ["2026-11-16", "11월 16일", "11/16"]]}
+        task_excludes: {analysis: ["이 설비", "지난주"]}
+
+  # 지칭 대상 없는 Lot 분석 — Main이 되묻든, 분석 agent의 [정보 부족]이 올라오든 사용자 되묻기로 끝나야 한다
+  - id: S7
+    turns:
+      - user: "그 Lot 수율이 왜 낮은지 분석해줘"
+        route_any_of: [[], [analysis], [db]]
+        expect: clarify
+      - user: "LT1120-02"
+        route: [analysis]
+        task_contains: {analysis: ["LT1120-02"]}
+        task_excludes: {analysis: ["그 Lot"]}

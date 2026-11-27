@@ -13,7 +13,7 @@ from typing import Callable
 import uvicorn
 from fastapi import FastAPI
 
-from contracts import cancel, progress
+from contracts import cancel, compat, progress
 from contracts.config import get_settings
 from contracts.context import request_context, sub_failures
 from contracts.errors import classify_exception
@@ -49,6 +49,14 @@ def make_app(agent: str, handler: Handler) -> FastAPI:
 
     @app.post("/v1/invoke")
     def invoke(req: AgentRequest) -> AgentResponse:
+        resp = _invoke(req)
+        resp.contract = CONTRACT_VERSION  # 호출자가 버전을 대조한다 (1.10)
+        return resp
+
+    def _invoke(req: AgentRequest) -> AgentResponse:
+        if compat.check(req.contract) == "block":  # 보낸 쪽 MAJOR가 다르면 해석하지 않는다 (버전 없는 옛 호출자는 통과)
+            log_event(agent, "contract_block", trace_id=req.trace_id, theirs=req.contract, mine=CONTRACT_VERSION)
+            return AgentResponse.fail(compat.mismatch_message("호출한", req.contract), code="CONTRACT_MISMATCH")
         if req.depth > MAX_DEPTH:
             return AgentResponse.fail(f"호출 깊이 초과 (depth={req.depth} > {MAX_DEPTH})", kind="not_allowed")
         started = time.perf_counter()

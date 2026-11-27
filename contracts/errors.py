@@ -17,6 +17,7 @@ CODES: dict[str, Code] = {
     "AGENT_DOWN": Code("{agent} 서버에 연결하지 못했습니다", "잠시 후 다시 시도하고, 계속되면 관리자에게 문의하세요", True),
     "AGENT_HTTP": Code("{agent} 서버 오류 (HTTP {http}{http_desc})", "잠시 후 다시 시도하고, 계속되면 관리자에게 문의하세요", True),
     "AGENT_TIMEOUT": Code("{agent}가 시간 안에 끝나지 못했습니다", "기간·대상을 좁혀 다시 요청하세요", True),
+    "CONTRACT_MISMATCH": Code("{agent}와 통신 규격(계약) 버전이 맞지 않습니다", "관리자에게 문의하세요 (agent 배포 버전 확인)", False),
     "BAD_CONTRACT": Code("{agent} 응답 형식이 맞지 않습니다", "관리자에게 문의하세요", False),
     "LLM_RATE_LIMIT": Code("AI 모델 사용량 한도를 넘었습니다 (HTTP {http})", "1~2분 뒤 다시 시도하세요", True),
     "LLM_OVERLOADED": Code("AI 모델이 일시적으로 혼잡합니다 (HTTP {http})", "잠시 후 다시 시도하세요", True),

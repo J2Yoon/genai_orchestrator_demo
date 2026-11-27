@@ -11,7 +11,8 @@ import httpx
 from contracts.config import TIMEOUTS, get_settings
 from contracts.context import get_agent, get_depth, get_trace_id, get_user, record_sub_failure, remaining_time
 from contracts.log_utils import log_event
-from contracts.schemas import AgentRequest, AgentResponse
+from contracts import compat
+from contracts.schemas import CONTRACT_VERSION, AgentRequest, AgentResponse
 
 DEADLINE_MARGIN_S = 3.0  # 하위 agent에 주는 시간 = 내 타임아웃 − 이만큼 (M-7)
 
@@ -34,7 +35,7 @@ def call_agent(
     # 하위 agent는 호출자보다 조금 먼저 멈춰서, 끊긴 연결 대신 '[시간 초과]' 응답을 돌려준다
     req = AgentRequest(task=task, trace_id=get_trace_id(), depth=get_depth() + 1, input_refs=input_refs or [],
                        user=get_user(),  # 사용자는 그대로 하위 agent로 (부서별 권한)
-                       time_budget_s=max(timeout - DEADLINE_MARGIN_S, 0.0))
+                       time_budget_s=max(timeout - DEADLINE_MARGIN_S, 0.0), contract=CONTRACT_VERSION)
     url = get_settings().agent_url(target) + "/v1/invoke"
     started = time.perf_counter()
     resp: AgentResponse
@@ -43,7 +44,13 @@ def call_agent(
             with httpx.Client(timeout=timeout, transport=transport) as client:
                 r = client.post(url, json=req.model_dump())
                 r.raise_for_status()
-                resp = AgentResponse.model_validate(r.json())
+                body = r.json()
+                # 형식 검사보다 버전을 먼저 본다 — MAJOR가 다르면 형식 오류 대신 원인이 분명한 '버전 불일치'로
+                theirs = body.get("contract") if isinstance(body, dict) else None
+                if compat.record(target, theirs) == "block":
+                    resp = AgentResponse.fail(compat.mismatch_message(target, theirs), code="CONTRACT_MISMATCH")
+                else:
+                    resp = AgentResponse.model_validate(body)
             break
         except httpx.ConnectError as e:
             resp = AgentResponse.fail(f"{target} agent에 연결하지 못했습니다 ({e}). 프로세스가 떠 있는지 확인하세요.",

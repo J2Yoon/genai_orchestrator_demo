@@ -8,7 +8,7 @@ from agents.analysis_agent.handler import missing_defect, number_mismatch, repai
 
 def rec(step="ETCH_GATE", eqp="ETCH-02", chamber="CH-B", sensor=None):
     data = {"analysis_id": "x", "type": "root_cause" if not sensor else "threshold", "question": "q",
-            "period": {"from": "2026-11-16", "to": "2026-11-22"}, "verdict": "cause_found",
+            "period": {"from": "2026-11-16", "to": "2026-11-22"}, "verdict": "cause_found", "onset": "2026-11-18",
             "root_cause": {"step": step, "eqp_id": eqp, "chamber": chamber, "evidence": "e"}, "thresholds": []}
     if sensor:
         data["thresholds"] = [{"sensor": sensor, "unit": "W", "warn": 14.0, "hold": 16.0}]

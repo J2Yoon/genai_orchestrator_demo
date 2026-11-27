@@ -1,0 +1,497 @@
+{
+  "label": "conclusion_p2x5",
+  "repeat": 5,
+  "metrics": {
+    "pass_pct": 0.0,
+    "by_kind": {
+      "root_cause": "0/5"
+    },
+    "root_cause_hit": "9/15",
+    "verdict": "5/5",
+    "onset": "1/5",
+    "threshold": null,
+    "sections": "5/5",
+    "missing_info": "0/0",
+    "numbers": "2/5",
+    "avg_db_calls": 3.0,
+    "latency_p50_s": 308.4,
+    "latency_max_s": 369.4
+  },
+  "rows": [
+    {
+      "id": "P2",
+      "kind": "root_cause",
+      "rep": 0,
+      "trace_id": "ea-20261127_132229-P2-0",
+      "passed": false,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "root_cause:step": false,
+        "root_cause:eqp_id": false,
+        "root_cause:chamber": false,
+        "sensor": false,
+        "onset": false,
+        "numbers": false
+      },
+      "fails": [
+        "root_cause.step = PHOTO_GATE (기대 ETCH_GATE)",
+        "root_cause.eqp_id = PHOTO-02 (기대 ETCH-02)",
+        "root_cause.chamber = CH-A (기대 CH-B)",
+        "센서 RF_REFL_PWR가 산출물·본문에 없음",
+        "onset 2026-11-08 (기대 2026-11-16 ±2일)",
+        "근거 없는 숫자 3개"
+      ],
+      "seconds": 308.4,
+      "db_calls": 1,
+      "skill": "root_cause_commonality",
+      "record": {
+        "analysis_id": "ea-20261127_132229-P2-0-a555c74",
+        "type": "root_cause",
+        "period": {
+          "from": "2026-11-02",
+          "to": "2026-11-22"
+        },
+        "root_cause": {
+          "step": "PHOTO_GATE",
+          "eqp_id": "PHOTO-02",
+          "chamber": "CH-A",
+          "evidence": "두 하락 구간 모두 PHOTO_GATE 설비(CH-A)에 bad 웨이퍼 편중(66.7~87.5%), 카이제곱 p<0.0001; FDC 센서 미조회",
+          "sensor": null,
+          "stat": null
+        },
+        "thresholds": [],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261127_132229-P2-0-rdcbd41",
+          "ea-20261127_132229-P2-0-r4a437c"
+        ],
+        "assumptions": [
+          "저수율 웨이퍼 정의: 질문 기간 내 하위 10% (yield_pct ≤ 85.0%) — 정상 기간 기준선으로 -5%p 계산 시 bad 웨이퍼 0건이라 SOP 대안 기준 적용",
+          "하락 구간 경계는 일별 수율 추이(11-08~11-09, 11-20~11-22)에서 목시 판단",
+          "PHOTO 설비 각각 CH-A만 존재하여 같은 설비 내 다른 챔버 비교 불가",
+          "FDC 센서, 결함 유형 데이터는 계산 상한으로 미조회",
+          "lot.start_time 기준 기간 필터 적용(DB 가정)"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-08",
+        "skill": "root_cause_commonality",
+        "key_numbers": [
+          {
+            "label": "정상 구간 전체 수율",
+            "value": 90.32,
+            "unit": "%"
+          },
+          {
+            "label": "하락구간1 (11-08~11-09) 수율",
+            "value": 86.63,
+            "unit": "%"
+          },
+          {
+            "label": "하락구간2 (11-20~11-22) 수율",
+            "value": 86.52,
+            "unit": "%"
+          },
+          {
+            "label": "구간1 PHOTO-02/CH-A bad 웨이퍼 편중 비율",
+            "value": 87.5,
+            "unit": "%"
+          },
+          {
+            "label": "구간2 PHOTO-01/CH-A bad 웨이퍼 편중 비율",
+            "value": 66.7,
+            "unit": "%"
+          },
+          {
+            "label": "구간1 PHOTO-02/CH-A 수율 하락폭",
+            "value": -3.29,
+            "unit": "%p"
+          },
+          {
+            "label": "구간2 PHOTO-01/CH-A 수율 하락폭",
+            "value": -2.29,
+            "unit": "%p"
+          }
+        ]
+      },
+      "result": "결론: 2026-11-02~11-22 기간 중 수율 하락 구간은 **11-08~11-09** (하락구간1)와 **11-20~11-22** (하락구간2) 두 구간이며, 두 구간 모두 **PHOTO_GATE 공정**에 불량 웨이퍼가 집중 편중되었다. 구간1의 원인 설비·챔버는 **PHOTO-02/CH-A**, 구간2는 **PHOTO-01/CH-A**이며, 첫 하락 onset은 **2026-11-08**이다.\n\n핵심 수치:\n| 항목 | 값 |\n|------|-----|\n| 정상 구간 수율 (11-02~11-07, 11-10~11-19) | **90.32%** |\n| 하락구간1 (11-08~11-09) 수율 | **86.63%** |\n| 하락구간2 (11-20~11-22) 수율 | **86.52%** |\n| 구간1: bad 웨이퍼 중 PHOTO-02/CH-A 경유 비율 | **87.5%** |\n| 구간2: bad 웨이퍼 중 PHOTO-01/CH-A 경유 비율 | **66.7%** |\n| 구간1 PHOTO-02/CH-A 수율 하락폭 (정상 대비) | **-3.29%p** |\n| 구간2 PHOTO-01/CH-A 수율 하락폭 (정상 대비) | **-2.29%p** |\n| 카이제곱 p값 (두 구간 모두) | **< 0.0001** |\n\n근거:\n1. **공통성 편중** [SOP-YLD-002 §3]: 구간1에서 bad 웨이퍼의 87.5%가 PHOTO-02/CH-A를 경유, 구간2에서 bad 웨이퍼의 66.7%가 PHOTO-01/CH-A를 경유. 같은 기간 ETCH_GATE, CVD_ILD, CMP_ILD 등 타 공정 설비는 bad 편중이 15~16% 수준으로 훨씬 낮았다.\n2. **통계 검정** [SOP-YLD-002 §3.5]: 두 구간 모두 카이제곱 p < 0.0001로 유의한 편중 확인.\n3. **수율 하락폭**: PHOTO-02/CH-A는 정상 구간 대비 -3.29%p, PHOTO-01/CH-A는 -2.29%p 하락 (각 설비의 정상 구간 수율 90.38%, 90.25% 대비).\n4. **교대 설비 패턴**: 구간1은 PHOTO-02/CH-A, 구간2는 PHOTO-01/CH-A가 순차 하락 → 같은 공정 단계에서 반복 발생. 사이 구간(11-10~11-19)은 90% 이상 수율 회복 [TS-YLD-001].\n5. **결함 데이터**: 결함 유형(시그니처) 데이터는 계산·시간 상한으로 미조회. 결함 유형(PARTICLE/SCRATCH 등) 및 맵 패턴은 확인되지 않았다.\n\n가정과 한계:\n- **저수율 정의**: 정상 기간 대비 -5%p 적용 시 bad 웨이퍼 0건이 되어, [SOP-YLD-002] 대안 기준인 질문 기간 내 하위 10% (yield_pct ≤ 85.0%)를 적용했다.\n- **하락 구간 경계**: 일별 수율 추이를 육안 판단으로 정의(11-08~11-09, 11-20~11-22).\n- **같은 설비 내 다른 챔버 비교 불가**: PHOTO-01, PHOTO-02 모두 CH-A 단일 챔버만 존재하여 \"챔버 고유 문제\" 판정 기준을 충족시킬 수 없다.\n- **FDC 센서·결함 유형 미조회**: 계산 상한(8회) 및 시간 초과로 센서 이상·결함 시그니처 확인 불가. 판정 기준 5개 중 1·2번만 충족, 3·4·5번은 미확인.\n- **수율 차이(%p) 계산**: 구간별 정상 대비 차이(-3.69%p, -3.80%p)는 시간 초과로 run_python 출력 미확보, 최종 답에서 제외함.\n- 기간 필터는 lot.start_time 기준 (DB 가정).\n\n산출물: analysis_id `ea-20261127_132229-P2-0-a555c74`\n\n(검증 메모: 다음 숫자는 계산 출력에서 확인되지 않았습니다: 3.5, 3.69, 3.80)"
+    },
+    {
+      "id": "P2",
+      "kind": "root_cause",
+      "rep": 1,
+      "trace_id": "ea-20261127_132229-P2-1",
+      "passed": false,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "root_cause:step": true,
+        "root_cause:eqp_id": true,
+        "root_cause:chamber": true,
+        "sensor": false,
+        "onset": true,
+        "numbers": false
+      },
+      "fails": [
+        "센서 RF_REFL_PWR가 산출물·본문에 없음",
+        "근거 없는 숫자 2개"
+      ],
+      "seconds": 369.4,
+      "db_calls": 3,
+      "skill": "root_cause_commonality",
+      "record": {
+        "analysis_id": "ea-20261127_132229-P2-1-a450924",
+        "type": "root_cause",
+        "period": {
+          "from": "2026-11-02",
+          "to": "2026-11-22"
+        },
+        "root_cause": {
+          "step": "ETCH_GATE",
+          "eqp_id": "ETCH-02",
+          "chamber": "CH-B",
+          "evidence": "구간2(11-16~22) Bad 웨이퍼 98.3%(119/121)가 ETCH-02 CH-B 통과, CH-A는 정상(90.91%), 카이제곱 p=9.84e-111. 구간1(11-08~09)은 CMP-01 편중 98.5%(66/67), p=2.65e-13",
+          "sensor": null,
+          "stat": null
+        },
+        "thresholds": [],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261127_132229-P2-1-rf3b3dd"
+        ],
+        "assumptions": [
+          "저수율 정의: 제품별 기준선(D1X-8G 91.53%, N2Y-512 88.75%) 대비 -5%p 이하 (SOP-YLD-002)",
+          "기준선은 분석 기간 초기 3일(11-02~04) 수율로 산정 (정상 기간 데이터 없음)",
+          "센서 FDC 데이터는 시간 예산 초과로 분석 미완료",
+          "결함 시그니처(유형·맵 패턴) 데이터 미조회 — 시간 예산 초과",
+          "시간 예산 초과로 센서·결함 데이터 분석 미완료"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-17",
+        "skill": "root_cause_commonality",
+        "key_numbers": [
+          {
+            "label": "구간1(11-08~09) CMP-01 수율",
+            "value": 85.06,
+            "unit": "%"
+          },
+          {
+            "label": "구간1(11-08~09) CMP-02 수율",
+            "value": 89.45,
+            "unit": "%"
+          },
+          {
+            "label": "구간2(11-16~22) ETCH-02 CH-B 수율",
+            "value": 78.12,
+            "unit": "%"
+          },
+          {
+            "label": "구간2(11-16~22) ETCH-02 CH-A 수율",
+            "value": 90.91,
+            "unit": "%"
+          },
+          {
+            "label": "Bad 중 ETCH-02 CH-B 비율(구간2)",
+            "value": 98.3,
+            "unit": "%"
+          },
+          {
+            "label": "Bad 중 CMP-01 비율(구간1)",
+            "value": 98.5,
+            "unit": "%"
+          }
+        ]
+      },
+      "result": "결론:\n2026-11-02 ~ 2026-11-22 기간 중 수율 하락 구간이 2개 발견되었으며, 구간마다 별도의 원인 설비를 특정하였다. **구간1(2026-11-08~09)**은 `CMP_ILD` 공정 `CMP-01` 설비의 일시적 이상(수율 85.06%, 직전 정상 대비 하락)이 원인이며, **구간2(2026-11-16~22)**는 `ETCH_GATE` 공정 `ETCH-02` 설비 `CH-B` 챔버의 점진적 악화(수율 78.12%, 동일 설비 CH-A 90.91%)가 원인으로, onset은 2026-11-17이다.\n\n핵심 수치:\n\n| 항목 | 값 (run_python 출력) |\n|---|---|\n| 구간1(11-08~09) CMP-01 수율 | **85.06%** |\n| 구간1(11-08~09) CMP-02 수율 | **89.45%** |\n| 구간1 Bad 중 CMP-01 편중 | **66/67장 = 98.5%** |\n| 구간1 CMP-02 불량 웨이퍼 수 | **1/75장** |\n| 구간1 카이제곱 p값 | **2.6546e-13** (chi2=51.56) |\n| 구간2(11-16~22) ETCH-02 CH-B 수율 | **78.12%** |\n| 구간2(11-16~22) ETCH-02 CH-A 수율 | **90.91%** |\n| 구간2 Bad 중 ETCH-02 CH-B 편중 | **119/121장 = 98.3%** |\n| 구간2 카이제곱 p값 | **9.8396e-111** |\n\n근거:\n1. **[공통성 · SOP-YLD-002]** 구간1(11-08~09): 저수율 웨이퍼 67장 중 66장(98.5%)이 `CMP-01` 통과. 같은 기간 `CMP-02` 통과 웨이퍼는 75장 중 1장만 불량. 카이제곱 p=2.6546e-13으로 통계적으로 유의.\n\n2. **[시간 분리 · SOP-YLD-002]** CMP-01은 하락 전(11-02~07, 90.73%)과 하락 후(11-10~15, 90.78%)에 정상 수율 유지, 11-08~09 구간만 85.06%로 국소 하락 → 단기 이벤트 가능성. CMP-02는 같은 기간 89.45%로 정상.\n\n3. **[교락 배제]** 구간1에서 ETCH-02의 CH-B(85.41%)와 CH-A(85.68%)가 동일한 bad_rate(각 33/75장, 44.0%)로 동시 하락 → ETCH 단계 원인 아님. CMP-01 단독 편중이 가장 강함.\n\n4. **[공통성 · SOP-YLD-002]** 구간2(11-16~22): 저수율 웨이퍼 121장 중 119장(98.3%)이 `ETCH-02 CH-B` 통과. 동일 설비 CH-A는 90.91%로 정상. 카이제곱 p=9.8396e-111으로 압도적으로 유의.\n\n5. **[시간 분리 · SOP-YLD-002]** ETCH-02 CH-B 일별 수율: 11-16(89.01%) → 11-17(84.35%) → 11-18(82.64%) → 11-19(81.76%) → 11-20(75.74%) → 11-21(72.17%) → 11-22(70.45%)로 점진적 악화. 같은 기간 CH-A는 89~92% 대 안정 → onset 2026-11-17.\n\n6. **결함 시그니처**: 결함 유형·웨이퍼 맵 패턴 데이터를 조회하지 못하였음(시간 예산 초과로 미조회). 결함 데이터 없음.\n\n가정과 한계:\n- **저수율 정의**: 제품별 기준선(D1X-8G 91.53%, N2Y-512 88.75%) -5%p 이하 [SOP-YLD-002]. 기준선은 분석 기간 초기 3일(11-02~04) 수율로 대체 산정(정상 사전 기간 데이터 없음).\n- **결함 시그니처 미확인**: 결함 유형·웨이퍼 맵 패턴 조회 미완료(시간 예산 초과).\n- **센서 FDC 분석 미완료**: ETCH-02 CH-B·CMP-01의 센서 이상(RF, ESC_TEMP, PAD_TEMP 등) 미확인(시간 예산 초과).\n- **구간1 CMP-01 이벤트 이력 미조회**: PM·슬러리 교체 등 단기 이벤트 원인 미확인(시간 예산 초과).\n- 인과관계는 통계적 편중·시점 기반 추정이며, FDC·결함 데이터로 보강 권장.\n\n산출물: analysis_id `ea-20261127_132229-P2-1-a450924`\n\n(검증 메모: 다음 숫자는 계산 출력에서 확인되지 않았습니다: 44.0, 51.56)"
+    },
+    {
+      "id": "P2",
+      "kind": "root_cause",
+      "rep": 2,
+      "trace_id": "ea-20261127_132229-P2-2",
+      "passed": false,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "root_cause:step": true,
+        "root_cause:eqp_id": true,
+        "root_cause:chamber": true,
+        "sensor": true,
+        "onset": false,
+        "numbers": true
+      },
+      "fails": [
+        "onset 2026-11-08 (기대 2026-11-16 ±2일)"
+      ],
+      "seconds": 306.0,
+      "db_calls": 4,
+      "skill": "root_cause_commonality",
+      "record": {
+        "analysis_id": "ea-20261127_132229-P2-2-a68ad76",
+        "type": "root_cause",
+        "period": {
+          "from": "2026-11-02",
+          "to": "2026-11-22"
+        },
+        "root_cause": {
+          "step": "ETCH_GATE",
+          "eqp_id": "ETCH-02",
+          "chamber": "CH-B",
+          "evidence": "Zone2(11-20~22) Bad 웨이퍼의 100%가 ETCH-02 CH-B를 거쳤으며 chi2=294.74(p<0.000001), 같은 설비 CH-A 대비 -19.16%p 하락, 수율 72.27%. Zone1(11-08~09)은 CMP-01 CH-A에 Bad의 98.5% 편중, chi2=53.45(p<0.0001), CMP-02 CH-A 대비 -4.39%p 하락.",
+          "sensor": null,
+          "stat": null
+        },
+        "thresholds": [],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261127_132229-P2-2-rd97e87",
+          "ea-20261127_132229-P2-2-rf9db08",
+          "ea-20261127_132229-P2-2-r038e7a",
+          "ea-20261127_132229-P2-2-re39c04"
+        ],
+        "assumptions": [
+          "저수율 정의: 제품별 정상 기간 평균 수율 대비 -5%p 이하 (SOP-YLD-002)",
+          "정상 기간: 2026-11-02~2026-11-07",
+          "하락 구간 Zone1: 2026-11-08~11-09, Zone2: 2026-11-20~11-22",
+          "ETCH_GATE track_in 날짜 기준으로 일별 집계",
+          "센서 이상 구간 비교 및 결함 시그니처 세부 확인은 시간 부족으로 미완"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-08",
+        "skill": "root_cause_commonality",
+        "key_numbers": [
+          {
+            "label": "정상 기간(11-02~07) 수율",
+            "value": 90.41,
+            "unit": "%"
+          },
+          {
+            "label": "Zone1(11-08~09) 전체 수율",
+            "value": 86.63,
+            "unit": "%"
+          },
+          {
+            "label": "Zone2(11-20~22) 전체 수율",
+            "value": 86.52,
+            "unit": "%"
+          },
+          {
+            "label": "Zone1 CMP-01 CH-A 수율",
+            "value": 85.06,
+            "unit": "%"
+          },
+          {
+            "label": "Zone2 ETCH-02 CH-B 수율",
+            "value": 72.27,
+            "unit": "%"
+          },
+          {
+            "label": "Zone2 ETCH-02 CH-B vs CH-A 차이",
+            "value": -19.16,
+            "unit": "%p"
+          }
+        ]
+      },
+      "result": "결론: 2026-11-02 ~ 2026-11-22 기간 중 수율 하락 구간이 두 차례 확인되었다. **Zone 1(11-08~11-09)**의 원인은 **CMP_ILD 공정 / CMP-01 / CH-A** 챔버 이상이며, **Zone 2(11-20~11-22)**의 원인은 **ETCH_GATE 공정 / ETCH-02 / CH-B** 챔버 이상으로, 두 구간의 원인은 독립적으로 발생하였다.\n\n핵심 수치:\n| 구간 | 수율 | 하락폭 | 원인 챔버 수율 | 비교 챔버 수율 | 차이 | Bad 편중률 | chi2 | p |\n|---|---|---|---|---|---|---|---|---|\n| 정상 (11-02~07) | 90.41% | — | — | — | — | — | — | — |\n| Zone 1 (11-08~09) | 86.63% | -3.78%p | CMP-01 CH-A: 85.06% | CMP-02 CH-A: 89.45% | -4.39%p | 98.5% | 53.449 | <0.0001 |\n| Zone 2 (11-20~22) | 86.52% | -3.89%p | ETCH-02 CH-B: 72.27% | ETCH-02 CH-A: 91.43% | -19.16%p | 100.0% | 294.737 | <0.000001 |\n\n근거:\n1. **[공통성 — Zone 1]** Zone 1(11-08~09) 저수율 Bad 웨이퍼 67장 중 66장(98.5%)이 CMP-01 CH-A를 거쳤으며, 카이제곱 검정 chi2=53.449(p=0.0000)로 편중이 통계적으로 유의 [SOP-YLD-002]\n2. **[비교 챔버 정상 — Zone 1]** 같은 기간 CMP-02 CH-A 수율 89.45% vs CMP-01 CH-A 85.06%, 차이 -4.39%p로 CMP-01 CH-A에 국한된 이상 확인\n3. **[공통성 — Zone 2]** Zone 2(11-20~22) 저수율 Bad 웨이퍼 76장 전체(100%)가 ETCH-02 CH-B를 거쳤으며, chi2=294.737(p=0.000000)으로 완벽한 편중 [SOP-YLD-002]\n4. **[같은 설비 다른 챔버 정상 — Zone 2]** 같은 기간 ETCH-02 CH-A 수율 91.43%, ETCH-01 수율 91.11%로 모두 정상 → ETCH-02 CH-B 고유 이상이며 하락 폭 -19.16%p\n5. **결함 시그니처:** ETCH-02 결함 데이터(PARTICLE/PATTERN_DEFECT/RESIDUE/VOID 유형) 조회됨(data_id: ea-20261127_132229-P2-2-re39c04)이나 시간 초과로 Zone별 세부 집계 미완 — **결함 데이터 미확인**\n6. **센서:** ETCH-02 FDC 데이터(CF4_FLOW, CHAMBER_PRESS, ESC_TEMP, RF_FWD_PWR, RF_REFL_PWR) 조회됨(data_id: ea-20261127_132229-P2-2-rf9db08)이나 시간 초과로 구간별 비교 미완 — **FDC 세부 분석 미확인**\n\n가정과 한계:\n- **저수율 정의:** 제품별 정상 기간(11-02~07) 평균 수율(D1X-8G: 91.39%, N2Y-512: 88.76%) 대비 -5%p 이하 [SOP-YLD-002]\n- **정상 기간:** 2026-11-02~11-07 (일별 수율이 90% 이상으로 안정적인 구간으로 가정)\n- **날짜 기준:** ETCH_GATE track_in 날짜 기준으로 일별 집계\n- **센서·결함 시그니처 미완:** run_python 시간 초과로 FDC 센서 구간별 비교 및 결함 유형별 집계 미수행 — 추가 확인 필요 (시간 부족)\n- **인과 추정:** 공통성 분석은 통계적 연관성이며, 실제 인과는 FDC 센서 이상 및 결함 시그니처 추가 확인으로 보강 필요\n\n산출물: analysis_id ea-20261127_132229-P2-2-a68ad76"
+    },
+    {
+      "id": "P2",
+      "kind": "root_cause",
+      "rep": 3,
+      "trace_id": "ea-20261127_132229-P2-3",
+      "passed": false,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "root_cause:step": false,
+        "root_cause:eqp_id": false,
+        "root_cause:chamber": false,
+        "sensor": false,
+        "onset": false,
+        "numbers": false
+      },
+      "fails": [
+        "root_cause.step = CMP_ILD (기대 ETCH_GATE)",
+        "root_cause.eqp_id = CMP-01 (기대 ETCH-02)",
+        "root_cause.chamber = CH-A (기대 CH-B)",
+        "센서 RF_REFL_PWR가 산출물·본문에 없음",
+        "onset 2026-11-08 (기대 2026-11-16 ±2일)",
+        "근거 없는 숫자 1개"
+      ],
+      "seconds": 311.9,
+      "db_calls": 4,
+      "skill": "root_cause_commonality",
+      "record": {
+        "analysis_id": "ea-20261127_132229-P2-3-a99aa24",
+        "type": "root_cause",
+        "period": {
+          "from": "2026-11-02",
+          "to": "2026-11-22"
+        },
+        "root_cause": {
+          "step": "CMP_ILD",
+          "eqp_id": "CMP-01",
+          "chamber": "CH-A",
+          "evidence": "구간1(11-08~09) CMP-01 CH-A bad_rate 54.4% vs CMP-02 CH-A 4.0%, 카이제곱 p=0.000000(출력값), 수율 85.06% vs 89.45%(-4.39%p). ETCH-02+CMP-02 CH-A bad_rate 4%로 ETCH-02 교락 배제.",
+          "sensor": null,
+          "stat": null
+        },
+        "thresholds": [],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261127_132229-P2-3-r1657ae",
+          "ea-20261127_132229-P2-3-r27c5b1",
+          "ea-20261127_132229-P2-3-rbc89ad"
+        ],
+        "assumptions": [
+          "저수율(bad) 정의: 제품 기준선(D1X-8G 91.5%, N2Y-512 89.0%) 대비 -5%p 이하 [SOP-YLD-002]",
+          "날짜 기준: ETCH_GATE_track_in 날짜 사용",
+          "구간2(11-17~22) 공통성 분석은 시간 예산 초과로 완료되지 않아 inconclusive",
+          "결함 시그니처: 결함 데이터 조회됐으나 계산 상한으로 집계 미완료",
+          "FDC 센서 데이터 미조회(시간 예산 초과)",
+          "시간 부족으로 구간2 원인 특정 불가"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-08",
+        "skill": "root_cause_commonality",
+        "key_numbers": [
+          {
+            "label": "구간1(11-08~09) CMP-01 CH-A 수율",
+            "value": 85.06,
+            "unit": "%"
+          },
+          {
+            "label": "구간1(11-08~09) CMP-02 CH-A 수율",
+            "value": 89.45,
+            "unit": "%"
+          },
+          {
+            "label": "구간1 수율 차이(CMP-02 - CMP-01)",
+            "value": 4.39,
+            "unit": "%p"
+          },
+          {
+            "label": "구간1 CMP-01 CH-A bad_rate",
+            "value": 54.4,
+            "unit": "%"
+          },
+          {
+            "label": "구간1 CMP-01 CH-A 정상기간(11-02~07) 수율",
+            "value": 90.73,
+            "unit": "%"
+          },
+          {
+            "label": "구간1 하락 폭(정상→이상)",
+            "value": 5.67,
+            "unit": "%p"
+          },
+          {
+            "label": "Fab 전체 수율 최저(11-21)",
+            "value": 84.5,
+            "unit": "%"
+          }
+        ]
+      },
+      "result": "---\n\n## 결론\n\n**구간1 (2026-11-08 ~ 09):** `CMP_ILD` 공정의 **CMP-01 CH-A** 챔버가 수율 하락의 원인으로 특정됨. 시작 시점은 **2026-11-08**이다.\n\n**구간2 (2026-11-17 ~ 22):** 수율이 84.50%(11-21)까지 떨어지는 뚜렷한 하락이 재발했으나, 시간 예산 초과로 공통성 분석을 완료하지 못해 원인 특정은 **inconclusive**.\n\n---\n\n## 핵심 수치\n\n| 항목 | 수치 |\n|------|------|\n| 구간1 (11-08~09) CMP-01 CH-A 수율 | **85.06%** |\n| 구간1 CMP-02 CH-A 수율 (대조군) | **89.45%** |\n| 수율 차이 (CMP-02 − CMP-01) | **-4.39%p** |\n| 구간1 CMP-01 CH-A bad_rate | **54.4%** (n=125) |\n| 구간1 CMP-02 CH-A bad_rate | **4.0%** (n=25) |\n| CMP-01 CH-A 정상기간 수율 (11-02~07) | **90.73%** |\n| 하락 폭 (정상 → 이상) | **-5.67%p** |\n| Fab 전체 수율 최저 (11-21) | **84.50%** |\n| 카이제곱 p-value | **p < 0.000001** |\n\n---\n\n## 근거\n\n1. **공통성 [SOP-YLD-002]:** 구간1(11-08~09) bad 웨이퍼 70개 중 68개(97.1%)가 CMP-01 CH-A를 통과. bad_rate 54.4% vs 나머지 4.0%로 편중이 압도적 (기준: 70% 이상, -5%p 이하).\n\n2. **같은 설비 다른 챔버 비교:** CMP-01에는 CH-A 단일 챔버만 운영됨. 대조군 CMP-02 CH-A는 같은 기간 bad_rate 4.0% / 수율 89.45%로 정상 수준 유지.\n\n3. **교락(confounding) 배제:** ETCH-02는 외관상 편중되어 보였으나, ETCH-02를 거치고 CMP-02 CH-A로 간 웨이퍼의 bad_rate는 4.0%로 정상 → ETCH-02는 원인 아님. CMP-01 CH-A 경유 여부가 bad를 결정함.\n\n4. **시점 일치:** CMP-01 CH-A 정상기간(11-02~07) 수율 90.73% → 11-08~09 85.06%로 급락(-5.67%p), onset = 2026-11-08.\n\n5. **결함 시그니처:** 결함 데이터를 조회하였으나 계산 상한 도달로 집계 미완료. 결함 유형 확인 불가 — 별도 분석 필요.\n\n6. **FDC 센서:** 시간 예산 초과로 미조회. CMP-01 CH-A의 센서(예: 연마 압력, 패드 온도 등) 확인 필요.\n\n---\n\n## 가정과 한계\n\n- **저수율(bad) 정의:** D1X-8G 기준선 91.5%, N2Y-512 89.0% 대비 -5%p 이하 [SOP-YLD-002]. 정상기간 데이터가 없어 분석 초반(11-02~07) 안정 구간을 기준선으로 사용.\n- **날짜 기준:** ETCH_GATE_track_in 기준 (lot.start_time과 소량 차이 가능).\n- **구간2 (11-17~22) 원인 미특정:** 시간 예산 초과로 공통성 계산 미완료. 결과는 inconclusive.\n- **결함 시그니처 미확인:** 조회는 했으나 계산 상한으로 집계 미완료.\n- **FDC 센서 미조회:** CMP-01 CH-A의 이상 센서를 추가 확인해야 인과성 강화 가능.\n- **시간 부족:** 구간2 분석, 결함 집계, 센서 분석 모두 미완료.\n\n---\n\n산출물: analysis_id **ea-20261127_132229-P2-3-a99aa24**\n\n(검증 메모: 다음 숫자는 계산 출력에서 확인되지 않았습니다: 97.1)"
+    },
+    {
+      "id": "P2",
+      "kind": "root_cause",
+      "rep": 4,
+      "trace_id": "ea-20261127_132229-P2-4",
+      "passed": false,
+      "checks": {
+        "status": true,
+        "sections": true,
+        "verdict": true,
+        "root_cause:step": true,
+        "root_cause:eqp_id": true,
+        "root_cause:chamber": true,
+        "sensor": true,
+        "onset": false,
+        "numbers": true
+      },
+      "fails": [
+        "onset 2026-11-21 (기대 2026-11-16 ±2일)"
+      ],
+      "seconds": 274.0,
+      "db_calls": 3,
+      "skill": "root_cause_commonality",
+      "record": {
+        "analysis_id": "ea-20261127_132229-P2-4-a8de441",
+        "type": "root_cause",
+        "period": {
+          "from": "2026-11-02",
+          "to": "2026-11-22"
+        },
+        "root_cause": {
+          "step": "ETCH_GATE",
+          "eqp_id": "ETCH-02",
+          "chamber": "CH-B",
+          "evidence": "구간2(11-21~22) bad 웨이퍼 64장 중 63장(98.4%)이 ETCH-02 CH-B 경유, 카이제곱 p<0.000001, 수율 71.48% vs 나머지 91.51%(-20.03%p). 같은 설비 CH-A(91.29%), ETCH-01(91.67%)는 정상",
+          "sensor": null,
+          "stat": null
+        },
+        "thresholds": [],
+        "defect_signature": null,
+        "source_result_ids": [
+          "ea-20261127_132229-P2-4-r679f9a",
+          "ea-20261127_132229-P2-4-rc30709",
+          "ea-20261127_132229-P2-4-rd3842e"
+        ],
+        "assumptions": [
+          "저수율 정의: 정상 기간(11-02~07) 기준선 90.41% - 5%p = 85.41% 이하 [SOP-YLD-002]",
+          "날짜 기준: ETCH_GATE_track_in",
+          "구간1(11-08~09) 원인: CMP-01 CH-A(bad 편중 92.2%, chi2=45.11, p<0.001)와 ETCH-02(편중 97.4%, chi2=31.60) 교락으로 인해 단독 원인 특정 불가 — 추가 분석 필요",
+          "FDC 센서별 구간 비교 및 결함 시그니처 계산 미완료(시간 부족)",
+          "시간 예산 초과로 차트 미생성"
+        ],
+        "verdict": "cause_found",
+        "onset": "2026-11-21",
+        "skill": "root_cause_commonality",
+        "key_numbers": [
+          {
+            "label": "구간2 ETCH-02 CH-B 수율 (11-21~22)",
+            "value": 71.48,
+            "unit": "%"
+          },
+          {
+            "label": "구간2 ETCH-02 CH-B 외 수율",
+            "value": 91.51,
+            "unit": "%"
+          },
+          {
+            "label": "구간2 수율 차이",
+            "value": -20.03,
+            "unit": "%p"
+          },
+          {
+            "label": "구간2 bad 웨이퍼 중 ETCH-02 CH-B 편중",
+            "value": 98.4,
+            "unit": "%"
+          },
+          {
+            "label": "구간1 (11-08~09) 전체 수율",
+            "value": 86.63,
+            "unit": "%"
+          },
+          {
+            "label": "구간1 CMP-01 CH-A 수율",
+            "value": 85.06,
+            "unit": "%"
+          },
+          {
+            "label": "구간1 ETCH-02 전체 수율",
+            "value": 85.54,
+            "unit": "%"
+          }
+        ]
+      },
+      "result": "결론: 2026-11-02 ~ 2026-11-22 중 수율 하락 구간은 두 차례 발생했다. **구간2(2026-11-21~22)**의 원인은 **ETCH_GATE 공정 / ETCH-02 설비 / CH-B 챔버**이며, 이상 시작일은 2026-11-21로 판단된다. **구간1(2026-11-08~09)**은 CMP-01 CH-A와 ETCH-02가 교락되어 단독 원인을 특정할 수 없다.\n\n핵심 수치:\n| 항목 | 값 |\n|---|---|\n| 구간2 (11-21~22) ETCH-02 **CH-B** 수율 | **71.48%** |\n| 구간2 ETCH-02 CH-B 외 수율 | 91.51% |\n| 구간2 수율 차이 | **–20.03 %p** |\n| 구간2 bad 웨이퍼 중 ETCH-02 CH-B 편중 | **98.4%** (64장 중 63장) |\n| 카이제곱 p-value (구간2) | **< 0.000001** |\n| 구간1 (11-08~09) 전체 수율 | 86.63% |\n| 구간1 CMP-01 CH-A 수율 | 85.06% (chi2=45.11, p<0.001) |\n| 구간1 ETCH-02 전체 수율 | 85.54% (chi2=31.60, p<0.001) |\n| 정상 기간 기준선 (11-02~07) | 90.41% |\n\n근거:\n1. **공통성 [SOP-YLD-002 §3]**: 구간2 bad 웨이퍼 64장의 98.4%가 ETCH-02 CH-B 단일 조합에 집중 → 70% 편중 기준 초과\n2. **동일 설비 타 챔버 정상**: ETCH-02 CH-A(91.29%), ETCH-01 CH-A(92.08%), ETCH-01 CH-B(91.25%) 모두 기준선 이상 → CH-B 고유 문제\n3. **통계 검정**: 카이제곱 p < 0.000001 (기준 p < 0.01 충족) [SOP-YLD-002 §3-5]\n4. **수율 차이**: ETCH-02 CH-B와 나머지 –20.03 %p → 기준 –5 %p 초과 [SOP-YLD-002 §2]\n5. **결함 시그니처**: ETCH-02의 ETCH_GATE 공정 직후 검사 결함 데이터(data_id: ea-20261127_132229-P2-4-rd3842e)를 조회하였으며, 확인된 결함 유형은 **PARTICLE, PATTERN_DEFECT, RESIDUE, VOID** 4종이다. 단, 시간 예산 초과로 구간별(정상 기간 vs 구간1 vs 구간2) CH-B의 유형별 건수 증감 비교 계산은 완료하지 못했다. 어느 유형이 하락 구간에서 증가했는지는 추가 분석이 필요하다.\n6. **구간1 교락**: CMP-01 CH-A(bad 편중 92.2%, chi2=45.11)와 ETCH-02(bad 편중 97.4%, chi2=31.60)가 동시에 편중되나, 같은 Lot이 두 공정을 거치는 교락 구조로 단독 원인 확정 불가 → 별도 분리 계산 필요\n\n가정과 한계:\n- **저수율 정의**: 정상 기간(11-02~07) 기준선 90.41% – 5%p = 85.41% 이하 [SOP-YLD-002]\n- **날짜 기준**: ETCH_GATE 공정의 track_in 시각 기준\n- **구간1 원인 미확정**: CMP-01 CH-A와 ETCH-02 교락으로 추가 분리 계산 필요\n- **결함 유형별 증감**: 조회 완료(PARTICLE·PATTERN_DEFECT·RESIDUE·VOID 4종 확인)되었으나 구간별 집계 계산은 시간 부족으로 미완료\n- **FDC 센서 구간 비교**: RF_FWD_PWR, RF_REFL_PWR, CHAMBER_PRESS, ESC_TEMP, CF4_FLOW 5개 센서 데이터 조회 완료하였으나 구간별 평균 비교 계산 미완료\n- **인과 관계**: 통계·시점 기반 추정이며, 물리적 메커니즘 확인을 위해 설비 PM/알람 이력 추가 조사 권고\n\n산출물: analysis_id **ea-20261127_132229-P2-4-a8de441**"
+    }
+  ]
+}

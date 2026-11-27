@@ -71,7 +71,8 @@ print(die_yield(df[q & sel]), die_yield(df[q & ~sel]))
 - 근거: 위 1~5 중 맞은 항목 번호별로, 문서 인용 [doc_id]. **결함 유형(시그니처, 예: PARTICLE)은 항상 적는다** — 결함 데이터가 없었다면 "결함 데이터 없음"이라고 밝힌다
 - 공정·설비·챔버·센서는 이름이 아니라 **ID**로 (예: 'ILD Oxide CVD' ✗ → CVD_ILD, CVD-01, CH-A, HEATER_TEMP). save_analysis가 ID가 아니면 돌려보낸다
 - 가정과 한계: 저수율 정의, 사용한 기간, 인과는 통계·시점 기반 추정
-- `save_analysis`: type=root_cause, verdict, root_cause, onset, defect_signature, (센서가 특정되면) thresholds는 비워 두거나 sensor_threshold 절차로 따로 도출
+- `save_analysis`: type=root_cause, verdict, root_cause(**sensor 포함** — 원인 센서가 아니면 "NONE"), onset, defect_signature, key_numbers. thresholds는 비워 두거나 sensor_threshold 절차로 따로 도출
+- **최종 답은 저장한 기록을 문장으로 옮긴다** — 기록의 설비·챔버·원인 센서·결함 유형·시작일이 결론·근거에 모두 있어야 한다(코드가 대조해 빠지면 돌려보낸다)
 
 ## 흔한 함정
 - 공통성만으로 원인 확정 금지 (같은 설비 다른 챔버, 센서, 시점 확인).

@@ -10,6 +10,7 @@ import re
 from langchain_core.messages import HumanMessage
 from langgraph.errors import GraphRecursionError
 
+from agents.analysis_agent import ids
 from agents.analysis_agent import planner as pl
 from agents.analysis_agent import state as st
 from agents.analysis_agent.agent import get_agent, today
@@ -86,15 +87,60 @@ def missing_defect(text: str, skills_read: list[str]) -> bool:
     return not any(w.lower() in text.lower() for w in _defect_words())
 
 
-def _defect_words() -> list[str]:
+def _defect_classes() -> dict[str, list[str]]:
     import yaml
 
     from contracts.config import get_settings
     onto = yaml.safe_load((get_settings().mock_data_dir / "ontology" / "fab_ontology.yaml").read_text(encoding="utf-8"))
-    words = []
-    for code, v in (onto.get("defect_classes") or {}).items():
-        words += [code, *((v or {}).get("aliases") or [])]
-    return words
+    return {code: [code, *((v or {}).get("aliases") or [])] for code, v in (onto.get("defect_classes") or {}).items()}
+
+
+def _defect_words() -> list[str]:
+    return [w for ws in _defect_classes().values() for w in ws]
+
+
+def _said(text_key: str, names: list[str]) -> bool:
+    return any(n and ids._key(n) in text_key for n in names)
+
+
+def _said_date(text: str, day: str) -> bool:
+    """'2026-11-18'을 '2026-11-18'·'11-18'·'11/18'·'11.18'·'11월 18일' 중 하나로 썼나."""
+    m = re.match(r"\d{4}-(\d{2})-(\d{2})$", day or "")
+    if not m:
+        return True
+    mo, d = int(m[1]), int(m[2])
+    return bool(re.search(rf"(?<!\d)0?{mo}\s*[-/.]\s*0?{d}(?!\d)|{mo}\s*월\s*{d}\s*일", text))
+
+
+def record_gaps(text: str, s: st.AnalysisState) -> list[str]:
+    """최종 답이 저장한 결론 기록(v1.3)을 담았나 — 빠진 항목 이름. 원인 분석이 아니면 검사하지 않는다 (docs/conclusion_schema_plan.md).
+    기록이 없으면 'save_analysis'. 결함 유형은 기록에 있으면 그 유형, 없으면 예전 B33 검사."""
+    if "root_cause_commonality" not in s.skills_read:
+        return []
+    if not s.analysis_ids:
+        return ["save_analysis"]
+    try:
+        rec = store.load_analysis(s.analysis_ids[-1])
+    except store.StoreError:
+        return []
+    gaps, key = [], ids._key(text)
+    rc = rec.root_cause
+    if rc:
+        if not _said(key, [rc.eqp_id]):
+            gaps.append(f"원인 설비 {rc.eqp_id}")
+        if not _said(key, ids.names_for("chamber", rc.chamber) or [rc.chamber]):
+            gaps.append(f"원인 챔버 {rc.chamber}")
+        if rc.sensor and not _said(key, ids.names_for("sensor", rc.sensor) or [rc.sensor]):
+            gaps.append(f"원인 센서 {rc.sensor}")
+    if rec.onset and rec.verdict == "cause_found" and not _said_date(text, rec.onset):
+        gaps.append(f"이상 시작일 {rec.onset}")
+    if rec.defect_signature:
+        cls = rec.defect_signature.class_
+        if not _said(key, _defect_classes().get(cls, [cls])):
+            gaps.append(f"결함 유형 {cls}")
+    elif missing_defect(text, s.skills_read):
+        gaps.append("결함 유형")
+    return gaps
 
 
 def strip_preamble(text: str) -> str:
@@ -118,8 +164,17 @@ def _usage(messages: list) -> tuple[int, int, int]:
     return calls, inp, out
 
 
-def repair_request(mism: list[str], secs: list[str], defect: bool = False) -> str:
+def repair_request(mism: list[str], secs: list[str], defect: bool = False, gaps: list[str] | None = None) -> str:
     parts = []
+    gaps = list(gaps or [])
+    if "save_analysis" in gaps:
+        gaps.remove("save_analysis")
+        parts.append("save_analysis를 하지 않았다. 결론을 save_analysis로 먼저 저장한 뒤 최종 답을 써라.")
+    if "결함 유형" in gaps:
+        gaps.remove("결함 유형")
+        defect = True
+    if gaps:
+        parts.append(f"저장한 분석 기록의 {', '.join(gaps)}가 최종 답에 없다. 결론·근거에 그대로 적어라.")
     if mism:
         parts.append(f"최종 답의 숫자 {', '.join(mism)}는 run_python 출력이나 DB 결과에 없다. 출력에 있는 값을 그대로 쓰거나, "
                      "필요한 계산(차이·비율·증감률 포함)을 run_python으로 해서 print한 뒤 그 값을 써라.")
@@ -129,7 +184,7 @@ def repair_request(mism: list[str], secs: list[str], defect: bool = False) -> st
         parts.append("근거에 결함 유형(시그니처, 예: PARTICLE·SCRATCH)이 없다. 조회한 결함 데이터의 유형을 근거에 적거나, "
                      "결함 데이터가 없었다면 그렇게 밝혀라.")
     return ("[검증] " + " ".join(parts) + " 고친 최종 답 전체를 '결론:'부터 다시 써라(앞에 다른 말을 붙이지 말 것). "
-            "save_analysis는 다시 하지 않아도 된다.")
+            + ("" if any("save_analysis를 하지" in p for p in parts) else "save_analysis는 다시 하지 않아도 된다."))
 
 
 def build_response(s: st.AnalysisState, text: str, unresolved: list[str] | None = None) -> AgentResponse:
@@ -188,7 +243,8 @@ def handle(req: AgentRequest, agent=None, planner_model=None) -> AgentResponse:
         if text and "[정보 부족]" not in text:
             mism = number_mismatch(text, s.evidence())
             secs = missing_sections(text)
-            defect = missing_defect(text, s.skills_read)
+            gaps = record_gaps(text, s)  # 결론 기록 대조 (v1.3) — 결함 유형 검사(B33)를 포함
+            defect = bool(gaps)
             # 남은 시간: 호출자가 준 실제 마감(M-7)으로. 없으면 예전처럼 300초 기준 — 고정 300초 때문에 280초짜리 원인 분석은
             # 보완 요청을 한 번도 못 했다 (Q1 B36: P1 repaired=False)
             rem = remaining_time()
@@ -198,7 +254,7 @@ def handle(req: AgentRequest, agent=None, planner_model=None) -> AgentResponse:
             elif mism or secs or defect:
                 progress.emit("info", "repair", "결과 검토 후 보완 중")
                 try:
-                    out = agent.invoke({"messages": messages + [HumanMessage(repair_request(mism, secs, defect))]}, config=config)
+                    out = agent.invoke({"messages": messages + [HumanMessage(repair_request(mism, secs, gaps=gaps))]}, config=config)
                     new_text = strip_preamble(final_text(out["messages"][len(messages):]))
                     if new_text:
                         messages, text, repaired = out["messages"], new_text, True

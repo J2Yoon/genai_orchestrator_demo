@@ -112,6 +112,7 @@ def call_db_agent_impl(task: str) -> str:
         if m:
             df = pd.read_csv(io.StringIO(m.group(1)))
             rid = None
+    s.db_text.append(resp.result)
     if df is None:
         s.evidence_text.append(resp.result)
         return f"{resp.result}\n(표 형태 결과가 없어 data_id를 만들지 않았다)"
@@ -222,6 +223,30 @@ MAKE_CHART_DOC = """결론을 보여주는 차트를 만든다(화면에 그려�
 
 
 # ---------------- 저장 ----------------
+_NUM = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def _missing_conclusion(rec: AnalysisRecord, evidence: str, no_sensor: bool = False, db_text: str = "") -> list[str]:
+    """결론 기록에 빠진 칸 (v1.3). 원인을 찾았다면 원인·시작 시점, 센서를 조회했다면 원인 센서, 핵심 수치는 근거에 있는 값."""
+    out = []
+    if rec.verdict == "cause_found" and rec.type == "root_cause":
+        if not rec.root_cause:
+            out.append("verdict=cause_found 인데 root_cause가 없다")
+        if not rec.onset:
+            out.append("verdict=cause_found 인데 onset(이상 시작일)이 없다")
+    rc = rec.root_cause
+    if rc and not rc.sensor and not no_sensor:
+        seen = sorted(i for i in ids.sensor_ids() if re.search(rf"(?<![A-Z_]){re.escape(i)}(?![A-Z_])", db_text))
+        if seen:
+            out.append(f"센서 데이터({', '.join(seen[:4])})를 조회했는데 root_cause.sensor(원인 센서)가 없다 — "
+                       "원인 센서를 적거나, 센서가 원인이 아니면 sensor에 'NONE'")
+    ev = {float(n) for n in _NUM.findall(evidence)}
+    bad = [f"{k.label}={k.value:g}" for k in rec.key_numbers if float(k.value) not in ev]
+    if bad:
+        out.append(f"key_numbers 값이 조회·계산 결과에 없다: {', '.join(bad)} (run_python으로 계산해 print한 값을 쓸 것)")
+    return out
+
+
 def save_analysis_impl(record: dict) -> str:
     s = st.current()
     data = dict(record or {})
@@ -234,6 +259,13 @@ def save_analysis_impl(record: dict) -> str:
     except ValidationError as e:
         errs = "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()[:6])
         return f"[실패] 형식 오류: {errs}\n스키마에 맞게 고쳐 다시 저장하라."
+    # 결론 칸 (v1.3, docs/conclusion_schema_plan.md): 빠뜨림을 저장 단계에서 막는다
+    no_sensor = bool(rec.root_cause and str(rec.root_cause.sensor or "").strip().upper() in ("NONE", "없음"))
+    if no_sensor:
+        rec.root_cause.sensor = None
+    missing = _missing_conclusion(rec, s.evidence(), no_sensor, db_text="\n".join(s.db_text))
+    if missing:
+        return "[실패] " + " / ".join(missing) + "\n채워서 다시 저장하라."
     # ID 정규화: 공정·센서·챔버를 ontology의 실제 ID로 (B37 'ILD CMP' → CMP_ILD, B39 RF_REFL_PWR_mean → RF_REFL_PWR + stat)
     changes, id_errors = ids.normalize_record(rec)
     if id_errors:
@@ -244,7 +276,7 @@ def save_analysis_impl(record: dict) -> str:
     ev = s.evidence()
     names = [t.sensor for t in rec.thresholds]
     if rec.root_cause:
-        names += [rec.root_cause.eqp_id, rec.root_cause.chamber, rec.root_cause.step]
+        names += [rec.root_cause.eqp_id, rec.root_cause.chamber, rec.root_cause.step, rec.root_cause.sensor]
     unseen = [n for n in names if n and n not in ev]
     if unseen:
         return (f"[실패] 조회한 데이터에 나오지 않은 이름: {', '.join(unseen)}. "
@@ -260,15 +292,18 @@ record 형식 (JSON):
   "type": "root_cause" | "threshold" | "defect_pattern" | "event_impact" | "trend" | "correlation",
   "verdict": "cause_found" | "no_effect" | "inconclusive",
   "period": {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD"},
-  "root_cause": {"step": "...", "eqp_id": "...", "chamber": "...", "evidence": "한 줄"}   ← 원인을 특정했을 때만, 아니면 null
-  "onset": "YYYY-MM-DD" | null,                  ← 이상이 시작된 날 (원인 분석일 때)
+  "root_cause": {"step": "...", "eqp_id": "...", "chamber": "...", "sensor": "원인 센서 ID" | "NONE", "stat": "mean",
+                 "evidence": "한 줄"}   ← 원인을 특정했을 때만, 아니면 null. 센서를 조회했으면 sensor 필수(원인이 센서가 아니면 "NONE")
+  "onset": "YYYY-MM-DD" | null,                  ← 이상이 시작된 날 (원인을 찾았으면 필수)
+  "key_numbers": [{"label": "CH-B 수율", "value": 0.0, "unit": "%"}],   ← 답의 핵심 수치 1~4개. 값은 조회·계산 출력 그대로
   "thresholds": [{"sensor": "...", "stat": "mean", "unit": "W", "warn": 0.0, "hold": 0.0, "window": 3, "min_hits": 2,
                   "method": "계산 방법 한 줄", "recipe_usl": 0.0}],   ← 인터록 기준을 도출했을 때만
   "defect_signature": {"class": "PARTICLE", "map_pattern": "EDGE", "bin": 7} | null,
   "source_result_ids": ["근거 data_id"],
   "assumptions": ["적용한 가정"]
 }
-규칙: warn ≤ hold ≤ recipe_usl. 이름(설비·챔버·센서)은 조회한 데이터에 나온 그대로. analysis_id는 쓰지 않는다(자동)."""
+규칙: warn ≤ hold ≤ recipe_usl. 이름(설비·챔버·센서)은 조회한 데이터에 나온 그대로. analysis_id는 쓰지 않는다(자동).
+최종 답은 이 기록을 문장으로 옮긴다: 기록의 설비·챔버·원인 센서·결함 유형·시작일을 결론·근거에 빠짐없이 적는다(코드가 대조한다)."""
 
 
 def build_tools() -> list[StructuredTool]:

@@ -18,6 +18,16 @@ class RootCause(BaseModel):
     eqp_id: str
     chamber: str
     evidence: str = ""
+    # v1.3 (선택 — 호환): 원인 센서. 인터록 기준(thresholds)을 안 내는 원인 분석에도 원인 센서가 남도록 (docs/conclusion_schema_plan.md)
+    sensor: str | None = None
+    stat: str | None = None  # mean / max / std
+
+
+class KeyNumber(BaseModel):
+    """답의 핵심 수치 (v1.3). 값은 조회·계산 결과에 있어야 저장된다."""
+    label: str
+    value: float
+    unit: str = ""
 
 
 class Threshold(BaseModel):
@@ -64,3 +74,5 @@ class AnalysisRecord(BaseModel):
     verdict: Verdict | None = None  # 원인 찾음 / 영향 없음 / 판단 불가
     onset: str | None = None  # 이상 시작 시점 YYYY-MM-DD
     skill: str | None = None  # 사용한 분석 skill
+    # v1.3 (선택 — 호환): 답의 핵심 수치 (예: CH-B 수율 78.12 %)
+    key_numbers: list[KeyNumber] = Field(default_factory=list)

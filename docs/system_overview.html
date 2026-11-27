@@ -1,0 +1,579 @@
+<title>Fab AI 어시스턴트 구조</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 왼쪽 고정 목차 + 오른쪽 본문(웨이퍼 맵처럼 칸이 나뉜 기술 문서). 좁으면 목차가 위로 */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #1b2230; --muted: #5b6475; --line: #dde1e8;
+  --accent: #2f5fd0; --accent-soft: #e6edfb;
+  --ok: #1f8a4c; --ok-soft: #e3f4ea; --warn: #b26a00; --warn-soft: #fbf0dc; --bad: #c0392b; --bad-soft: #fbe6e3;
+  --code-bg: #eef1f5;
+  --c-main: #2f5fd0; --c-db: #0f8a7e; --c-an: #8a4fc7; --c-cg: #b5651d; --c-web: #5b6475;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161d; --panel: #1a2029; --fg: #e5e9f0; --muted: #9aa4b5; --line: #2c3440;
+  --accent: #7ea2ff; --accent-soft: #1f2b45;
+  --ok: #5cc98a; --ok-soft: #173326; --warn: #e0a54a; --warn-soft: #3a2c14; --bad: #f07b6e; --bad-soft: #3d1d1a;
+  --code-bg: #232a35;
+  --c-main: #7ea2ff; --c-db: #4fc4b8; --c-an: #b98cf0; --c-cg: #e09a5a; --c-web: #9aa4b5;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161d; --panel: #1a2029; --fg: #e5e9f0; --muted: #9aa4b5; --line: #2c3440;
+  --accent: #7ea2ff; --accent-soft: #1f2b45;
+  --ok: #5cc98a; --ok-soft: #173326; --warn: #e0a54a; --warn-soft: #3a2c14; --bad: #f07b6e; --bad-soft: #3d1d1a;
+  --code-bg: #232a35;
+  --c-main: #7ea2ff; --c-db: #4fc4b8; --c-an: #b98cf0; --c-cg: #e09a5a; --c-web: #9aa4b5;
+  color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; padding-block: 40px 80px }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13.5px }
+nav.toc .label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: s }
+nav.toc li { counter-increment: s }
+nav.toc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--muted); text-decoration: none }
+nav.toc a::before { content: counter(s) ". "; font-family: var(--font-mono); font-size: 12px }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-soft); color: var(--fg); outline: none }
+main { min-width: 0 }
+header.top { padding-bottom: 28px; border-bottom: 1px solid var(--line); margin-bottom: 8px }
+header.top .eyebrow { font-family: var(--font-mono); font-size: 12px; color: var(--accent); letter-spacing: .04em }
+h1 { font-size: 34px; line-height: 1.25; margin: 6px 0 12px; font-weight: 700; text-wrap: balance }
+.lede { font-size: 17px; color: var(--muted); max-width: 68ch; margin: 0 }
+section { padding-top: 48px; scroll-margin-top: 16px }
+h2 { font-size: 23px; margin: 0 0 6px; text-wrap: balance; display: flex; gap: 10px; align-items: baseline }
+h2 .n { font-family: var(--font-mono); font-size: 14px; color: var(--accent); font-weight: 500 }
+h3 { font-size: 17px; margin: 28px 0 8px }
+p, li { max-width: 72ch }
+.sub { color: var(--muted); margin: 0 0 18px }
+code, .mono { font-family: var(--font-mono); font-size: .88em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px }
+pre.code { font-family: var(--font-mono); font-size: 13px; line-height: 1.55; background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 10px 0 }
+.scroll { overflow-x: auto; margin: 12px 0 }
+table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--panel) }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font-size: 12.5px; color: var(--muted); font-weight: 600; background: var(--bg) }
+td:first-child { white-space: nowrap }
+.figure { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin: 14px 0; overflow-x: auto }
+.figure .cap { font-size: 12.5px; color: var(--muted); margin-top: 10px }
+.callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 14px 0 }
+.callout.warn { border-color: var(--warn); background: var(--warn-soft) }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+.agent { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; border-top: 3px solid var(--c) }
+.agent h4 { margin: 0; font-size: 16px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.agent .port { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-weight: 400 }
+.agent p { margin: 6px 0; font-size: 14px }
+.agent ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px }
+.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap }
+.tag.ok { background: var(--ok-soft); color: var(--ok) } .tag.warn { background: var(--warn-soft); color: var(--warn) }
+.tag.bad { background: var(--bad-soft); color: var(--bad) } .tag.info { background: var(--accent-soft); color: var(--accent) }
+.steps { counter-reset: st; list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px }
+.steps li { counter-increment: st; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; max-width: none }
+.steps li::before { content: counter(st); font-family: var(--font-mono); font-size: 13px; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-top: 1px }
+pre.mermaid { background: transparent; margin: 0; font-family: var(--font-body); white-space: pre; min-width: 560px }
+svg text { font-family: var(--font-body) }
+svg .t { fill: var(--fg); font-size: 13px } svg .tm { fill: var(--muted); font-size: 11.5px } svg .tb { fill: var(--fg); font-size: 14px; font-weight: 600 }
+svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2 }
+svg .ln { stroke: var(--muted); stroke-width: 1.4; fill: none }
+svg .ln.d { stroke-dasharray: 4 4 }
+svg .ah { fill: var(--muted) }
+a { color: var(--accent) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px }
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 24px 60px }
+  nav.toc { position: static; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px }
+  nav.toc ol { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .grid2 { grid-template-columns: minmax(0, 1fr) }
+  h1 { font-size: 27px }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+html { scroll-behavior: smooth }
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="목차">
+  <div class="label">목차</div>
+  <ol>
+    <li><a href="#what">무엇을 하나</a></li>
+    <li><a href="#arch">전체 구조도</a></li>
+    <li><a href="#agents">agent별 역할과 도구</a></li>
+    <li><a href="#comm">통신 방법</a></li>
+    <li><a href="#normal">정상 흐름</a></li>
+    <li><a href="#error">에러 처리</a></li>
+    <li><a href="#rag">RAG와 도구의 관계</a></li>
+    <li><a href="#data">데이터 흐름</a></li>
+    <li><a href="#guard">LLM 출력 검사</a></li>
+    <li><a href="#framework">공통 프레임워크</a></li>
+    <li><a href="#env">개발 환경</a></li>
+    <li><a href="#eval">평가 체계</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <div class="eyebrow">반도체 수율 분석 멀티 에이전트 · 계약 v1.9 · 분석 기록 v1.3</div>
+  <h1>Fab AI 어시스턴트 시스템 구조</h1>
+  <p class="lede">자연어 질문 한 줄을 받아, 여러 AI agent가 일을 나눠 데이터를 조회하고 원인을 분석하고 설비 인터록 코드 초안까지 만드는 시스템입니다. 이 문서는 처음 보는 사람이 전체 구조, agent끼리 주고받는 방식, 실패했을 때의 처리, 데이터가 흐르는 길을 한 번에 이해하도록 정리했습니다. 데이터·설비 번호·이름은 모두 가상입니다.</p>
+</header>
+
+<!-- 1 -->
+<section id="what">
+  <h2><span class="n">01</span>무엇을 하나</h2>
+  <p class="sub">사용자는 웹 화면에 질문을 씁니다. 나머지는 시스템이 나눠서 처리합니다.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>질문 예</th><th>거치는 agent</th><th>돌려받는 것</th></tr></thead>
+    <tbody>
+      <tr><td>LT1120-02 Lot 수율 알려줘</td><td>Main → DB</td><td>수율 값, 조회 조건, 결과 표</td></tr>
+      <tr><td>지난주 게이트 식각 수율이 왜 떨어졌어?</td><td>Main → 분석 (→ DB 여러 번)</td><td>원인 설비·챔버·센서, 시작일, 근거 문서, 차트</td></tr>
+      <tr><td>그 원인으로 인터록 코드 만들어줘</td><td>Main → 코드 생성</td><td>C++ 인터록 코드 초안, 테스트, 빌드 결과</td></tr>
+      <tr><td>수율 보여줘 (대상 없음)</td><td>Main</td><td>"어떤 제품·기간인가요?" 되묻기</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout">핵심 원칙 한 줄: <b>LLM은 판단하고 글을 쓰고, 코드는 확인하고 막는다.</b> 숫자·이름·SQL·기간처럼 틀리면 안 되는 것은 LLM 출력을 코드가 다시 검사합니다.</div>
+</section>
+
+<!-- 2 -->
+<section id="arch">
+  <h2><span class="n">02</span>전체 구조도</h2>
+  <p class="sub">사용자와 이야기하는 것은 Main 하나뿐입니다. 하위 agent는 Main이 준 지시문 하나를 처리하고 응답 하나를 돌려줍니다.</p>
+  <div class="figure">
+  <svg viewBox="0 0 860 470" width="100%" style="min-width:640px" role="img" aria-label="시스템 구조도">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+    <!-- user/web -->
+    <rect x="20" y="40" width="150" height="70" rx="10" class="box" style="stroke:var(--c-web)"/>
+    <text x="95" y="70" text-anchor="middle" class="tb">사용자 · 웹 화면</text>
+    <text x="95" y="92" text-anchor="middle" class="tm">:8000 (FastAPI)</text>
+    <!-- main -->
+    <rect x="250" y="25" width="200" height="100" rx="10" class="box" style="stroke:var(--c-main);stroke-width:2"/>
+    <text x="350" y="58" text-anchor="middle" class="tb" style="fill:var(--c-main)">Main 오케스트레이터</text>
+    <text x="350" y="80" text-anchor="middle" class="tm">:3700 · 대화 기억 · 라우팅</text>
+    <text x="350" y="100" text-anchor="middle" class="tm">되묻기 · 답 작성</text>
+    <!-- sub agents -->
+    <rect x="530" y="25" width="170" height="80" rx="10" class="box" style="stroke:var(--c-db);stroke-width:2"/>
+    <text x="615" y="58" text-anchor="middle" class="tb" style="fill:var(--c-db)">DB agent</text>
+    <text x="615" y="80" text-anchor="middle" class="tm">:3701 · 조회 전용 SQL</text>
+    <rect x="250" y="200" width="200" height="80" rx="10" class="box" style="stroke:var(--c-an);stroke-width:2"/>
+    <text x="350" y="233" text-anchor="middle" class="tb" style="fill:var(--c-an)">분석 agent</text>
+    <text x="350" y="255" text-anchor="middle" class="tm">:3702 · 계산 · 원인 판정</text>
+    <rect x="530" y="200" width="170" height="80" rx="10" class="box" style="stroke:var(--c-cg);stroke-width:2"/>
+    <text x="615" y="233" text-anchor="middle" class="tb" style="fill:var(--c-cg)">코드 생성 agent</text>
+    <text x="615" y="255" text-anchor="middle" class="tm">:3703 · C++ 인터록</text>
+    <!-- resources -->
+    <rect x="530" y="360" width="170" height="70" rx="10" class="box"/>
+    <text x="615" y="390" text-anchor="middle" class="t">SQLite fab.db</text>
+    <text x="615" y="410" text-anchor="middle" class="tm">가상 Fab 데이터 15표</text>
+    <rect x="250" y="360" width="200" height="70" rx="10" class="box"/>
+    <text x="350" y="390" text-anchor="middle" class="t">RAG 문서 · skill 문서</text>
+    <text x="350" y="410" text-anchor="middle" class="tm">SOP·매뉴얼·정책 (BM25)</text>
+    <rect x="20" y="200" width="150" height="80" rx="10" class="box"/>
+    <text x="95" y="230" text-anchor="middle" class="t">공유 저장소</text>
+    <text x="95" y="250" text-anchor="middle" class="tm">shared/ 결과·로그</text>
+    <text x="95" y="268" text-anchor="middle" class="tm">진행·취소 표시</text>
+    <rect x="720" y="360" width="120" height="70" rx="10" class="box"/>
+    <text x="780" y="390" text-anchor="middle" class="t">Claude API</text>
+    <text x="780" y="410" text-anchor="middle" class="tm">Sonnet 4.6</text>
+    <!-- arrows -->
+    <path d="M170,75 L248,75" class="ln" marker-end="url(#ar)"/>
+    <path d="M450,65 L528,65" class="ln" marker-end="url(#ar)"/>
+    <path d="M350,125 L350,198" class="ln" marker-end="url(#ar)"/>
+    <path d="M430,125 L560,198" class="ln" marker-end="url(#ar)"/>
+    <path d="M450,225 Q500,150 560,107" class="ln d" marker-end="url(#ar)"/>
+    <text x="470" y="160" class="tm">분석 → DB</text>
+    <path d="M615,105 L615,358" class="ln" marker-end="url(#ar)"/>
+    <path d="M350,280 L350,358" class="ln" marker-end="url(#ar)"/>
+    <path d="M600,280 L420,358" class="ln d" marker-end="url(#ar)"/>
+    <path d="M170,240 L248,240" class="ln d"/>
+    <path d="M95,110 L95,198" class="ln d"/>
+    <text x="180" y="150" class="tm">결과·진행 상태</text>
+    <path d="M700,300 L760,358" class="ln d" marker-end="url(#ar)"/>
+    <text x="736" y="320" class="tm">모든 agent</text>
+  </svg>
+  <div class="cap">실선: 요청(HTTP <code>POST /v1/invoke</code>). 점선: 저장소·문서·LLM 접근. 하위 agent끼리는 아래 방향으로만 부릅니다(분석 → DB). 분석과 코드 생성은 서로 부르지 않고, Main이 분석 결과의 ID를 코드 생성에 넘깁니다.</div>
+  </div>
+  <h3>관계 규칙 다섯 가지</h3>
+  <ol class="steps">
+    <li><span><b>사용자와 이야기하는 것은 Main뿐.</b> 하위 agent는 대화 기록을 모릅니다. 되묻기도 Main이 합니다.</span></li>
+    <li><span><b>하위 agent는 무상태.</b> 지시문 하나 → 응답 하나. 요청이 끝나면 아무것도 남지 않아 재시도·교체가 쉽습니다.</span></li>
+    <li><span><b>아래 방향으로만 호출.</b> 분석 → DB는 되지만 분석 → 코드 생성은 안 됩니다. 흐름을 Main 한 곳에서 관리합니다.</span></li>
+    <li><span><b>큰 데이터는 ID로.</b> 결과 표·분석 결론은 저장하고 ID만 넘깁니다. 숫자가 문장을 거치며 바뀌지 않습니다.</span></li>
+    <li><span><b>호출 깊이 최대 2.</b> Main(0) → 분석(1) → DB(2). 넘으면 서버가 거절합니다.</span></li>
+  </ol>
+</section>
+
+<!-- 3 -->
+<section id="agents">
+  <h2><span class="n">03</span>agent별 역할과 도구</h2>
+  <p class="sub">모든 agent는 Claude Sonnet 4.6을 쓰고, LangGraph 기반 도구 호출 루프로 동작합니다. 각 agent가 쓸 수 있는 도구는 정해져 있습니다.</p>
+  <div class="grid2">
+    <div class="agent" style="--c:var(--c-main)">
+      <h4>Main 오케스트레이터 <span class="port">:3700</span></h4>
+      <p>질문을 해석해 어느 agent에 보낼지 정하고, 결과를 모아 사람이 읽을 답을 씁니다.</p>
+      <ul>
+        <li><code>call_db_agent</code> · <code>call_analysis_agent</code> · <code>call_codegen_agent</code></li>
+        <li>대화 기억(LangGraph checkpointer, SQLite 파일)</li>
+        <li>날짜 표: "지난주"를 코드가 계산해 프롬프트에 넣음</li>
+        <li>호출 수·시간 예산(540초)을 코드가 관리</li>
+      </ul>
+    </div>
+    <div class="agent" style="--c:var(--c-db)">
+      <h4>DB agent <span class="port">:3701</span></h4>
+      <p>자연어 요청을 조건으로 구조화하고, 조회 전용 SQL을 만들어 실행합니다.</p>
+      <ul>
+        <li>① 구조화 LLM 1회 → 빠진 정보가 있으면 바로 되묻기</li>
+        <li>② SQL 루프: <code>list_tables</code> · <code>describe_table</code> · <code>probe_values</code> · <code>run_template</code> · <code>run_sql</code></li>
+        <li>SQL 검사기(sqlglot): 쓰기 금지, 범위 제한, 행 수 상한</li>
+        <li>용어 사전(별칭 → ID), 스키마 설명 yaml</li>
+      </ul>
+    </div>
+    <div class="agent" style="--c:var(--c-an)">
+      <h4>분석 agent <span class="port">:3702</span></h4>
+      <p>분석 절차(skill)를 골라 따르고, 데이터를 받아 계산하고, 결론을 구조화 기록으로 저장합니다.</p>
+      <ul>
+        <li><code>read_skill</code> 절차 읽기 · <code>call_db_agent</code> 데이터 요청</li>
+        <li><code>describe_data</code> · <code>run_python</code> 샌드박스 계산(pandas·scipy)</li>
+        <li><code>search_docs</code> RAG 문서 검색 · <code>make_chart</code> 차트</li>
+        <li><code>save_analysis</code> 결론 기록 저장 (빈 칸이면 거절)</li>
+      </ul>
+    </div>
+    <div class="agent" style="--c:var(--c-cg)">
+      <h4>코드 생성 agent <span class="port">:3703</span></h4>
+      <p>분석 기록(ID)을 읽어 FDC 인터록 C++ 코드를 템플릿에 채워 만들고, 빌드·테스트합니다.</p>
+      <ul>
+        <li>분석 기록의 기준값(warn·hold)·센서를 그대로 사용</li>
+        <li>고정 템플릿(CMake·헤더·구현·gtest) + 금지 패턴 검사</li>
+        <li>정적 검사, 컴파일, 단위 테스트 결과를 함께 반환</li>
+        <li>데모 전용 (회사 적용 대상 아님)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section id="comm">
+  <h2><span class="n">04</span>통신 방법</h2>
+  <p class="sub">모든 agent는 같은 형식으로 주고받습니다. HTTP <code>POST /v1/invoke</code>, 본문은 JSON. 형식 정의는 <code>contracts/schemas.py</code>입니다.</p>
+  <div class="grid2">
+    <div>
+      <h3>요청 · AgentRequest</h3>
+      <div class="scroll"><table>
+        <thead><tr><th>필드</th><th>뜻</th></tr></thead>
+        <tbody>
+          <tr><td><code>task</code></td><td>자연어 지시문. 그것만 읽고 일할 수 있게 ("그 설비" 같은 지칭어 금지)</td></tr>
+          <tr><td><code>trace_id</code></td><td>요청 하나의 추적 번호. 끝까지 같은 값</td></tr>
+          <tr><td><code>depth</code></td><td>호출할 때마다 +1</td></tr>
+          <tr><td><code>input_refs</code></td><td>앞 단계 결과의 ID 목록</td></tr>
+          <tr><td><code>user</code></td><td>요청자와 부서 (권한 검사용)</td></tr>
+          <tr><td><code>time_budget_s</code></td><td>호출자가 기다려 줄 남은 초</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <h3>응답 · AgentResponse</h3>
+      <div class="scroll"><table>
+        <thead><tr><th>필드</th><th>뜻</th></tr></thead>
+        <tbody>
+          <tr><td><code>status</code></td><td><span class="tag ok">ok</span> 또는 <span class="tag bad">error</span></td></tr>
+          <tr><td><code>result</code></td><td>사람이 읽는 요약</td></tr>
+          <tr><td><code>artifacts</code></td><td>만든 산출물 [{종류, ID, 요약, 위치}]</td></tr>
+          <tr><td><code>trace_notes</code></td><td>판단 근거 (조건·가정·출처·검증). 실행 기록에서 코드가 만듦</td></tr>
+          <tr><td><code>error_kind</code></td><td>실패 갈래: 다음에 무엇을 할지</td></tr>
+          <tr><td><code>error_code</code></td><td>실패 원인: 화면 안내용</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <h3>Main이 DB에 보내는 지시문은 세 칸</h3>
+  <pre class="code">[사용자 질문 — 원문]      ← 코드가 붙임 (LLM 안 거침)
+그 설비 A챔버는?
+[앞 질문 — 원문]          ← 코드가 붙임
+ETCH-02 B챔버 알람 이력 보여줘
+[Main 해석]               ← Main의 LLM이 쓴 한 문장
+ETCH-02 설비 A챔버 알람 이력 조회</pre>
+  <p>조회 대상은 해석을 따르고, 기간 같은 조건 값은 원문에 근거가 있어야 하며, 어긋나면 원문이 이깁니다. 해석에 사용자가 말하지 않은 기간을 넣거나 SQL을 쓰면 보내기 전에 코드가 막습니다.</p>
+  <h3>호출하는 쪽과 받는 쪽이 자동으로 해 주는 것</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>위치</th><th>파일</th><th>하는 일</th></tr></thead>
+    <tbody>
+      <tr><td>호출하는 쪽</td><td><code>contracts/client.py</code></td><td>trace_id·depth·user·남은 시간 자동 첨부 / 하위에는 내 시간보다 3초 짧게 / 연결 실패만 1회 재시도 / 인프라 실패를 예외 대신 실패 응답으로</td></tr>
+      <tr><td>받는 쪽</td><td><code>contracts/server.py</code></td><td>깊이 검사 / 요청 문맥 설정 / 부서 권한 입구 검사 / 예외 → 실패 응답 / 취소·마감 처리 / 진행 상태 시작·끝 기록 / 하위 실패 원인을 위로 전달</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 5 -->
+<section id="normal">
+  <h2><span class="n">05</span>정상 흐름</h2>
+  <p class="sub">"지난주 게이트 식각 수율이 왜 떨어졌어?" → "그 원인으로 인터록 코드 만들어줘" 두 질문이 처리되는 순서입니다.</p>
+  <div class="figure">
+<pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as 사용자·웹
+    participant M as Main
+    participant A as 분석
+    participant D as DB
+    participant C as 코드 생성
+    U->>M: 질문 접수 (요청 번호 즉시 반환)
+    M->>A: 지시문 "2026-11-16~22 ETCH_GATE 수율 저하 원인 분석"
+    A->>A: read_skill (원인 분석 절차)
+    A->>D: 설비·챔버별 수율 조회
+    D-->>A: 결과 표 ID + 요약
+    A->>D: 결함 유형·센서 추이 조회
+    D-->>A: 결과 표 ID + 요약
+    A->>A: run_python 계산 · search_docs 근거 문서
+    A->>A: save_analysis (결론 기록 저장)
+    A-->>M: 답 + 분석 기록 ID + 차트 ID
+    M-->>U: 핵심 답 · 기준 시점 · 가정 · 차트
+    U->>M: "그 원인으로 인터록 코드 만들어줘"
+    M->>C: 지시문 + input_refs=[분석 기록 ID]
+    C->>C: 기록 읽기 → 템플릿 채우기 → 빌드·테스트
+    C-->>M: 코드 묶음 ID + 테스트 결과
+    M-->>U: 코드 초안 · 빌드 결과
+</pre>
+  <div class="cap">화면은 요청을 접수만 하고 결과를 따로 조회합니다(롱 폴링). 긴 분석도 사내 프록시에 끊기지 않고, 새로고침해도 이어받습니다. 진행 중에는 각 agent가 남긴 진행 상태가 화면에 보입니다.</div>
+  </div>
+  <h3>Main의 답 형식</h3>
+  <p>핵심 답 → 데이터 기준 시점 → 못 한 것 → 가정 순서로 씁니다. 판단 근거(<code>trace_notes</code>)는 "어떻게 찾았나" 펼침에 나옵니다. 숫자는 하위 결과에 있는 값만 옮기고 Main이 새로 계산하지 않습니다.</p>
+</section>
+
+<!-- 6 -->
+<section id="error">
+  <h2><span class="n">06</span>에러 처리</h2>
+  <p class="sub">실패는 HTTP 오류가 아니라 정상 응답(<code>status=error</code>)으로 돌아옵니다. 실패를 두 가지로 나눠 담습니다: <b>갈래</b>는 다음 행동을, <b>원인 코드</b>는 사용자 안내를 정합니다.</p>
+  <h3>갈래별 처리 (error_kind)</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>갈래</th><th>언제</th><th>Main이 하는 일</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag warn">missing_info</span> 정보 부족</td><td>대상·기간 등이 없어 일할 수 없음</td><td>대화 안에 답이 있으면 채워서 한 번 다시 호출, 없으면 사용자에게 되묻기. 실패로 세지 않음</td></tr>
+      <tr><td><span class="tag bad">not_allowed</span> 권한 없음</td><td>부서 권한, 쓰기 요청, 금지된 조회</td><td>다시 시도하지 않고 정해진 안내 문장으로 답</td></tr>
+      <tr><td><span class="tag bad">system</span> 시스템 오류</td><td>서버·LLM·DB 오류, 시간 초과</td><td>원인 코드로 안내. 이 결과에 기대는 다음 단계는 실행하지 않음</td></tr>
+      <tr><td><span class="tag info">cancelled</span> 취소</td><td>사용자가 취소 버튼</td><td>결과를 버리고 대화 기억에 "취소됨"만 남김</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout warn">하위 agent가 끝내지 못한 일을 Main이 대신 하지 않습니다. 분석이나 코드를 직접 지어내면 검사를 거치지 않은 답이 나가기 때문입니다.</div>
+  <h3>원인 코드 (error_code) 예</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>묶음</th><th>코드</th><th>화면 안내</th></tr></thead>
+    <tbody>
+      <tr><td>하위 agent</td><td><code>AGENT_DOWN</code> <code>AGENT_TIMEOUT</code> <code>AGENT_HTTP</code></td><td>서버 연결 실패 / 시간 안에 못 끝냄 → 범위를 좁혀 다시</td></tr>
+      <tr><td>LLM API</td><td><code>LLM_RATE_LIMIT</code> <code>LLM_OVERLOADED</code> <code>LLM_AUTH</code></td><td>사용량 한도(429) / 혼잡(529) / 인증 실패</td></tr>
+      <tr><td>데이터</td><td><code>DB_TIMEOUT</code> <code>DB_SCOPE</code></td><td>쿼리 시간 초과 / 대상·기간을 좁혀야 조회됨</td></tr>
+      <tr><td>Main이 실행 전에 막음</td><td><code>BLOCKED</code> <code>TASK_REJECTED</code> <code>BUDGET</code></td><td>앞 단계 실패 / 전달 규칙 위반 / 시간 예산 부족</td></tr>
+    </tbody>
+  </table></div>
+  <h3>원인이 위로 올라오는 방식</h3>
+  <div class="figure">
+<pre class="mermaid">
+flowchart LR
+    D["DB agent<br/>DB_TIMEOUT"] -->|실패 응답| A["분석 agent<br/>caused_by = db · DB_TIMEOUT"]
+    A -->|실패 응답| M["Main<br/>가장 아래 원인으로 안내"]
+    M --> U["화면: DB 쿼리가 제한 시간 안에 끝나지 않았습니다<br/>→ 기간·대상을 좁혀 다시 요청하세요"]
+</pre>
+  <div class="cap">원인 문장에는 SQL·파일 경로·키를 넣지 않습니다. 상세는 로그에서 trace_id로 찾습니다.</div>
+  </div>
+  <h3>시간 관리 (마감)</h3>
+  <p>웹은 600초, Main 예산은 540초, 분석은 360초, DB는 60초입니다. 요청마다 "남은 초"를 실어 보내고, 하위 agent는 호출자보다 3초 먼저 멈춰 끊긴 연결 대신 "시간 초과" 응답을 돌려줍니다. 남은 시간이 부족하면 Main은 다음 호출을 하지 않고 지금까지의 결과로 답합니다.</p>
+</section>
+
+<!-- 7 -->
+<section id="rag">
+  <h2><span class="n">07</span>RAG와 도구의 관계</h2>
+  <p class="sub">분석 agent는 세 종류의 지식을 씁니다. 각 지식은 다른 도구로 들어오고, 답에서 쓸 수 있는 범위도 다릅니다.</p>
+  <div class="figure">
+<pre class="mermaid">
+flowchart TB
+    Q["분석 요청"] --> P["계획 단계<br/>어떤 절차·기간·대상"]
+    P --> S["read_skill<br/>분석 절차 문서"]
+    S -->|"필요한 데이터 목록"| DB["call_db_agent<br/>사실 데이터"]
+    DB --> PY["run_python<br/>계산 샌드박스"]
+    S -->|"확인할 기준·근거"| R["search_docs<br/>RAG: SOP·매뉴얼·정책"]
+    PY --> SAVE["save_analysis<br/>결론 기록"]
+    R --> SAVE
+    SAVE --> CHK["답 검사<br/>숫자·이름·기록 대조"]
+    CHK --> OUT["최종 답 + 근거 [문서ID]"]
+</pre>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>지식</th><th>도구</th><th>내용</th><th>답에서의 역할</th></tr></thead>
+    <tbody>
+      <tr><td>분석 절차 (skill)</td><td><code>read_skill</code></td><td>수율 추이, 원인 공통성, 결함 패턴, 이벤트 영향, 센서 상관, 센서 기준값 — 6개 md</td><td>무엇을 조회하고 어떤 순서로 판정할지</td></tr>
+      <tr><td>사실 데이터</td><td><code>call_db_agent</code> → <code>run_python</code></td><td>수율·결함·공정 이력·FDC 센서·설비 이벤트 (SQLite)</td><td>결론의 숫자와 이름의 출처</td></tr>
+      <tr><td>사내 문서 (RAG)</td><td><code>search_docs</code></td><td>수율 SOP, 결함 분류, 장비 매뉴얼, Troubleshooting, PM 기준, 인터록 정책, 교대 메모 (md·pdf·txt 10개)</td><td>판정 기준값, 원인-조치 근거, 인용 [문서ID]</td></tr>
+    </tbody>
+  </table></div>
+  <h3>RAG 검색 방식 (<code>rag/index.py</code>)</h3>
+  <ul>
+    <li>BM25 키워드 검색. 데모 규모라 벡터 DB 없이 시작했습니다.</li>
+    <li>문서를 헤딩(md), 번호 제목(pdf), 메모 1건(txt) 단위로 잘라 검색합니다.</li>
+    <li>한글은 글자 2개 단위로 잘라 조사가 붙어도 맞게 하고, 영어·한글 용어(파티클 ↔ particle)를 서로 넓혀 찾습니다.</li>
+    <li>개정 전 구판은 점수를 낮추고 결과에 "구판 — 대체됨"을 표시합니다. 문서 추가 절차는 <code>.claude/skills/rag-doc-add</code>에 있습니다.</li>
+  </ul>
+  <p>코드 생성 agent는 RAG로 사내 예시 C++ 코드와 인터록 정책을 참고하지만, 기준값 자체는 분석 기록에서만 가져옵니다.</p>
+</section>
+
+<!-- 8 -->
+<section id="data">
+  <h2><span class="n">08</span>데이터 흐름</h2>
+  <p class="sub">큰 데이터는 저장소에 두고 agent 사이에는 ID만 오갑니다. ID는 코드가 만들고, 읽는 쪽이 실제로 있는지 확인합니다.</p>
+  <div class="figure">
+<pre class="mermaid">
+flowchart LR
+    DBF[("fab.db<br/>SQLite")] -->|SQL 결과| R["result<br/>조회 결과 표 (parquet)"]
+    R -->|load ID| AN["분석 계산"]
+    AN --> AR["analysis<br/>결론 기록 (JSON v1.3)"]
+    AN --> CH["chart<br/>차트 사양"]
+    AR -->|input_refs| CG["코드 생성"]
+    CG --> CD["code<br/>C++ 묶음"]
+    R & AR & CH & CD -->|artifact ID| WEB["웹 화면<br/>표·차트·코드 보기"]
+</pre>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>종류</th><th>만드는 곳</th><th>읽는 곳</th><th>내용</th></tr></thead>
+    <tbody>
+      <tr><td><code>result</code></td><td>DB</td><td>분석, 화면</td><td>조회 결과 표. LLM에는 행 수·컬럼·샘플만 보여 줌</td></tr>
+      <tr><td><code>analysis</code></td><td>분석</td><td>코드 생성, Main, 평가</td><td>판정, 원인(공정·설비·챔버·센서), 시작일, 결함 유형, 기준값, 핵심 수치, 근거 데이터 ID, 가정</td></tr>
+      <tr><td><code>chart</code></td><td>분석</td><td>화면</td><td>값은 실제 데이터에서 코드가 뽑음</td></tr>
+      <tr><td><code>code</code></td><td>코드 생성</td><td>화면</td><td>소스·테스트·빌드 결과</td></tr>
+    </tbody>
+  </table></div>
+  <h3>옆으로 흐르는 정보 (요청·응답 밖)</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>정보</th><th>파일</th><th>방식</th></tr></thead>
+    <tbody>
+      <tr><td>요청 문맥</td><td><code>contracts/context.py</code></td><td>trace_id·사용자·마감을 contextvar로 들고 다녀 agent 코드가 인자로 넘기지 않음</td></tr>
+      <tr><td>진행 상태</td><td><code>contracts/progress.py</code></td><td>각 agent가 남기고 화면이 trace_id로 읽음. 내부 이름(SQL·테이블)은 숨김</td></tr>
+      <tr><td>취소</td><td><code>contracts/cancel.py</code></td><td>취소 표시 → 모든 agent가 확인 지점에서 멈춤</td></tr>
+      <tr><td>권한·감사</td><td><code>contracts/tool_hooks.py</code></td><td>도구 호출 전에 부서 규칙으로 판정하고 모든 판정을 기록</td></tr>
+      <tr><td>질의응답 기록</td><td><code>contracts/qa_store.py</code></td><td>질문·답·피드백(좋음/나쁨)을 DB에 (데모 SQLite, 회사 MySQL)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 9 -->
+<section id="guard">
+  <h2><span class="n">09</span>LLM 출력 검사</h2>
+  <p class="sub">프롬프트 규칙만으로는 지켜지지 않는 것들을 코드가 검사합니다. 걸리면 한 번 고쳐 쓰게 하고, 그래도 남으면 답에 밝힙니다.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>검사</th><th>위치</th><th>막는 것</th></tr></thead>
+    <tbody>
+      <tr><td>지어낸 기간 차단</td><td>Main → DB 전달 전</td><td>사용자가 말하지 않은 기간을 지시문에 넣는 것</td></tr>
+      <tr><td>SQL 검사</td><td>DB 실행 전</td><td>쓰기, 범위 없는 원시 데이터 조회, 쪼개서 우회</td></tr>
+      <tr><td>이름 → ID 정규화</td><td>분석 결론 저장</td><td>"ILD CMP" 같은 이름, 센서 이름에 붙은 통계 접미어</td></tr>
+      <tr><td>이름 대조</td><td>분석 결론 저장</td><td>조회한 데이터에 없는 설비·챔버·센서</td></tr>
+      <tr><td>필수 칸 검사</td><td>분석 결론 저장</td><td>원인을 찾았다면서 원인·시작일·원인 센서가 빠진 기록</td></tr>
+      <tr><td>숫자 대조</td><td>분석 최종 답</td><td>계산 출력에 없는 숫자 (같은 줄 두 값의 차이·비율은 인정)</td></tr>
+      <tr><td>답 ↔ 기록 대조</td><td>분석 최종 답</td><td>기록에는 있는데 답 문장에서 빠진 설비·챔버·센서·결함·시작일</td></tr>
+      <tr><td>숫자 보존</td><td>Main 답 (평가)</td><td>하위 결과에 없는 숫자를 Main이 계산해 넣는 것</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout warn">알려진 약점: 분석 agent의 근거 텍스트에 데이터(DB·계산)와 참고 문서(skill·RAG)가 섞여 있어, 문서 예시 값이 근거로 통과할 수 있습니다. 출처별로 나누는 개선이 예정돼 있습니다.</div>
+</section>
+
+<!-- 10 -->
+<section id="framework">
+  <h2><span class="n">10</span>공통 프레임워크</h2>
+  <p class="sub">agent 코드는 "자기 일"만 하고, 통신·문맥·안전장치는 공통 계층(<code>contracts/</code>)이 맡습니다.</p>
+  <div class="figure">
+  <svg viewBox="0 0 820 330" width="100%" style="min-width:600px" role="img" aria-label="계층 구조">
+    <rect x="10" y="10" width="800" height="62" rx="8" class="box" style="stroke:var(--c-web)"/>
+    <text x="30" y="36" class="tb">화면</text><text x="30" y="58" class="tm">web/ · FastAPI + HTML/JS · 접수·조회, 진행 상태, 취소, 피드백, 판단 근거 펼침</text>
+    <rect x="10" y="84" width="800" height="62" rx="8" class="box" style="stroke:var(--c-main)"/>
+    <text x="30" y="110" class="tb">오케스트레이터</text><text x="30" y="132" class="tm">agents/main_agent · 라우팅, 세션·대화 기억, 날짜 표, 원문 전달, 기억 답 범위, 답 형식</text>
+    <rect x="10" y="158" width="800" height="62" rx="8" class="box"/>
+    <text x="30" y="184" class="tb">전문 agent</text><text x="30" y="206" class="tm">agents/db_agent · analysis_agent · codegen_agent — 각자 handler(요청) → 응답 하나만 구현</text>
+    <rect x="10" y="232" width="800" height="88" rx="8" class="box" style="stroke:var(--accent);stroke-width:2"/>
+    <text x="30" y="258" class="tb" style="fill:var(--accent)">공통 계층 contracts/</text>
+    <text x="30" y="280" class="tm">schemas 계약 · client 호출 · server 서버 틀 · context 문맥 · errors 원인 코드 · cancel 취소·마감</text>
+    <text x="30" y="300" class="tm">progress 진행 상태 · store 저장 · tool_hooks 권한·감사 · log_utils 로그 · qa_store 기록 · analysis_schema 분석 기록</text>
+  </svg>
+  </div>
+  <h3>새 agent를 붙이는 순서</h3>
+  <ol class="steps">
+    <li><span><code>handle(req) → AgentResponse</code>를 고정 응답으로 먼저 작성하고 <code>make_app</code>으로 띄웁니다.</span></li>
+    <li><span>계약의 agent 이름, 포트, 타임아웃에 추가합니다.</span></li>
+    <li><span>Main에 도구 하나와 도구 설명 문서(<code>TOOL_DOC.md</code>)를 추가합니다. Main의 LLM은 이 설명만 보고 부릅니다.</span></li>
+    <li><span>정보 부족·권한 없음·시스템 오류 테스트와 평가 문항을 먼저 쓰고, 그다음 안쪽을 만듭니다.</span></li>
+  </ol>
+</section>
+
+<!-- 11 -->
+<section id="env">
+  <h2><span class="n">11</span>개발 환경</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>구분</th><th>사용</th></tr></thead>
+    <tbody>
+      <tr><td>언어</td><td>Python 3.12 (가상환경 <code>.venv</code>), C++17 (코드 생성 산출물)</td></tr>
+      <tr><td>LLM</td><td>Claude Sonnet 4.6 (<code>claude-sonnet-4-6</code>), agent별로 <code>LLM_MODEL_&lt;AGENT&gt;</code> 환경변수로 변경 가능</td></tr>
+      <tr><td>agent 프레임워크</td><td>LangChain 1.x, LangGraph 1.x (도구 루프, 대화 기억 checkpointer)</td></tr>
+      <tr><td>서버·통신</td><td>FastAPI + uvicorn, httpx, pydantic v2 (계약)</td></tr>
+      <tr><td>데이터</td><td>SQLite (<code>mock_data/db/fab.db</code>), pandas, pyarrow(parquet), scipy, sqlglot(SQL 검사)</td></tr>
+      <tr><td>RAG</td><td>rank-bm25, pypdf</td></tr>
+      <tr><td>기록</td><td>SQLAlchemy (질의응답·피드백), 회사는 MySQL(<code>QA_DB_URL</code>)</td></tr>
+      <tr><td>C++ 빌드</td><td>GCC 16.2, CMake 4.4, cppcheck, ninja, gtest</td></tr>
+      <tr><td>테스트</td><td>pytest (556개, LLM 없이 실행)</td></tr>
+      <tr><td>OS</td><td>Windows 11, PowerShell (콘솔 cp949 → 한글은 UTF-8 파일로 입출력)</td></tr>
+    </tbody>
+  </table></div>
+  <h3>실행</h3>
+<pre class="code"># 전체 테스트
+.venv\Scripts\python -m pytest -q
+
+# agent 기동 (각각 별도 창)
+.venv\Scripts\python -m agents.db_agent        # :3701
+.venv\Scripts\python -m agents.analysis_agent  # :3702
+.venv\Scripts\python -m agents.codegen_agent   # :3703
+.venv\Scripts\python -m agents.main_agent      # :3700
+
+# 하위 agent 대신 고정 응답 서버
+powershell -ExecutionPolicy Bypass -File scripts\run_mocks.ps1</pre>
+  <h3>설정과 고정값</h3>
+  <ul>
+    <li>API 키는 <code>.env</code>에만 두고 커밋하지 않습니다.</li>
+    <li>평가 재현을 위해 기준일을 2026-11-24로 고정했습니다(<code>FAB_TODAY</code>). 운영에서는 실제 오늘 날짜를 요청마다 정해야 합니다.</li>
+    <li>타임아웃: DB 60초 · 분석 360초 · 코드 생성 240초 · Main 600초(웹 대기 한도).</li>
+  </ul>
+</section>
+
+<!-- 12 -->
+<section id="eval">
+  <h2><span class="n">12</span>평가 체계</h2>
+  <p class="sub">agent마다 평가셋(yaml)과 규칙 채점기가 있습니다. LLM으로 채점하지 않습니다. 실제 LLM을 부르므로 실행에 비용이 듭니다.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>대상</th><th>파일</th><th>무엇을 보나</th></tr></thead>
+    <tbody>
+      <tr><td>Main</td><td><code>eval/main_eval.yaml</code></td><td>어디로 보냈나(라우팅), 지시문이 자기완결적인가, 되묻기·거절, 분석 ID 전달, 답의 숫자가 하위 결과에 있는가</td></tr>
+      <tr><td>DB</td><td><code>eval/db_eval.yaml</code></td><td>조회 결과 값, 조건 해석, 정보 부족·거절</td></tr>
+      <tr><td>분석</td><td><code>eval/analysis_eval.yaml</code></td><td>원인 설비·챔버·센서, 시작일, 결함 유형, 핵심 숫자, 기준값</td></tr>
+      <tr><td>코드 생성</td><td><code>eval/codegen_eval.yaml</code></td><td>센서·기준값 반영, 빌드·테스트 통과, 금지 패턴</td></tr>
+    </tbody>
+  </table></div>
+  <p>버그와 평가 오답은 <code>docs/bug_log.md</code>에 번호(B01~B45)로 기록합니다. 증상, 원인, 수정, 재발 방지 테스트를 함께 남깁니다.</p>
+</section>
+
+<footer>
+  관련 문서: <code>AGENT_DESIGN.md</code>(설계) · <code>apply_guide/04_agent_communication.md</code>(통신 계약 상세) · <code>apply_guide/05_adapt_to_your_data.md</code>(다른 데이터로 옮기기) · <code>docs/bug_log.md</code>(버그 기록). 2026-11-27 기준.
+</footer>
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+(function () {
+  var root = document.documentElement;
+  var dark = root.getAttribute('data-theme') === 'dark' ||
+    (root.getAttribute('data-theme') !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  if (!window.mermaid) return;
+  window.mermaid.initialize({
+    startOnLoad: false,
+    theme: dark ? 'dark' : 'default',
+    fontFamily: '"IBM Plex Sans KR", "Malgun Gothic", sans-serif',
+    securityLevel: 'strict',
+    sequence: { useMaxWidth: true, mirrorActors: false },
+    flowchart: { useMaxWidth: true, htmlLabels: true }
+  });
+  window.mermaid.run({ querySelector: 'pre.mermaid' });
+})();
+</script>

@@ -80,6 +80,15 @@ def normalize_eqp(value: str) -> str:
     return f"{m[1].upper()}-{int(m[2]):02d}" if m else str(value or "")
 
 
+def names_for(kind: str, ident: str) -> list[str]:
+    """ID와 그 별칭(기준표의 키 형태). 답 본문에 이 중 하나가 있으면 그 ID를 말한 것으로 본다."""
+    return [k for k, v in tables()[kind].items() if ident in v]
+
+
+def sensor_ids() -> set[str]:
+    return {i for s in tables()["sensor"].values() for i in s}
+
+
 def normalize_record(rec) -> tuple[list[str], list[str]]:
     """AnalysisRecord를 제자리에서 고친다. 반환 (바꾼 내역, 오류)."""
     changes, errors = [], []
@@ -105,6 +114,15 @@ def normalize_record(rec) -> tuple[list[str], list[str]]:
         eqp = normalize_eqp(rc.eqp_id)
         note(rc.eqp_id, eqp)
         rc.eqp_id = eqp
+        if rc.sensor:  # v1.3 원인 센서 — thresholds와 같은 규칙
+            sid, stat, cands = normalize_sensor(rc.sensor)
+            if sid:
+                note(rc.sensor, sid)
+                rc.sensor = sid
+                if stat and not rc.stat:
+                    rc.stat = stat
+            else:
+                errors.append(f"센서 '{rc.sensor}'는 센서 ID가 아니다. 후보: {', '.join(cands)}")
     for t in rec.thresholds:
         sid, stat, cands = normalize_sensor(t.sensor)
         if sid:

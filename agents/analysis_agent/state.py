@@ -25,6 +25,7 @@ class AnalysisState:
     docs_searched: list[str] = field(default_factory=list)
     data: dict[str, DataItem] = field(default_factory=dict)  # 이번 요청에서 쓸 수 있는 data_id
     evidence_text: list[str] = field(default_factory=list)  # DB·계산 툴이 돌려준 원문 (숫자·이름 대조용)
+    db_text: list[str] = field(default_factory=list)  # DB 결과 원문만 (skill·문서 예시 제외) — 센서를 실제로 조회했나 판단용 (v1.3)
     db_missing_info: str = ""  # DB가 [정보 부족]을 줬고 보완하지 못한 경우 그 내용
     analysis_ids: list[str] = field(default_factory=list)
     charts: list[tuple[str, str]] = field(default_factory=list)  # (chart_id, title)

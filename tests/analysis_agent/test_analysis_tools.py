@@ -106,9 +106,9 @@ def test_save_analysis_validates_and_checks_names(fake_db, fresh):
 
 def test_save_analysis_rejects_bad_thresholds(fresh):
     fresh.evidence_text.append("RF_REFL_PWR")
-    bad = dict(RECORD, root_cause=None, thresholds=[{"sensor": "RF_REFL_PWR", "unit": "W", "warn": 20, "hold": 16}])
+    bad = dict(RECORD, type="threshold", root_cause=None, thresholds=[{"sensor": "RF_REFL_PWR", "unit": "W", "warn": 20, "hold": 16}])
     assert at.save_analysis_impl(bad).startswith("[실패] 형식 오류")
-    hallucinated = dict(RECORD, root_cause=None, thresholds=[{"sensor": "RF_MAGIC", "unit": "W", "warn": 14, "hold": 16}])
+    hallucinated = dict(RECORD, type="threshold", root_cause=None, thresholds=[{"sensor": "RF_MAGIC", "unit": "W", "warn": 14, "hold": 16}])
     assert "RF_MAGIC" in at.save_analysis_impl(hallucinated)
 
 

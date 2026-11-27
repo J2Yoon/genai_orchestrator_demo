@@ -201,7 +201,9 @@ class ProgressEvent(BaseModel):
   "type": "root_cause_fdc_threshold",
   "period": {"from": "2026-11-16", "to": "2026-11-22"},
   "root_cause": {"step": "ETCH_GATE", "eqp_id": "ETCH-02", "chamber": "CH-B",
-                 "evidence": "저수율 Wafer 92%가 CH-B 통과, 수율 차 -18.4%p"},
+                 "evidence": "저수율 Wafer 92%가 CH-B 통과, 수율 차 -18.4%p",
+                 "sensor": "RF_REFL_PWR", "stat": "mean"},
+  "key_numbers": [{"label": "CH-B 수율", "value": 78.12, "unit": "%"}],
   "thresholds": [
     {"sensor": "RF_REFL_PWR", "unit": "W", "warn": 18.0, "alarm": 25.0, "method": "정상 구간 p99 / 불량 구간 p10"}
   ],
@@ -210,6 +212,7 @@ class ProgressEvent(BaseModel):
   "assumptions": ["PM 직후 첫 5장(seasoning) 제외"]
 }
 ```
+- v1.3: `root_cause.sensor`·`stat`, `key_numbers` 추가(선택). 원인 분석의 최종 답은 이 기록의 설비·챔버·센서·결함 유형·시작 시점을 담아야 하며 코드가 대조한다 (`docs/conclusion_schema_plan.md`)
 - 이 JSON이 분석 ↔ codegen 사이의 **사실상 계약**이므로 스키마를 `agent_contracts`에 함께 둔다.
 
 ### 5.4 설비 코드 생성 (:3703) — 신규

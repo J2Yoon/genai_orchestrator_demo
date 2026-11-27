@@ -188,6 +188,12 @@ def repair_request(mism: list[str], secs: list[str], defect: bool = False, gaps:
 
 
 def build_response(s: st.AnalysisState, text: str, unresolved: list[str] | None = None) -> AgentResponse:
+    # 응답 종류는 LLM의 문장이 아니라 실패 기록으로 정한다 (B47): DB 호출이 시스템 오류로 끝났고 받은 데이터가 하나도 없는데
+    # 답을 못 냈으면(정보 부족·시스템 오류·빈 답) 그것은 되묻기가 아니라 시스템 오류다. 원인(caused_by)은 서버 틀이 붙인다.
+    got_data = any(d.source == "db" for d in s.data.values())
+    gave_up = not text or "[정보 부족]" in text or "[시스템 오류]" in text
+    if s.db_system_errors and gave_up and (not got_data or "[시스템 오류]" in text):
+        return AgentResponse.fail("데이터를 조회하지 못해 분석을 끝내지 못했습니다.", kind="system", code=s.db_system_errors[-1])
     if "[정보 부족]" in text:
         body = text[text.index("[정보 부족]"):].replace("[정보 부족]", "", 1).strip()
         return AgentResponse.fail(body or s.db_missing_info or "분석에 필요한 정보가 부족합니다.", kind="missing_info")
@@ -267,6 +273,10 @@ def handle(req: AgentRequest, agent=None, planner_model=None) -> AgentResponse:
         resp = build_response(s, text, unresolved=mism)
         if resp.status == "ok":  # 판단 근거: 계획·skill·문서·DB 조건 기록에서 (U0)
             resp.trace_notes = build_notes(s, plan_obj)
+            if s.db_system_errors:  # 답은 냈지만 일부 조회가 실패했다 → '확인할 점'에 나오게 (B47)
+                from contracts.errors import describe
+                from contracts.schemas import TraceNote
+                resp.trace_notes.append(TraceNote(kind="검증", text=f"일부 데이터를 조회하지 못했습니다 ({describe(s.db_system_errors[-1], 'db')[0]})"))
         _log_summary(req, s, resp, messages, plan_obj, plan_usage, run_status, mism, repaired)
         return resp
 

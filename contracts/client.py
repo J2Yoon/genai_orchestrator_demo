@@ -78,13 +78,33 @@ def call_agent(
         get_agent(), "call", trace_id=req.trace_id, depth=req.depth, target=target,
         elapsed_ms=round((time.perf_counter() - started) * 1000), status=resp.status, error_kind=resp.error_kind,
         error_code=resp.error_code, error_http=resp.error_http,
+        # 오류 원문은 로그에만 — LLM에는 사용자용 문장이 간다 (B48). 추적 보기·흐름도 상세(관리자)가 여기서 읽는다
+        **({"error": str(resp.error or "")[:300]} if resp.status == "error" and resp.error_kind not in ("missing_info", "cancelled") else {}),
     )
     return resp
 
 
-def format_for_llm(resp: AgentResponse) -> str:
-    """툴 return용 문자열. LLM이 읽고 재시도·되묻기·설명을 판단할 수 있게."""
+def system_error_text(resp: AgentResponse, agent: str | None = None) -> str:
+    """시스템 오류를 LLM에 줄 문장 (B48). 오류 원문(resp.error — 'WinError 10061', 예외 이름, 내부 주소)은 넣지 않는다 —
+    LLM이 답에 그대로 옮겨 적기 때문. 원인 코드표(contracts/errors.py)의 사용자용 문장만. 원인이 아래에서 올라왔으면 그 원인으로."""
+    from contracts.errors import describe
+
+    cb = resp.caused_by or {}
+    if cb.get("agent") and cb.get("error_code"):
+        cause, action, retry = describe(cb["error_code"], cb["agent"], cb.get("error_http"))
+    else:
+        cause, action, retry = describe(resp.error_code, agent, resp.error_http)
+    return (f"[시스템 오류] {cause}.\n"
+            f"사용자에게는 위 원인과 '{action}'만 전한다. 오류 코드·서버·프로세스 이름·원인 추측을 덧붙이지 않는다.\n"
+            + ("같은 요청을 지금 다시 보내지 않는다." if retry else "다시 시도해도 같은 결과다 — 다시 호출하지 않는다."))
+
+
+def format_for_llm(resp: AgentResponse, agent: str | None = None) -> str:
+    """툴 return용 문자열. LLM이 읽고 재시도·되묻기·설명을 판단할 수 있게.
+    agent: 부른 하위 agent 이름 — 시스템 오류 문장에 쓴다(없으면 '하위 agent')."""
     if resp.status == "error":
+        if (resp.error_kind or "system") == "system":
+            return system_error_text(resp, agent)
         head = {"missing_info": "[정보 부족]", "not_allowed": "[처리 불가]", "system": "[시스템 오류]", "cancelled": "[취소됨]"}.get(
             resp.error_kind or "system", "[오류]"
         )

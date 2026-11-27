@@ -77,6 +77,13 @@ def read_skill_impl(name: str) -> str:
 
 
 # ---------------- DB ----------------
+# DB agent에 닿지 못한 실패 — 지시문을 바꿔도 소용없다 (시간 초과·쿼리 오류는 조건을 바꾸면 될 수 있어 다시 시도 허용)
+UNREACHABLE_CODES = ("AGENT_DOWN", "AGENT_HTTP", "BAD_CONTRACT", "CONTRACT_MISMATCH")
+_UNREACHABLE_STOP = ("[중단] DB에 연결할 수 없어 더 조회하지 않는다. call_db_agent를 다시 부르지 말 것. "
+                     "이미 받은 데이터(사용 가능: {have})가 있으면 그것으로 결론을 내고 '가정과 한계'에 '일부 데이터를 조회하지 못함'을 적어라. "
+                     "받은 데이터가 없으면 최종 답을 '[시스템 오류]'로 시작해 한 줄로 끝내라 — '[정보 부족]'이 아니다.")
+
+
 def call_db_agent_impl(task: str) -> str:
     if (stop := _budget()) is not None:
         return stop
@@ -90,11 +97,20 @@ def call_db_agent_impl(task: str) -> str:
     if over:
         return (f"[상한] DB 호출 상한({cfg.db_call_limit}회)에 도달했다. 이미 받은 data_id로 계산하라. "
                 f"사용 가능: {', '.join(s.data) or '(없음)'}")
+    if s.db_unreachable:  # 이미 DB에 닿지 못했다 — 같은 요청 안에서 다시 불러도 같다 (B47: 5번 되풀이함)
+        with s.lock:
+            s.db_calls -= 1  # 실제로 부르지 않았다
+        return _UNREACHABLE_STOP.format(have=", ".join(s.data) or "(없음)")
     resp = call_agent("db", task)
     log_event("analysis", "db_call", trace_id=s.trace_id, n=n, task=task, status=resp.status,
               error_kind=resp.error_kind)
     if resp.status != "ok":
-        text = format_for_llm(resp)
+        text = format_for_llm(resp, "db")
+        if (resp.error_kind or "system") == "system":
+            s.db_system_errors.append(resp.error_code or "INTERNAL")  # 응답 종류는 이 기록으로 코드가 정한다 (handler.build_response)
+            if resp.error_code in UNREACHABLE_CODES:
+                s.db_unreachable = resp.error_code
+                text += "\n" + _UNREACHABLE_STOP.format(have=", ".join(s.data) or "(없음)")
         if resp.error_kind == "missing_info":
             s.db_missing_info = resp.error or text
             text += ("\n→ 네 지시문(task)에 그 정보가 있으면 넣어서 다시 요청하라. 없으면 추측하지 말고 "

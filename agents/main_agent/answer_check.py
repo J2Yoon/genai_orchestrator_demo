@@ -21,10 +21,28 @@ STATUS_NAME = {"ok": "성공", "missing_info": "성공하지 못함: 정보 부�
 class Check:
     numbers: list[dict] = field(default_factory=list)  # [{value, kind: '반올림'|'근거 없음', near}]
     mixed: bool = False  # 성공·실패가 섞인 턴
+    internal: list[str] = field(default_factory=list)  # 답에 섞인 내부 오류 문자열 (B48)
 
     @property
     def needs_repair(self) -> bool:
-        return bool(self.numbers) or self.mixed
+        return bool(self.numbers) or self.mixed or bool(self.internal)
+
+
+# 사용자에게 보이면 안 되는 내부 문자열 (B48: 답에 '[WinError 10061]'·'서버 프로세스'가 그대로 나옴).
+# 하위 호출의 오류 원문은 이제 LLM에 가지 않지만(contracts/client.py), 대화 기억의 옛 문장 등 다른 길의 안전망.
+_INTERNAL = re.compile(
+    r"\[?WinError\s*\d+\]?|Traceback|\bErrno\s*\d+|\b[A-Z][A-Za-z]+(?:Error|Exception)\b(?=\s*[:(])|HTTP\s?5\d\d|"
+    r"127\.0\.0\.1|localhost|:\s?(?:37\d\d|8000)\b|agents\.\w+|\b(?:AGENT_DOWN|AGENT_HTTP|AGENT_TIMEOUT|BAD_CONTRACT|INTERNAL|LLM_[A-Z_]+)\b")
+
+
+def internal_issues(answer: str, message: str = "") -> list[str]:
+    """답에 있는 내부 문자열. 사용자가 질문에 직접 쓴 것은 뺀다."""
+    out = []
+    for m in _INTERNAL.finditer(answer or ""):
+        s = m.group(0).strip()
+        if s and s not in (message or "") and s not in out:
+            out.append(s)
+    return out
 
 
 def _values(text: str) -> set[float]:
@@ -69,7 +87,7 @@ def is_mixed(steps: list[dict]) -> bool:
 def check(answer: str, steps: list[dict], prior_texts: list[str], message: str) -> Check:
     ev = evidence_values(steps, prior_texts, message)
     nums = number_issues(answer, ev, message) if ev else []  # 근거가 하나도 없으면(인사·되묻기) 판단하지 않는다
-    return Check(numbers=nums, mixed=is_mixed(steps))
+    return Check(numbers=nums, mixed=is_mixed(steps), internal=internal_issues(answer, message))
 
 
 def _task(step: dict) -> str:
@@ -111,6 +129,10 @@ def repair_prompt(answer: str, chk: Check, steps: list[dict]) -> str:
                      "\n답이 이 상태와 **모순되는 곳만** 고친다: 성공하지 못한 단계를 완료·조회됨이라고 했거나, 성공한 단계의 결과를 빠뜨린 경우. "
                      "실패 이유는 위 '사유'와 같은 뜻으로 말해야 한다(예: 등록되지 않은 대상을 '기간에 데이터가 없다'로 바꾸지 않는다). "
                      "원래 답이 이미 상태·사유와 맞으면 **한 글자도 바꾸지 말고 원래 답을 그대로** 출력한다.")
+    if chk.internal:
+        parts.append("[문제 3 — 사용자에게 보이면 안 되는 내부 문자열]\n" + ", ".join(chk.internal) +
+                     "\n오류 코드·예외 이름·내부 주소·서버/프로세스 이름을 답에서 뺀다. 무엇이 안 됐는지는 일반적인 말로만 남긴다"
+                     "(예: 'DB agent 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요'). 원인을 추측해 덧붙이지 않는다.")
     return "\n\n".join(parts) + "\n\n[원래 답]\n" + answer
 
 
@@ -125,8 +147,8 @@ def run(answer: str, steps: list[dict], prior_texts: list[str], message: str, *,
     """반환 {answer, repaired, before: Check 요약, remaining: [확인 안 된 숫자], skipped}. model이 None이면 다시 쓰지 않고 검사만."""
     chk = check(answer, steps, prior_texts, message)
     info = {"answer": answer, "repaired": False, "skipped": "",
-            "before": {"numbers": [f"{x['value']}({x['kind']})" for x in chk.numbers], "mixed": chk.mixed},
-            "remaining": [x["value"] for x in chk.numbers]}
+            "before": {"numbers": [f"{x['value']}({x['kind']})" for x in chk.numbers], "mixed": chk.mixed, "internal": chk.internal},
+            "remaining": [x["value"] for x in chk.numbers], "internal_left": list(chk.internal)}
     if not chk.needs_repair:
         return info
     if model is None:
@@ -145,11 +167,12 @@ def run(answer: str, steps: list[dict], prior_texts: list[str], message: str, *,
         info["skipped"] = "empty"
         return info
     after = check(new, steps, prior_texts, message)
-    worse = len(after.numbers) > len(chk.numbers) or (len(after.numbers) == len(chk.numbers) and chk.numbers and not chk.mixed)
+    n0, n1 = len(chk.numbers) + len(chk.internal), len(after.numbers) + len(after.internal)  # 코드로 셀 수 있는 문제 수
+    worse = n1 > n0 or (n1 == n0 and n0 and not chk.mixed)
     if worse:  # 고친 답이 나아지지 않았으면 원래 답을 유지한다
         info["skipped"] = "not_better"
         return info
-    info.update(answer=new, repaired=True, remaining=[x["value"] for x in after.numbers])
+    info.update(answer=new, repaired=True, remaining=[x["value"] for x in after.numbers], internal_left=list(after.internal))
     return info
 
 

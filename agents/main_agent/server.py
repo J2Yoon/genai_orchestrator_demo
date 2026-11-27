@@ -304,6 +304,7 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
             clarify_streak=session.clarify_streak, llm_calls=calls, input_tokens=inp, output_tokens=outp,
             cache_read_tokens=cache_read, cache_write_tokens=cache_write,
             answer_check=({"before": checked["before"], "repaired": checked["repaired"], "remaining": checked["remaining"],
+                           "internal_left": checked.get("internal_left", []),
                            "skipped": checked["skipped"], "changed": bool(answer_before) and answer_before != answer,
                            "answer_before": answer_before[:800]} if checked else None),
             elapsed_s=round(s.elapsed(), 2),

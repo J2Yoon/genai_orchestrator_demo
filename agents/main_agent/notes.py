@@ -96,6 +96,8 @@ def limits(steps: list[dict]) -> list[dict]:
                     add("가정", n["text"])
                 elif n.get("kind") == "검증" and str(n.get("text", "")).startswith("계산 출력에서 확인되지 않은 숫자"):
                     add("검증", f"분석 답의 {n['text']} — 원문 표·계산 결과를 확인하세요")  # Q1 B36: 보완 못 한 숫자
+                elif n.get("kind") == "검증" and str(n.get("text", "")).startswith("일부 데이터를 조회하지 못했습니다"):
+                    add("검증", f"{n['text']} — 결론이 받은 데이터만으로 나온 것입니다")  # B47: 답은 냈지만 조회 일부 실패
     return out
 
 

@@ -87,7 +87,7 @@ def _call(agent: str, task: str, refs: list[str] | None = None) -> str:
 
 def _run(s, agent: str, task: str, refs: list[str], remaining: float, started: float, order: tuple) -> str:
     resp = call_agent(agent, task, refs, timeout=min(float(TIMEOUTS[agent]), remaining))
-    output = format_for_llm(resp)
+    output = format_for_llm(resp, agent)  # 시스템 오류는 사용자용 문장으로 (오류 원문은 로그에만 — B48)
     artifacts = [a.model_dump() for a in resp.artifacts]
     if resp.result_id and not any(a["id"] == resp.result_id for a in artifacts):
         artifacts.append({"kind": "result", "id": resp.result_id, "summary": "조회 결과"})

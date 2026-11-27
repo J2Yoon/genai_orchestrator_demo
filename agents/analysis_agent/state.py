@@ -1,5 +1,6 @@
 """요청 1건 동안 분석 툴들이 공유하는 상태 (contextvar). 무상태 원칙: 요청이 끝나면 버린다."""
 import contextvars
+import threading
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -33,6 +34,7 @@ class AnalysisState:
     docs_found: list[str] = field(default_factory=list)  # 검색에서 실제로 나온 사내 문서 ID (U0)
     id_fixes: list[str] = field(default_factory=list)  # 저장 때 이름 → ID로 바꾼 내역 (Q1 B37·B39) — 판단 근거 '검증'
     unverified: list[str] = field(default_factory=list)  # 보완 후에도 계산 출력에서 확인 안 된 숫자 (Q1 B36)
+    lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)  # 동시 도구 호출용
 
     def elapsed(self) -> float:
         return time.perf_counter() - self.started

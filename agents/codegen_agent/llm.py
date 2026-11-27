@@ -3,6 +3,7 @@ from langchain_anthropic import ChatAnthropic
 
 from agents.codegen_agent import state as st
 from contracts.config import get_settings
+from contracts.llm_cache import system_message
 
 
 def make_model() -> ChatAnthropic:
@@ -12,7 +13,7 @@ def make_model() -> ChatAnthropic:
 
 def structured(schema, system: str, user: str, model=None):
     llm = (model or make_model()).with_structured_output(schema, method="json_schema", include_raw=True)
-    out = llm.invoke([{"role": "system", "content": system}, {"role": "user", "content": user}])
+    out = llm.invoke([system_message(system, real_model=model is None), {"role": "user", "content": user}])
     s = st.current()
     s.llm_calls += 1
     u = getattr(out.get("raw"), "usage_metadata", None) or {}

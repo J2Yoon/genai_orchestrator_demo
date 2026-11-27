@@ -332,6 +332,44 @@ def _artifact_body(obj_id: str) -> dict:
     return {"kind": kind, "files": files}
 
 
+# ---------------- 추적 보기 (운영자용, docs/trace_view_plan.md) ----------------
+def _trace_viewer(user_id: str | None, what: str) -> None:
+    """남의 질문·SQL이 보이는 화면이다 — 허용된 사용자만. 데모는 로그인이 없어 형식적인 제한(회사에서는 사내 인증의 운영자 권한)."""
+    from contracts import trace_view
+
+    ok = bool(user_id) and resolve_user(user_id) is not None and trace_view.can_view(user_id)
+    audit({"agent": "web", "tool": "trace_view", "trace_id": what, "user_id": user_id,
+           "decision": "allow" if ok else "deny", "rule": "trace-view-admin"})
+    if not ok:
+        raise HTTPException(403, "추적 보기 권한이 없습니다")
+
+
+@app.get("/trace")
+def trace_page() -> FileResponse:
+    return FileResponse(HERE / "trace.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/traces")
+def traces(user_id: str | None = None, days: int = 3, limit: int = 100) -> dict:
+    from contracts import trace_view
+
+    _trace_viewer(user_id, "list")
+    return {"traces": trace_view.list_traces(days=max(1, min(days, 14)), limit=max(1, min(limit, 300)))}
+
+
+@app.get("/api/trace/{trace_id}")
+def trace_detail(trace_id: str, user_id: str | None = None) -> dict:
+    from contracts import trace_view
+
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", trace_id):
+        raise HTTPException(400, "잘못된 ID")
+    _trace_viewer(user_id, trace_id)
+    out = trace_view.build_trace(trace_id)
+    if out is None:
+        raise HTTPException(404, "그 요청의 기록이 없습니다")
+    return out
+
+
 def main() -> None:
     uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
 

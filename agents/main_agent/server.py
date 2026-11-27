@@ -245,6 +245,8 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
                     seen.add(a["id"])
                     artifacts.append(a)
         calls, inp, outp = _usage(messages, before)
+        from contracts import llm_cache
+        cache_read, cache_write = llm_cache.cache_tokens_of(messages[before:])  # 프롬프트 캐싱 효과
         log_event(
             "main", "summary", trace_id=trace_id, session_id=session_id, status=status, user=message,
             user_id=getattr(user, "user_id", None), dept=getattr(user, "dept", None),
@@ -252,6 +254,7 @@ def _handle_chat(message: str, session_id: str, agent, user: UserInfo | None, tr
             tasks=[{"agent": x["agent"], "task": x["task"], "refs": x["refs"]} for x in steps],  # 지시문 추적용
             answer=answer[:800], subcalls=s.subcalls,
             clarify_streak=session.clarify_streak, llm_calls=calls, input_tokens=inp, output_tokens=outp,
+            cache_read_tokens=cache_read, cache_write_tokens=cache_write,
             elapsed_s=round(s.elapsed(), 2),
         )
         if status == "cancelled":  # 취소: 중간 결과를 화면에 내놓지 않는다 — 답 문장('중간 결과는 쓰지 않았습니다')과 맞춘다 (U7)

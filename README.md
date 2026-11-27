@@ -81,6 +81,9 @@ powershell -ExecutionPolicy Bypass -File scripts\stop_all.ps1
 
 규칙은 `config/tool_settings.json`, 사용자 목록은 `config/users.json`에서 바꿉니다(재시작 없이 반영). 도구 실행은 모두 감사 로그(`shared/logs/tool_audit/날짜.jsonl`)에 남습니다.
 
+### 추적 보기 (운영자용)
+http://127.0.0.1:8000/trace — 요청 하나가 어느 agent에서 몇 초, 토큰 얼마를 썼고 어디서 실패했는지 봅니다(시간 흐름 막대, 구간별 LLM 호출·토큰·캐시 비율, 실행한 SQL, 실패 원인). **관리자만** 볼 수 있습니다: 질문 화면에서 사용자를 `운영 관리자 (admin01)`로 바꾸면 상단에 "추적 보기" 링크가 나타납니다. 관리자는 `config/users.json`에서 `"role": "admin"`으로 지정합니다(서버가 요청마다 다시 확인하고, 조회는 감사 로그에 남습니다).
+
 ---
 
 ## 문제 해결

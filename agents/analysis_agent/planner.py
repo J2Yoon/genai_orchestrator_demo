@@ -65,12 +65,15 @@ def build_prompt(today: str, default_days: int, catalog: dict[str, str]) -> str:
 
 def plan(task: str, today: str, default_days: int, catalog: dict[str, str], model=None) -> tuple[AnalysisPlan, dict]:
     """반환: (계획, usage)."""
+    from contracts.llm_cache import system_message
+
+    real = model is None
     if model is None:
         from langchain_anthropic import ChatAnthropic
 
         model = ChatAnthropic(model=get_settings().model("analysis"), max_tokens=4000, timeout=60, max_retries=1)
     llm = model.with_structured_output(AnalysisPlan, method="json_schema", include_raw=True)
-    out = llm.invoke([{"role": "system", "content": build_prompt(today, default_days, catalog)},
+    out = llm.invoke([system_message(build_prompt(today, default_days, catalog), real_model=real),
                       {"role": "user", "content": task}])
     if out.get("parsing_error") or out.get("parsed") is None:
         raise ValueError(f"계획 파싱 실패: {out.get('parsing_error')}")

@@ -226,7 +226,14 @@ def list_users() -> list[dict]:
         data = json.loads(users_path().read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return []
-    return [{"user_id": k, "name": v.get("name", k), "dept": v.get("dept", "")} for k, v in data.get("users", {}).items()]
+    return [{"user_id": k, "name": v.get("name", k), "dept": v.get("dept", ""), "admin": v.get("role") == "admin"}
+            for k, v in data.get("users", {}).items()]
+
+
+def is_admin(user_id: str | None) -> bool:
+    """관리자(운영자) 여부 — config/users.json의 role=admin. 화면이 보낸 값이 아니라 서버가 사용자 목록에서 찾는다.
+    추적 보기처럼 남의 질문이 보이는 화면에 쓴다. 회사에서는 사내 인증의 운영자 권한으로 바꾼다."""
+    return bool(user_id) and any(u["user_id"] == user_id and u["admin"] for u in list_users())
 
 
 # ---------------- 감사 로그 ----------------
@@ -318,6 +325,29 @@ def guarded_run(agent: str, tool: str, args: Any, run):
 
 
 # ---------------- LangChain 미들웨어 ----------------
+import contextvars as _cv
+
+_call_pos: "_cv.ContextVar[tuple[int, int] | None]" = _cv.ContextVar("tool_call_position", default=None)
+
+
+def tool_call_position() -> tuple[int, int] | None:
+    """지금 실행 중인 도구 호출의 자리 (대화 메시지 수, 그 응답 안에서 몇 번째). 한 응답의 도구 호출 여러 개는
+    스레드로 동시에 실행되므로, 기록 순서를 '끝난 순서'가 아니라 'LLM이 낸 순서'로 고정할 때 쓴다 (docs/parallel_calls_plan.md)."""
+    return _call_pos.get()
+
+
+def _position(request, call) -> tuple[int, int] | None:
+    try:
+        messages = (getattr(request, "state", None) or {}).get("messages") or []
+        for m in reversed(messages):
+            ids = [c.get("id") for c in (getattr(m, "tool_calls", None) or [])]
+            if call.get("id") in ids:
+                return len(messages), ids.index(call.get("id"))
+    except Exception:  # noqa: BLE001 - 순서를 못 구해도 도구는 실행한다
+        pass
+    return None
+
+
 def tool_hook_middleware(agent: str):
     """create_agent(..., middleware=[tool_hook_middleware("db")]) — 모든 도구 호출 직전·직후에 끼어든다."""
     from langchain.agents.middleware import AgentMiddleware
@@ -338,6 +368,7 @@ def tool_hook_middleware(agent: str):
 
         def wrap_tool_call(self, request, handler):
             call = request.tool_call
+            _call_pos.set(_position(request, call))  # 동시에 실행돼도 LLM이 낸 순서를 알 수 있게 (이 스레드에서만 보인다)
             ran, out = guarded_run(agent, call["name"], call.get("args", {}), lambda: handler(request))
             if ran:
                 return out

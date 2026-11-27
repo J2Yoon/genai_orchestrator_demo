@@ -82,12 +82,16 @@ def call_db_agent_impl(task: str) -> str:
         return stop
     s = st.current()
     cfg = get_analysis_settings()
-    if s.db_calls >= cfg.db_call_limit:
+    with s.lock:  # 한 응답의 DB 요청 여러 개는 동시에 실행된다 → 상한 검사와 증가를 한 번에 (docs/parallel_calls_plan.md)
+        over = s.db_calls >= cfg.db_call_limit
+        if not over:
+            s.db_calls += 1
+        n = s.db_calls
+    if over:
         return (f"[상한] DB 호출 상한({cfg.db_call_limit}회)에 도달했다. 이미 받은 data_id로 계산하라. "
                 f"사용 가능: {', '.join(s.data) or '(없음)'}")
-    s.db_calls += 1
     resp = call_agent("db", task)
-    log_event("analysis", "db_call", trace_id=s.trace_id, n=s.db_calls, task=task, status=resp.status,
+    log_event("analysis", "db_call", trace_id=s.trace_id, n=n, task=task, status=resp.status,
               error_kind=resp.error_kind)
     if resp.status != "ok":
         text = format_for_llm(resp)

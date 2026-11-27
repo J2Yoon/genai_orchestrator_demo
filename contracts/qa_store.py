@@ -154,6 +154,19 @@ def recent_turns(session_id: str, limit: int = 6, *, exclude: str | None = None)
     return list(reversed(rows))
 
 
+def session_context(trace_id: str, limit: int = 3) -> list[dict]:
+    """그 턴과 같은 대화에서 **앞서** 성공한 턴 (오래된 것부터, 최대 limit개) — 후속 질문을 평가 문항으로 재현할 때의 맥락
+    (docs/feedback_to_eval_plan.md)."""
+    t = turn(trace_id)
+    if not t or not t.get("session_id") or t.get("created_at") is None:
+        return []
+    q = (select(qa_turn.c.trace_id, qa_turn.c.question, qa_turn.c.route, qa_turn.c.created_at)
+         .where(qa_turn.c.session_id == t["session_id"], qa_turn.c.status == "ok", qa_turn.c.created_at < t["created_at"])
+         .order_by(qa_turn.c.created_at.desc()).limit(limit))
+    with engine().connect() as con:
+        return list(reversed([dict(r) for r in con.execute(q).mappings()]))
+
+
 # ---------------- 답변 평가 ----------------
 def set_feedback(trace_id: str, user_id: str, rating: str, reasons: list, comment: str) -> None:
     now = _now()

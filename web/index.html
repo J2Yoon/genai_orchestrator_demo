@@ -22,6 +22,8 @@
   header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   header h1 { font-size: 16px; margin: 0; }
   header .sub { font-size: 12px; color: var(--muted); margin-left: -8px; }
+  .tracelink { font-size: 12px; padding: 2px 10px; border-radius: 10px; border: 1px solid var(--accent); color: var(--accent); text-decoration: none; }
+  .tracelink:hover, .tracelink:focus-visible { background: var(--accent-soft); }
   .status { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--err); margin-right: 4px; }
   .dot.up { background: var(--ok); }
@@ -139,6 +141,7 @@
   <div class="status" id="status"></div>
   <span class="mode" id="mode">연결 확인 중</span>
   <label class="mode">사용자 <select id="user" aria-label="사용자(부서)"></select></label>
+  <a class="tracelink" id="traceLink" href="/trace" hidden title="요청별로 어느 agent가 몇 초·토큰 얼마를 썼는지 (관리자 전용)">추적 보기</a>
   <button class="notify" id="notify" type="button" hidden>완료 알림 켜기</button>
 </header>
 <main>
@@ -183,6 +186,15 @@ fetch("/api/users").then(r => r.json()).then(list => {
   let owner = null; try { owner = sessionStorage.getItem("fab_session_user"); } catch (e) {}
   if (owner === null || owner !== (sel.value || "")) sessionId = null;  // 사용자 기록이 없는 옛 대화도 새로
   sel.addEventListener("change", () => { sessionId = null; });  // 사용자가 바뀌면 새 대화
+  // 관리자일 때만 상단에 '추적 보기' 링크 (서버도 관리자인지 다시 확인한다 — 링크를 숨기는 것은 편의일 뿐)
+  const admins = new Set(list.filter(u => u.admin).map(u => u.user_id));
+  const showTrace = () => {
+    const a = document.getElementById("traceLink");
+    a.hidden = !admins.has(sel.value);
+    a.href = "/trace?user=" + encodeURIComponent(sel.value || "");
+  };
+  sel.addEventListener("change", showTrace);
+  showTrace();
 }).catch(() => {});
 try { sessionId = sessionStorage.getItem("fab_session"); } catch (e) {}
 function saveSession(id, uid) {  // 대화 번호와 그 대화의 사용자를 함께 (B43)

@@ -23,9 +23,14 @@ from eval.main_grade import grade_turn, summarize
 HERE = Path(__file__).resolve().parent
 
 
-def load_scenarios(only: set[str] | None) -> list[dict]:
-    spec = yaml.safe_load((HERE / "main_eval.yaml").read_text(encoding="utf-8"))
-    return [s for s in spec["scenarios"] if not only or s["id"] in only]
+def load_scenarios(only: set[str] | None, path: Path | None = None) -> list[dict]:
+    """path: 다른 문항 파일(예: 👎에서 만든 초안, docs/feedback_to_eval_plan.md). 사람이 아직 안 채운 문항(needs_review)은 뺀다."""
+    spec = yaml.safe_load((path or HERE / "main_eval.yaml").read_text(encoding="utf-8"))
+    picked = [s for s in spec["scenarios"] if not only or s["id"] in only]
+    ready = [s for s in picked if not s.get("needs_review")]
+    if len(ready) < len(picked):
+        print(f"skip {len(picked) - len(ready)} scenario(s) with needs_review")
+    return ready
 
 
 def chat(message: str, session_id: str) -> tuple[dict, float]:
@@ -45,9 +50,10 @@ def main() -> None:
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--only", default="")
     ap.add_argument("--label", default="run")
+    ap.add_argument("--file", default="", help="다른 문항 파일 (기본: eval/main_eval.yaml)")
     args = ap.parse_args()
 
-    scenarios = load_scenarios(set(args.only.split(",")) if args.only else None)
+    scenarios = load_scenarios(set(args.only.split(",")) if args.only else None, Path(args.file) if args.file else None)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     rows = []
     for rep in range(args.repeat):

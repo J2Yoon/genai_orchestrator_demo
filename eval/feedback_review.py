@@ -2,6 +2,7 @@
 
 사용: .venv\\Scripts\\python -m eval.feedback_review --days 7 > docs\\feedback_YYYYMMDD.md   (--days 0 = 전체)
 여기서 버그 기록(docs/bug_log.md)·평가셋 후보를 **사람이** 고른다 — 자동으로 평가셋에 넣지 않는다.
+평가 문항 초안이 필요하면: python -m eval.feedback_to_eval (👎 받은 질문을 평가셋 형식으로, 정답 칸은 비워서)
 """
 import argparse
 import sys

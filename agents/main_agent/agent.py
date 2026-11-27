@@ -11,6 +11,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from agents.main_agent.prompts import build_system_prompt
 from agents.main_agent.tools import build_tools
 from contracts.config import TIMEOUTS, get_settings
+from contracts.llm_cache import agent_middleware
 from contracts.tool_hooks import tool_hook_middleware
 
 
@@ -30,7 +31,8 @@ def build_agent(model=None, checkpointer=None):
         tools=build_tools(),
         system_prompt=build_system_prompt(today()),
         checkpointer=checkpointer or InMemorySaver(),
-        middleware=[tool_hook_middleware("main")],  # 도구 실행 전 권한 확인(부서별) + 감사 로그
+        # 도구 실행 전 권한 확인(부서별) + 감사 로그 / 프롬프트 캐싱(시스템 프롬프트·도구·앞선 대화)
+        middleware=[tool_hook_middleware("main"), *agent_middleware()],
     )
 
 
@@ -52,5 +54,5 @@ def get_stateless_agent():
     """실험(MAIN_MEMORY=qa, T3 5-1): 대화 기억을 checkpoint가 아니라 질의응답 기록에서 매 턴 넣는다."""
     return create_agent(
         model=make_model(), tools=build_tools(), system_prompt=build_system_prompt(today()),
-        middleware=[tool_hook_middleware("main")],
+        middleware=[tool_hook_middleware("main"), *agent_middleware()],
     )

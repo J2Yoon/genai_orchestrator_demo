@@ -75,6 +75,8 @@ def handle(req: AgentRequest, agent=None, structurer_model=None) -> AgentRespons
                     log_event("db", "notes_error", trace_id=req.trace_id, error=f"{type(e).__name__}: {e}")
 
         calls, inp, outp = _usage(messages)
+        from contracts import llm_cache
+        cache, s_cache = llm_cache.cache_tokens_of(messages), llm_cache.cache_tokens(s_usage)
         if s_usage:
             calls += 1
             inp += s_usage.get("input_tokens", 0)
@@ -83,6 +85,7 @@ def handle(req: AgentRequest, agent=None, structurer_model=None) -> AgentRespons
             "db", "summary", trace_id=req.trace_id, today=today(), status=resp.status, error_kind=resp.error_kind,
             verdict=verdict.action, attempts=s.sql_failures, sql_runs=len([a for a in s.attempts if a.sql]),
             probes=s.probe_count, llm_calls=calls, input_tokens=inp, output_tokens=outp,
+            cache_read_tokens=cache[0] + s_cache[0], cache_write_tokens=cache[1] + s_cache[1],  # 프롬프트 캐싱 효과
             elapsed_s=round(s.elapsed(), 2), final_sql=s.last_ok_sql, final_text=text[:500],
         )
         return resp

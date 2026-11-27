@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>추적 보기 — Fab AI 어시스턴트</title>
+<style>
+:root { --bg:#f6f7f9; --panel:#fff; --fg:#1b2230; --muted:#5b6475; --line:#dde1e8; --accent:#2f5fd0;
+  --ok:#1f8a4c; --warn:#b26a00; --bad:#c0392b; --main:#2f5fd0; --db:#0f8a7e; --analysis:#8a4fc7; --codegen:#b5651d; --code:#eef1f5; }
+@media (prefers-color-scheme: dark) { :root { --bg:#12161d; --panel:#1a2029; --fg:#e5e9f0; --muted:#9aa4b5; --line:#2c3440; --accent:#7ea2ff;
+  --ok:#5cc98a; --warn:#e0a54a; --bad:#f07b6e; --main:#7ea2ff; --db:#4fc4b8; --analysis:#b98cf0; --codegen:#e09a5a; --code:#232a35; color-scheme: dark } }
+* { box-sizing: border-box }
+body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.6 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif }
+header { padding:12px 20px; border-bottom:1px solid var(--line); background:var(--panel); display:flex; gap:16px; align-items:center; flex-wrap:wrap }
+header h1 { font-size:16px; margin:0 }
+header label { color:var(--muted); font-size:13px }
+select, button { font:inherit; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--fg) }
+button { cursor:pointer }
+.wrap { display:grid; grid-template-columns:360px minmax(0,1fr); gap:0; height:calc(100vh - 54px) }
+#list { overflow:auto; border-right:1px solid var(--line); background:var(--panel) }
+.row { padding:9px 14px; border-bottom:1px solid var(--line); cursor:pointer }
+.row:hover, .row.on { background:var(--bg) }
+.row .q { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.row .m { color:var(--muted); font-size:12px; display:flex; gap:8px; flex-wrap:wrap }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; background:var(--muted) }
+.dot.ok { background:var(--ok) } .dot.bad { background:var(--bad) } .dot.warn { background:var(--warn) }
+#detail { overflow:auto; padding:20px 24px }
+h2 { font-size:17px; margin:0 0 4px } h3 { font-size:14px; margin:22px 0 8px; color:var(--muted); font-weight:600 }
+.kpis { display:flex; gap:24px; flex-wrap:wrap; margin:12px 0 }
+.kpi b { display:block; font-size:20px; font-variant-numeric:tabular-nums } .kpi span { color:var(--muted); font-size:12px }
+.gantt { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow-x:auto }
+.lane { display:grid; grid-template-columns:150px minmax(300px,1fr) 70px; gap:10px; align-items:center; padding:3px 0; font-size:13px }
+.track { position:relative; height:18px; background:var(--bg); border-radius:4px }
+.bar { position:absolute; top:0; height:18px; border-radius:4px; min-width:2px; opacity:.9 }
+.bar.fail { outline:2px solid var(--bad); outline-offset:-2px }
+.axis { display:grid; grid-template-columns:150px minmax(300px,1fr) 70px; gap:10px; color:var(--muted); font-size:11px; margin-top:4px }
+.axis div:nth-child(2) { display:flex; justify-content:space-between }
+table { border-collapse:collapse; width:100%; background:var(--panel); font-size:13px }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top }
+th { color:var(--muted); font-weight:600; font-size:12px } td.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+.tag { font-size:11.5px; padding:1px 7px; border-radius:999px; border:1px solid currentColor; white-space:nowrap }
+.tag.ok { color:var(--ok) } .tag.bad { color:var(--bad) } .tag.warn { color:var(--warn) }
+pre { background:var(--code); padding:10px 12px; border-radius:6px; overflow-x:auto; font:12.5px/1.5 Consolas,monospace; white-space:pre-wrap; margin:6px 0 }
+.muted { color:var(--muted) } .err { color:var(--bad) }
+.scroll { overflow-x:auto }
+@media (max-width: 820px) { .wrap { grid-template-columns:minmax(0,1fr); height:auto } #list { max-height:40vh; border-right:0; border-bottom:1px solid var(--line) } }
+</style>
+</head>
+<body>
+<header>
+  <a href="/" style="color:var(--accent);text-decoration:none;font-size:13px">← 질문 화면</a>
+  <h1>추적 보기</h1>
+  <label>사용자 <select id="user"></select></label>
+  <label>기간 <select id="days"><option value="1">오늘</option><option value="3" selected>3일</option><option value="14">14일</option></select></label>
+  <button id="reload">새로고침</button>
+  <span class="muted" id="msg"></span>
+</header>
+<div class="wrap">
+  <div id="list"></div>
+  <div id="detail"><p class="muted">왼쪽에서 요청을 고르면 어느 agent에서 몇 초, 토큰 얼마를 썼는지 보입니다.</p></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const NAME = { main: "Main", db: "DB", analysis: "분석", codegen: "코드 생성" };
+const STATUS = { ok: "완료", missing_info: "정보 부족", not_allowed: "권한 없음", system: "오류", cancelled: "취소", error: "오류", blocked: "실행 안 함" };
+const cls = (s) => (s === "ok" ? "ok" : s === "missing_info" || s === "cancelled" ? "warn" : "bad");
+const num = (n) => (n ?? 0).toLocaleString("ko-KR");
+const when = (ts) => { const d = new Date(ts * 1000); return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+let current = null;
+
+async function api(path) {
+  const sep = path.includes("?") ? "&" : "?";
+  const r = await fetch(`${path}${sep}user_id=${encodeURIComponent($("user").value)}`);
+  if (!r.ok) throw new Error(r.status === 403 ? "이 사용자는 추적 보기 권한이 없습니다" : r.status === 404 ? "그 요청의 기록이 없습니다" : `오류 ${r.status}`);
+  return r.json();
+}
+
+async function loadUsers() {
+  const r = await fetch("/api/users").then((x) => x.json()).catch(() => []);
+  const all = Array.isArray(r) ? r : r.users || [];
+  const want = new URLSearchParams(location.search).get("user");  // 질문 화면의 '추적 보기' 링크가 넘겨 준 사용자
+  const users = all.filter((u) => u.admin || u.user_id === want);  // 관리자만 고를 수 있다 (서버가 다시 확인)
+  $("user").innerHTML = users.map((u) => `<option value="${esc(u.user_id)}">${esc(u.name || u.user_id)} (${esc(u.user_id)})</option>`).join("");
+  if (want && users.some((u) => u.user_id === want)) $("user").value = want;
+  if (!users.length) $("msg").textContent = "관리자로 등록된 사용자가 없습니다";
+}
+
+async function loadList() {
+  $("msg").textContent = "불러오는 중…";
+  try {
+    const { traces } = await api(`/api/traces?days=${$("days").value}`);
+    $("list").innerHTML = traces.map((t) => `
+      <div class="row${t.trace_id === current ? " on" : ""}" data-id="${esc(t.trace_id)}" tabindex="0">
+        <div class="q"><span class="dot ${cls(t.status)}"></span>${esc(t.question) || "<span class='muted'>(질문 없음)</span>"}</div>
+        <div class="m"><span>${when(t.ts)}</span><span>${esc(t.user_id || "-")}</span><span>${(t.elapsed_s ?? 0).toFixed(1)}초</span>
+          <span>${(t.route || []).map((a) => NAME[a] || a).join(" → ") || "하위 호출 없음"}</span></div>
+      </div>`).join("") || `<p class="muted" style="padding:14px">기록이 없습니다.</p>`;
+    $("msg").textContent = `${traces.length}건`;
+  } catch (e) { $("list").innerHTML = ""; $("msg").textContent = e.message; }
+}
+
+function gantt(t) {
+  const total = Math.max(t.elapsed_s, 0.1);
+  const pct = (x) => `${Math.min(100, (100 * x) / total).toFixed(2)}%`;
+  const lane = (label, color, start, dur, fail, right) => `
+    <div class="lane"><div>${label}</div>
+      <div class="track"><div class="bar${fail ? " fail" : ""}" style="left:${pct(start)};width:${pct(dur)};background:var(--${color})" title="${start.toFixed(1)}초 ~ ${(start + dur).toFixed(1)}초"></div></div>
+      <div class="muted">${right}</div></div>`;
+  let html = lane("<b>Main</b> 전체", "main", 0, total, t.status !== "ok", `${total.toFixed(1)}초`);
+  for (const s of t.spans) {
+    const pad = "&nbsp;".repeat((s.depth - 1) * 4) + (s.depth > 1 ? "└ " : "");
+    html += lane(`${pad}${NAME[s.agent] || s.agent}`, s.agent, s.start_s, s.dur_s, s.status !== "ok", `${s.dur_s.toFixed(1)}초`);
+  }
+  return `<div class="gantt">${html}<div class="axis"><div></div><div><span>0초</span><span>${(total / 2).toFixed(0)}초</span><span>${total.toFixed(0)}초</span></div><div></div></div></div>`;
+}
+
+function spanRows(t) {
+  const row = (name, status, start, dur, d, extra) => `<tr>
+    <td>${name}</td><td><span class="tag ${cls(status)}">${STATUS[status] || esc(status)}</span></td>
+    <td class="n">${start}</td><td class="n">${dur}</td>
+    <td class="n">${d ? num(d.llm_calls) : "-"}</td><td class="n">${d ? num(d.input_tokens) : "-"}</td>
+    <td class="n">${d ? d.cache_pct + "%" : "-"}</td><td class="n">${d ? num(d.output_tokens) : "-"}</td><td>${extra}</td></tr>`;
+  let html = row("<b>Main</b> (생각·답 작성)", t.status, "0.0", `${t.main_own_s.toFixed(1)}초`, t.main, `<span class="muted">하위 호출을 뺀 Main 자체 시간</span>`);
+  for (const s of t.spans) {
+    const d = s.detail || null; const bits = [];
+    if (s.task) bits.push(esc(s.task));
+    if (d && s.agent === "db") bits.push(`<span class="muted">SQL 실행 ${d.sql_runs ?? "-"}회, 실패 ${d.attempts ?? 0}회</span>`);
+    if (d && s.agent === "analysis") bits.push(`<span class="muted">절차 ${esc(d.skill || "-")} · DB ${d.db_calls ?? 0}회 · 계산 ${d.python_runs ?? 0}회${d.repaired ? " · 답 1회 수정" : ""}${d.number_mismatch ? ` · 확인 안 된 숫자 ${d.number_mismatch}개` : ""}</span>`);
+    if (d && s.agent === "codegen") bits.push(`<span class="muted">빌드 ${esc(d.build_stage || "-")} · 수정 ${d.fix_attempts ?? 0}회</span>`);
+    if (s.timed_out) bits.push(`<span class="err">시간 초과</span>`);
+    if (s.error_code) bits.push(`<span class="err">원인 ${esc(s.error_code)}${s.error_http ? " (HTTP " + s.error_http + ")" : ""}${s.caused_by ? " ← " + esc(s.caused_by.agent) + " " + esc(s.caused_by.error_code) : ""}</span>`);
+    if (s.error) bits.push(`<span class="err">${esc(s.error)}</span>`);
+    if (d && d.final_sql) bits.push(`<details><summary class="muted">실행한 SQL</summary><pre>${esc(d.final_sql)}</pre></details>`);
+    const pad = "&nbsp;".repeat((s.depth - 1) * 4) + (s.depth > 1 ? "└ " : "");
+    html += row(`${pad}${NAME[s.agent] || s.agent}`, s.status, s.start_s.toFixed(1), `${s.dur_s.toFixed(1)}초`, d, bits.join("<br>"));
+  }
+  return html;
+}
+
+async function show(id) {
+  current = id;
+  document.querySelectorAll(".row").forEach((r) => r.classList.toggle("on", r.dataset.id === id));
+  $("detail").innerHTML = `<p class="muted">불러오는 중…</p>`;
+  try {
+    const t = await api(`/api/trace/${encodeURIComponent(id)}`);
+    const blocked = (t.route || []).length - t.spans.filter((s) => s.depth === 1).length;
+    $("detail").innerHTML = `
+      <h2>${esc(t.question) || "(질문 없음)"}</h2>
+      <div class="muted">${when(t.ts)} · ${esc(t.user_id || "-")} (${esc(t.dept || "-")}) · ${esc(t.trace_id)} · <span class="tag ${cls(t.status)}">${STATUS[t.status] || esc(t.status)}</span></div>
+      <div class="kpis">
+        <div class="kpi"><b>${t.elapsed_s.toFixed(1)}초</b><span>전체 시간</span></div>
+        <div class="kpi"><b>${num(t.totals.llm_calls)}</b><span>LLM 호출</span></div>
+        <div class="kpi"><b>${num(t.totals.input_tokens)}</b><span>입력 토큰</span></div>
+        <div class="kpi"><b>${t.totals.cache_pct}%</b><span>캐시에서 읽음</span></div>
+        <div class="kpi"><b>${num(t.totals.output_tokens)}</b><span>출력 토큰</span></div>
+      </div>
+      <h3>시간 흐름</h3>${gantt(t)}
+      ${blocked > 0 ? `<p class="muted">실행하지 않고 막은 호출 ${blocked}건은 구간에 나오지 않습니다 (호출 순서: ${(t.route || []).map((a) => NAME[a] || a).join(" → ")}).</p>` : ""}
+      <h3>구간별</h3>
+      <div class="scroll"><table><thead><tr><th>agent</th><th>상태</th><th>시작(초)</th><th>걸린 시간</th><th>LLM</th><th>입력 토큰</th><th>캐시</th><th>출력 토큰</th><th>내용</th></tr></thead>
+      <tbody>${spanRows(t)}</tbody></table></div>
+      <h3>답 (앞부분)</h3><pre>${esc(t.answer) || "(없음)"}</pre>`;
+  } catch (e) { $("detail").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+$("list").addEventListener("click", (e) => { const r = e.target.closest(".row"); if (r) show(r.dataset.id); });
+$("list").addEventListener("keydown", (e) => { if (e.key === "Enter") { const r = e.target.closest(".row"); if (r) show(r.dataset.id); } });
+$("reload").addEventListener("click", loadList);
+$("days").addEventListener("change", loadList);
+$("user").addEventListener("change", loadList);
+loadUsers().then(loadList);
+</script>
+</body>
+</html>

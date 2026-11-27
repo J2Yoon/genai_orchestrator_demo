@@ -27,8 +27,12 @@ def _tool_doc(agent: str, name: str = "TOOL_DOC.md") -> str:
     return (_AGENTS_DIR / f"{agent}_agent" / name).read_text(encoding="utf-8").strip()
 
 
-def _blocked(agent: str, task: str, refs: list[str], message: str, code: str = "BLOCKED") -> str:
-    st.current().steps.append(st.Step(agent, task, refs, "blocked", message, [], 0, error={"code": code}))
+def _blocked(agent: str, task: str, refs: list[str], message: str, code: str = "BLOCKED", order: tuple | None = None) -> str:
+    s = st.current()
+    if order is None:
+        with s.lock:
+            order = s.next_order()
+    s.add_step(st.Step(agent, task, refs, "blocked", message, [], 0, error={"code": code}, order=order))
     return message
 
 
@@ -46,26 +50,42 @@ def _call(agent: str, task: str, refs: list[str] | None = None) -> str:
     cfg = get_main_settings()
     refs = [r for r in (refs or []) if r]
 
-    # 하위 호출이 쓸 수 있는 시간 = 예산 − 지난 시간 − 최종 답 작성 몫 (B40: 호출 전에만 보면 하위 호출이 예산을 넘겨 웹 제한에 걸림)
-    remaining = cfg.request_budget - s.elapsed() - cfg.answer_reserve
-    if remaining < cfg.min_subcall:
-        return _blocked(agent, task, refs, f"[중단] 요청 시간 예산({cfg.request_budget}초)이 거의 다 되었다. 더 호출하지 말고 지금까지의 결과로 답하라.",
-                        code="BUDGET")
-    if s.subcalls >= cfg.max_subcalls:
-        return _blocked(agent, task, refs, f"[중단] 이번 요청의 하위 agent 호출 상한({cfg.max_subcalls}회)에 도달했다. 더 호출하지 말고 지금까지의 결과로 답하라.",
-                        code="CALL_LIMIT")
-    if agent == "codegen" and _failed_analysis_this_turn(s.steps):  # 근거 분석이 실패했는데 코드를 만들지 않는다 (T4)
-        return _blocked(agent, task, refs,
-                        "[차단] 이번 요청에서 앞 단계(분석)가 실패해 코드를 만들지 않았다. 앞 분석 결과로 대신 만들지 말고, "
-                        "지금까지의 결과와 실패 사유로 답하라.", code="BLOCKED")
-    missing = [r for r in refs if not artifact_exists(r)]
-    if missing:
-        return _blocked(agent, task, refs,
-                        f"[차단] 저장소에 없는 산출물 ID: {', '.join(missing)}. ID를 지어내지 말 것. "
-                        "이 대화에서 받은 ID만 쓰고, 분석 결과가 필요하면 먼저 call_analysis_agent를 호출하라.")
+    # 한 응답의 도구 호출 여러 개는 동시에 실행된다(docs/parallel_calls_plan.md) → 검사 + 호출 수 증가 + 순번을 잠금 안에서 한 번에
+    with s.lock:
+        order = s.next_order()
+        # 하위 호출이 쓸 수 있는 시간 = 예산 − 지난 시간 − 최종 답 작성 몫 (B40: 호출 전에만 보면 하위 호출이 예산을 넘겨 웹 제한에 걸림)
+        remaining = cfg.request_budget - s.elapsed() - cfg.answer_reserve
+        block: tuple[str, str] | None = None
+        if remaining < cfg.min_subcall:
+            block = (f"[중단] 요청 시간 예산({cfg.request_budget}초)이 거의 다 되었다. 더 호출하지 말고 지금까지의 결과로 답하라.", "BUDGET")
+        elif s.subcalls >= cfg.max_subcalls:
+            block = (f"[중단] 이번 요청의 하위 agent 호출 상한({cfg.max_subcalls}회)에 도달했다. 더 호출하지 말고 지금까지의 결과로 답하라.",
+                     "CALL_LIMIT")
+        elif agent == "codegen" and s.running.get("analysis"):  # 분석과 같은 응답에서 함께 나옴 — 분석 ID가 아직 없다
+            block = ("[차단] 분석이 아직 끝나지 않았다. 코드 생성은 분석 결과(analysis ID)를 받은 뒤 다음 응답에서 호출하라.", "BLOCKED")
+        elif agent == "codegen" and _failed_analysis_this_turn(s.steps):  # 근거 분석이 실패했는데 코드를 만들지 않는다 (T4)
+            block = ("[차단] 이번 요청에서 앞 단계(분석)가 실패해 코드를 만들지 않았다. 앞 분석 결과로 대신 만들지 말고, "
+                     "지금까지의 결과와 실패 사유로 답하라.", "BLOCKED")
+        else:
+            missing = [r for r in refs if not artifact_exists(r)]
+            if missing:
+                block = (f"[차단] 저장소에 없는 산출물 ID: {', '.join(missing)}. ID를 지어내지 말 것. "
+                         "이 대화에서 받은 ID만 쓰고, 분석 결과가 필요하면 먼저 call_analysis_agent를 호출하라.", "BLOCKED")
+        if block is None:
+            s.subcalls += 1
+            s.running[agent] = s.running.get(agent, 0) + 1
+    if block is not None:
+        return _blocked(agent, task, refs, block[0], code=block[1], order=order)
 
-    s.subcalls += 1
     started = time.perf_counter()
+    try:
+        return _run(s, agent, task, refs, remaining, started, order)
+    finally:
+        with s.lock:
+            s.running[agent] -= 1
+
+
+def _run(s, agent: str, task: str, refs: list[str], remaining: float, started: float, order: tuple) -> str:
     resp = call_agent(agent, task, refs, timeout=min(float(TIMEOUTS[agent]), remaining))
     output = format_for_llm(resp)
     artifacts = [a.model_dump() for a in resp.artifacts]
@@ -74,8 +94,8 @@ def _call(agent: str, task: str, refs: list[str] | None = None) -> str:
     status = "ok" if resp.status == "ok" else (resp.error_kind or "system")
     notes = [{**n.model_dump(), "agent": n.agent or agent} for n in resp.trace_notes]
     error = None if resp.status == "ok" else {"code": resp.error_code, "http": resp.error_http, "caused_by": resp.caused_by}
-    s.steps.append(st.Step(agent, task, refs, status, output, artifacts, round((time.perf_counter() - started) * 1000), notes,
-                           error=error))
+    s.add_step(st.Step(agent, task, refs, status, output, artifacts, round((time.perf_counter() - started) * 1000), notes,
+                       error=error, order=order))
     if s.session_id:
         get_session(s.session_id).register(artifacts)
     return output

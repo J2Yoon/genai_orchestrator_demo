@@ -17,7 +17,7 @@ from agents.analysis_agent.agent import get_agent, today
 from agents.analysis_agent.settings import get_analysis_settings
 from agents.analysis_agent.tools import skill_catalog
 from agents.analysis_agent.notes import build_notes
-from contracts import progress, store
+from contracts import llm_cache, progress, store
 from contracts.config import TIMEOUTS
 from contracts.context import remaining_time
 from contracts.log_utils import log_event
@@ -273,6 +273,7 @@ def handle(req: AgentRequest, agent=None, planner_model=None) -> AgentResponse:
 
 def _log_summary(req, s, resp, messages, plan_obj, plan_usage, run_status, mism, repaired) -> None:
     calls, inp, outp = _usage(messages)
+    cache, plan_cache = llm_cache.cache_tokens_of(messages), llm_cache.cache_tokens(plan_usage)
     if plan_usage:
         calls += 1
         inp += plan_usage.get("input_tokens", 0)
@@ -292,4 +293,5 @@ def _log_summary(req, s, resp, messages, plan_obj, plan_usage, run_status, mism,
         verdict=verdict, repaired=repaired, number_mismatch=len(mism), mismatched=mism[:10],
         sections_missing=missing_sections(text) if text else [],
         llm_calls=calls, input_tokens=inp, output_tokens=outp, elapsed_s=round(s.elapsed(), 1),
+        cache_read_tokens=cache[0] + plan_cache[0], cache_write_tokens=cache[1] + plan_cache[1],  # 프롬프트 캐싱 효과
     )

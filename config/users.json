@@ -3,7 +3,9 @@
   "users": {
     "proc01": {"name": "공정설계 담당자", "dept": "공정설계"},
     "circuit01": {"name": "회로설계 담당자", "dept": "회로설계"},
-    "hr01": {"name": "인사 담당자", "dept": "인사"}
+    "hr01": {"name": "인사 담당자", "dept": "인사"},
+    "admin01": {"name": "운영 관리자", "dept": "공정설계", "role": "admin"}
   },
+  "_role_note": "role=admin 인 사용자만 추적 보기(/trace)를 볼 수 있다. 질문 화면 상단에 '추적 보기' 링크가 나타난다. 도구 권한은 role이 아니라 dept 규칙을 따른다.",
   "default_user": "proc01"
 }

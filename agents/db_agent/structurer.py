@@ -59,6 +59,9 @@ STRUCTURER_PROMPT = """\
   metric·target 범위(무엇을)는 [Main 해석]을 따른다 — 지칭어·생략이 거기 풀려 있으면 missing에 넣지 않는다.
   **period·filters·target 값은 원문 또는 앞 질문 원문에 근거가 있을 때만** 쓴다. 해석에만 있는 기간은 쓰지 않고(원문에 기간이 없으면 기본값 규칙 + assumptions),
   상대 날짜를 날짜로 푼 것·지칭어를 ID로 푼 것은 근거가 있는 것으로 본다. 해석과 원문이 다르면 원문을 따른다.
+  **원문에 조회 대상이 여럿이어도("A와 B를 각각") 이 요청은 [Main 해석]이 가리키는 것만 조회한다** — Main이 질문을 여러 요청으로 나눠 보낸 것이다.
+  해석이 가리키지 않는 대상은 target에 넣지 않고, 그 대상을 찾을 수 없다는 것도 missing에 넣지 않는다(그 대상은 다른 요청의 몫).
+  missing은 **해석이 가리키는 대상·지표**를 찾을 수 없을 때만 쓴다 (B46).
   앞 질문 원문은 생략된 부분을 채우는 데만 쓰고 현재 질문의 조건이 우선이다. `(되묻기에 대한 답)` 줄은 앞 질문에 사용자가 보탠 정보이니 합쳐서 하나의 요청으로 읽는다.
 - 용어는 yaml(aliases, chamber_aliases, time_expressions)로 정규화한다. 매칭되지 않는 용어는 추측하지 말고 missing에 넣는다.
 - 쓰기·변경·삭제·생성 요청이면 request_type=write.
@@ -200,7 +203,9 @@ def structure(task: str, today: str, default_days: int, model=None) -> tuple[Str
                                       default_days=default_days)
     llm = (model or make_model("db_structurer")).with_structured_output(
         StructuredRequest, method="json_schema", include_raw=True)
-    out = llm.invoke([{"role": "system", "content": system}, {"role": "user", "content": task}])
+    from contracts.llm_cache import system_message  # 스키마·용어 사전이 든 긴 고정 프롬프트 → 캐싱
+
+    out = llm.invoke([system_message(system, real_model=model is None), {"role": "user", "content": task}])
     if out.get("parsing_error") or out.get("parsed") is None:
         raise ValueError(f"구조화 결과 파싱 실패: {out.get('parsing_error')}")
     usage = getattr(out.get("raw"), "usage_metadata", None) or {}
